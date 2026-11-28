@@ -7,7 +7,7 @@
     <string name="common_done">Готово</string>
     <string name="common_delete">Удалить</string>
     <string name="common_share">Поделиться</string>
-    <string name="common_copy">Поделиться</string>
+    <string name="common_copy">Копировать</string>
     <string name="common_copied">Скопировано</string>
     <string name="common_rename">Переименовать</string>
     <string name="common_remove">Удалить</string>
@@ -533,7 +533,7 @@
     <string name="wallpaper_home">Главный экран</string>
     <string name="viewer_wallpaper_failed">Не удалось установить обои</string>
     <string name="viewer_map">Карта</string>
-    <string name="components_adjust_date_title">Изменить дату &amp; Время</string>
+    <string name="components_adjust_date_title">Изменить дату и время</string>
     <string name="components_adjust_date_original">Оригинал: %1$s</string>
     <plurals name="components_adjust_date_many">
         <item quantity="one">Задаёт самую раннюю дату для %d элемента; остальные сдвигаются на столько же, сохраняя порядок</item>
