@@ -568,4 +568,4 @@ private fun VerticalPillGroup(
 private val SideWidth = 84.dp
 /** A tall tab: an easy target at the edge of a big screen. */
 private val SideTabItem = 100.dp
-private val SideZoomItem = 48.dp
+private val SideZoomItem = 100.dp
