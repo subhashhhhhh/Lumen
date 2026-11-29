@@ -97,6 +97,7 @@ import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -299,6 +300,9 @@ fun ViewerScreen(
     var mapOf by remember { mutableStateOf<com.subhashh.lumen.data.GeoPoint?>(null) }
     // Composition only cares whether the photo is displaced, not by how much.
     val atRest by remember { derivedStateOf { motion.dismissX == 0f && motion.dismissY == 0f } }
+    // A finger on the wide window's details panel: swiping its people or scrolling it must not
+    // turn the page or drag the photo underneath.
+    var panelTouch by remember { mutableStateOf(false) }
     // A photo with people that stays on screen gets a light along their outline, once: they can be
     // lifted out. Swiping past runs nothing; which photos have people is already indexed.
     var outline by remember { mutableStateOf<Pair<Long, List<FloatArray>>?>(null) }
@@ -561,7 +565,7 @@ fun ViewerScreen(
                 .drawBehind { drawRect(background, alpha = 1f - (progress() * 3f).coerceAtMost(1f)) }
                 .viewerDrag(
                     motion = motion,
-                    enabled = { !zoomed },
+                    enabled = { !zoomed && !panelTouch },
                     dismissDistance = { height * DismissThreshold },
                     onDismiss = close,
                 ),
@@ -572,7 +576,7 @@ fun ViewerScreen(
                 // Neighbors come a couple of frames after the first page, so the viewer's first
                 // frame builds one page instead of three.
                 beyondViewportPageCount = if (preloadNeighbors) 1 else 0,
-                userScrollEnabled = !zoomed && !motion.dragging && atRest,
+                userScrollEnabled = !zoomed && !motion.dragging && atRest && !panelTouch,
                 modifier = Modifier
                     .fillMaxSize()
                     .graphicsLayer {
@@ -913,6 +917,15 @@ fun ViewerScreen(
                     Modifier
                         .align(Alignment.CenterEnd)
                         .graphicsLayer { translationX = (panelPx + 16.dp.toPx()) * (1f - infoFraction()) }
+                        .pointerInput(Unit) {
+                            // Moves with the panel (after its slide), so a closing panel doesn't hold the photo.
+                            awaitPointerEventScope {
+                                while (true) {
+                                    val event = awaitPointerEvent(androidx.compose.ui.input.pointer.PointerEventPass.Initial)
+                                    panelTouch = event.changes.any { it.pressed }
+                                }
+                            }
+                        }
                         .statusBarsPadding()
                         .padding(top = 64.dp, bottom = 16.dp, end = 16.dp)
                         .fillMaxHeight()
