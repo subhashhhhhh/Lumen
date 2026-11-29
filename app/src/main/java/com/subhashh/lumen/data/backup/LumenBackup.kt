@@ -421,7 +421,7 @@ object LumenBackup {
             val media = JSONArray()
             // Only needed to put captions, faces and the indexes back on the right photos: a backup
             // of settings alone (or photos alone) doesn't list the whole library.
-            if (items.any { it == Item.Captions || it == Item.People || it == Item.SearchIndex || it == Item.TextIndex }) {
+            if (needsMediaList(items)) {
                 for (item in library) media.put(JSONArray().put(item.id).put(item.relativePath).put(item.name).put(item.size).put(item.takenAt))
             }
             val stamp = SimpleDateFormat("yyyyMMdd-HHmmss", Locale.US).format(Date())
@@ -475,6 +475,13 @@ object LumenBackup {
             .map { (path, items) -> PhotoFolder(path, items.first().bucketName.ifEmpty { path.trimEnd('/') }, items.size, items.sumOf { it.size }, items.maxBy { it.takenAt }) }
             .sortedByDescending { it.bytes }
     }
+
+    /**
+     * Whether a backup of [items] lists the library (ids, folders, names, sizes, dates): only
+     * captions, people and the indexes need it, to find their photos again on restore.
+     */
+    internal fun needsMediaList(items: Set<Item>): Boolean =
+        items.any { it == Item.Captions || it == Item.People || it == Item.SearchIndex || it == Item.TextIndex }
 
     fun lastBackup(context: Context): Long = prefs(context).getLong("last", 0L)
 

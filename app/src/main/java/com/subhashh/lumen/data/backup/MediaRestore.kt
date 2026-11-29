@@ -63,9 +63,7 @@ internal object MediaRestore {
                 progress(done, total)
             }
             runCatching {
-                // Only plain relative folders and visible file names: no "..", no absolute path, no
-                // dot-file (".nomedia" would hide a whole folder from galleries).
-                require(!path.contains("..") && !path.startsWith("/") && !path.contains('\\') && !name.startsWith(".") && !name.contains('/')) { "Bad path in a backup" }
+                require(isSafeRestorePath(path, name)) { "Bad path in a backup" }
                 if (allFiles) {
                     val target = uniqueFile(File(Environment.getExternalStorageDirectory(), path), name)
                     target.parentFile?.mkdirs()
@@ -163,6 +161,15 @@ internal object MediaRestore {
     @JvmName("vaultReading")
     internal suspend fun vault(context: Context, rows: JSONArray, read: (String) -> ByteArray, progress: (Long, Long) -> Unit) =
         vault(context, rows, sequential(read), progress)
+
+    /**
+     * Whether a backup's photo may be put back at [path] + [name]: a plain relative folder and a
+     * visible file name. No "..", no absolute path or backslash, no dot-file (".nomedia" would
+     * hide a whole folder from galleries), no empty name.
+     */
+    internal fun isSafeRestorePath(path: String, name: String): Boolean =
+        !path.contains("..") && !path.startsWith("/") && !path.contains('\\') &&
+            name.isNotEmpty() && !name.startsWith(".") && !name.contains('/') && !name.contains('\\')
 
     /** "IMG_1.jpg", or "IMG_1 (2).jpg" if a different file of that name is there. */
     private fun uniqueFile(dir: File, name: String): File {
