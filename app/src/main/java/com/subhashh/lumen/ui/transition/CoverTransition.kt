@@ -153,7 +153,7 @@ class CoverTransition {
         // Collections isn't scaled yet: it's still its own screen.
         cellRect = cell.coordinates.unscaledRect(1f)
         circle = cell.circle
-        heroRect = header
+        heroRect = landing(cover, header)
         landless = false
         progress = 0f
         // Only now, with the flight: set while the image loads, the viewer (which fades by
@@ -177,7 +177,7 @@ class CoverTransition {
     suspend fun close(cover: HeroCover, header: Rect) {
         val from = hero?.takeIf { it.isAttached }?.rect()
         // Scrolled away: it comes down from just above the screen.
-        heroRect = from ?: Rect(header.left, -header.height, header.right, 0f)
+        heroRect = from ?: if (split) landing(cover, header) else Rect(header.left, -header.height, header.right, 0f)
         progress = 1f
         cellRect = heroRect
         landless = true
@@ -275,6 +275,16 @@ class CoverTransition {
 
     private fun Rect.scaledAbout(c: Offset, s: Float): Rect =
         Rect(c + (topLeft - c) * s, c + (bottomRight - c) * s)
+
+    /**
+     * Where [cover] lands, given the page's [header]: in a wide window a person's circle is
+     * smaller than an album's cover ([SplitPersonSide]) and centred in the column.
+     */
+    private fun landing(cover: HeroCover, header: Rect): Rect {
+        if (!split || com.subhashh.lumen.data.CollectionKeys.personId(cover.key) == null) return header
+        val side = header.width * (SplitPersonSide / SplitCoverSide)
+        return Rect(Offset(header.center.x - side / 2f, header.top), Size(side, side))
+    }
 
     private fun shrunk(r: Rect): Rect {
         val w = r.width * 0.6f
@@ -467,6 +477,9 @@ fun CoverHeader(cover: HeroCover, transition: CoverTransition, modifier: Modifie
 val SplitWidth = 320.dp
 private val SplitInset = 24.dp
 private val SplitCoverCorner = 28.dp
+private val SplitCoverSide = SplitWidth - SplitInset * 2
+/** A person's circle in the column: smaller than an album's cover, centred. */
+val SplitPersonSide = 200.dp
 
 /** The cover's top in [SplitWidth]'s column: below the back button. */
 fun splitCoverTop(statusTop: androidx.compose.ui.unit.Dp) = statusTop + 72.dp
@@ -487,8 +500,7 @@ fun CoverSplitImage(cover: HeroCover, transition: CoverTransition, circle: Boole
     val painter = rememberAsyncImagePainter(remember(cover.key, cover.item, cover.face, cover.crop) { heroRequest(context, cover) })
     Canvas(
         modifier
-            .padding(horizontal = SplitInset)
-            .size(SplitWidth - SplitInset * 2)
+            .size(if (circle) SplitPersonSide else SplitCoverSide)
             .onPlaced { transition.registerHero(it) }
             .graphicsLayer { alpha = if (transition.hides(cover.key)) 0f else 1f },
     ) {

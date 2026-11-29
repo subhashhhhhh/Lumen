@@ -476,7 +476,35 @@ internal fun BoxScope.MainPages(
                             hero = cover?.takeIf { !split }?.let { c -> { heroModifier -> CoverHeader(c, coverTransition, heroModifier) } },
                             side = cover?.takeIf { split }?.let { c ->
                                 { sideModifier ->
-                                    com.subhashh.lumen.ui.library.CoverSide(c, items, CollectionKeys.personId(key) != null, coverTransition, statusTop, sideModifier)
+                                    val person = personOf(key)
+                                    // Who else is in these photos: named people, the most shared first.
+                                    val together = remember(items, people, person) {
+                                        val ids = items.mapTo(HashSet()) { it.id }
+                                        people.asSequence()
+                                            .filter { (p, _) -> p.name != null && p.id != person?.id }
+                                            .map { it to it.first.mediaIds.count { id -> id in ids } }
+                                            .filter { it.second > 0 }
+                                            .sortedByDescending { it.second }
+                                            .take(8)
+                                            .map { it.first }
+                                            .toList()
+                                    }
+                                    com.subhashh.lumen.ui.library.CoverSide(
+                                        cover = c,
+                                        items = items,
+                                        person = person,
+                                        folder = folders.firstOrNull { it.key == key }?.relativePath.orEmpty(),
+                                        together = together,
+                                        onRename = { personNameRequest = person },
+                                        onMerge = {
+                                            mergeFrom = person?.id
+                                            openCollection = CollectionKeys.People
+                                        },
+                                        onOpenPerson = { openCollection = CollectionKeys.person(it.id) },
+                                        transition = coverTransition,
+                                        statusTop = statusTop,
+                                        modifier = sideModifier,
+                                    )
                                 }
                             },
                             sideWidth = com.subhashh.lumen.ui.transition.SplitWidth,

@@ -1616,4 +1616,15 @@
     <string name="settings_reminder_no_note">No description</string>
     <string name="settings_reminder_cancel_title">Cancel This Reminder?</string>
     <string name="settings_reminder_cancel">Cancel Reminder</string>
+    <!-- A wide window's album or person page: the column beside the grid. -->
+    <plurals name="cover_side_items">
+        <item quantity="one">%d item</item>
+        <item quantity="other">%d items</item>
+    </plurals>
+    <string name="cover_side_since">since %1$s</string>
+    <string name="cover_side_rename">Rename</string>
+    <string name="cover_side_add_name">Add Name</string>
+    <string name="cover_side_merge">Merge…</string>
+    <string name="cover_side_often_with">Often With</string>
+    <string name="cover_side_people_in_it">People in It</string>
 </resources>
