@@ -433,7 +433,7 @@ internal fun BoxScope.MainPages(
                         val isOpen = key == openCollection
                         val items = if (isOpen) openItems ?: itemsOf(key) else itemsOf(key)
                         // A wide window: the cover and its details stand in a column beside the grid.
-                        val split = cover != null && com.subhashh.lumen.ui.components.isWideWindow()
+                        val split = cover != null && com.subhashh.lumen.ui.components.splitPages()
                         LibraryScreen(
                             title = pickTitle(pick, picked.size) ?: selection?.takeIf { !material }?.let { selectionTitle(selectedItems) }
                                 ?: personOf(key)?.let { it.name ?: stringResource(R.string.main_add_name) }

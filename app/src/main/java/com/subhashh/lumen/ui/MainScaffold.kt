@@ -337,9 +337,10 @@ private fun MainState.Scaffold(
     val density = LocalDensity.current
     val statusInset = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
     // A wide window's pages keep their cover in a column beside the grid: it flies there.
-    androidx.compose.runtime.SideEffect { coverTransition.split = wideWindow }
+    val splitPages = com.subhashh.lumen.ui.components.splitPages()
+    androidx.compose.runtime.SideEffect { coverTransition.split = splitPages }
     val heroRect = {
-        if (wideWindow) com.subhashh.lumen.ui.transition.splitCoverRect(density, statusInset)
+        if (splitPages) com.subhashh.lumen.ui.transition.splitCoverRect(density, statusInset)
         else androidx.compose.ui.geometry.Rect(0f, 0f, screenSize.width - railPx, screenSize.height * heroShare)
     }
     /** Opens [key], growing its cover out of its card when it has one on screen. */

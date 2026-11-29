@@ -43,6 +43,13 @@ fun scaledColumns(phoneColumns: Int, besides: Dp = 0.dp): Int {
 @Composable
 fun pageWidth(besides: Dp = 0.dp): Dp = windowWidth() - (if (windowWidth() >= WideWidth) SideRail else 0.dp) - besides
 
+/**
+ * Album and person pages put their cover in a column beside the grid: only with room for both
+ * (a narrow wide window, like split screen on an unfolded phone, would squeeze the grid).
+ */
+@Composable
+fun splitPages(): Boolean = pageWidth() >= 800.dp
+
 /** Centres the content at most [ReadableWidth] wide (fills the width on a phone). */
 fun Modifier.readableWidth(): Modifier = fillMaxWidth().wrapContentWidth().widthIn(max = ReadableWidth).fillMaxWidth()
 
