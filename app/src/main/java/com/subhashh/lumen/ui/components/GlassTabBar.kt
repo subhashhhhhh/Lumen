@@ -568,4 +568,6 @@ private fun VerticalPillGroup(
 private val SideWidth = 84.dp
 /** A tall tab: an easy target at the edge of a big screen. */
 private val SideTabItem = 100.dp
-private val SideZoomItem = 100.dp
+/** Years / Months / All in the side bar: the whole pill 100 dp tall. */
+private val SideZoomPill = 100.dp
+private val SideZoomItem = (SideZoomPill - TabSpacing * (3 - 1) - PillInset * 2) / 3
