@@ -46,12 +46,15 @@ fun PhotoPage(
     onLongPress: ((fraction: Offset, at: Offset, bounds: Rect) -> Unit)? = null,
     /** The outline of the people in it, run over once as it settles ([OutlineSweep]). */
     outline: List<FloatArray>? = null,
+    /** This page's zoom, while it's the one on screen: for a keyboard's + / - / 0. */
+    onZoomState: (me.saket.telephoto.zoomable.ZoomableState) -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
     val context = LocalContext.current
     val state = rememberZoomableImageState(
         rememberZoomableState(zoomSpec = ZoomSpec(maxZoomFactor = 8f)),
     )
+    LaunchedEffect(isCurrent, state) { if (isCurrent) onZoomState(state.zoomableState) }
 
     // Only the visible page decides whether the pager and swipe-to-dismiss are locked.
     LaunchedEffect(isCurrent, state) {

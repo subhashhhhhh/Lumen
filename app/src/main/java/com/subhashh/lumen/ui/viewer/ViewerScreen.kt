@@ -455,6 +455,87 @@ fun ViewerScreen(
         if (result.resultCode == Activity.RESULT_OK) onMediaChanged()
     }
 
+    // A keyboard (a tablet's, desktop mode): the photo on screen's zoom, for + / - / 0.
+    var currentZoom by remember { mutableStateOf<me.saket.telephoto.zoomable.ZoomableState?>(null) }
+    val rtl = androidx.compose.ui.platform.LocalLayoutDirection.current == androidx.compose.ui.unit.LayoutDirection.Rtl
+    com.subhashh.lumen.ui.components.KeyShortcuts(com.subhashh.lumen.ui.components.LumenKeys.Layer.Viewer, enabled = !parked) { event ->
+        val item = current ?: return@KeyShortcuts false
+        val ctrl = event.isCtrlPressed || event.isMetaPressed
+        val request = { sender: android.content.IntentSender ->
+            playingBeforeRequest = player?.isPlaying == true
+            requestLauncher.launch(IntentSenderRequest.Builder(sender).build())
+        }
+        fun page(step: Int) {
+            val target = (pager.currentPage + step).coerceIn(0, (pager.pageCount - 1).coerceAtLeast(0))
+            if (target != pager.currentPage) scope.launch { pager.animateScrollToPage(target) }
+        }
+        when (event.keyCode) {
+            android.view.KeyEvent.KEYCODE_DPAD_LEFT -> { page(if (rtl) 1 else -1); true }
+            android.view.KeyEvent.KEYCODE_DPAD_RIGHT -> { page(if (rtl) -1 else 1); true }
+            android.view.KeyEvent.KEYCODE_PAGE_UP -> { page(-1); true }
+            android.view.KeyEvent.KEYCODE_PAGE_DOWN -> { page(1); true }
+            android.view.KeyEvent.KEYCODE_SPACE, android.view.KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE -> {
+                val p = player?.takeIf { item.isVideo } ?: return@KeyShortcuts false
+                if (p.isPlaying) p.pause() else p.play()
+                true
+            }
+            android.view.KeyEvent.KEYCODE_I -> {
+                if (ctrl) return@KeyShortcuts false
+                if (motion.infoOpen) motion.closeInfo() else motion.openInfo()
+                true
+            }
+            android.view.KeyEvent.KEYCODE_F -> {
+                if (ctrl || inTrash || inHidden || external) return@KeyShortcuts false
+                haptics.performHapticFeedback(if (item.isFavorite) HapticFeedbackType.ToggleOff else HapticFeedbackType.ToggleOn)
+                if (MediaActions.setFavoriteDirectly(context, listOf(item), !item.isFavorite)) onMediaChanged()
+                else request(MediaActions.favoriteRequest(context, item))
+                true
+            }
+            android.view.KeyEvent.KEYCODE_FORWARD_DEL, android.view.KeyEvent.KEYCODE_DEL -> {
+                when {
+                    external -> return@KeyShortcuts false
+                    inHidden -> onDeleteHidden(item)
+                    inTrash -> onConfirmDelete(item, true) { request(MediaActions.deleteForeverRequest(context, item)) }
+                    else -> onConfirmDelete(item, false) { request(MediaActions.trashRequest(context, item)) }
+                }
+                true
+            }
+            android.view.KeyEvent.KEYCODE_E -> {
+                if (ctrl || onEdit == null || inTrash || inHidden || external) return@KeyShortcuts false
+                if (!PhotoEditSaver.canEdit(item) && !VideoEditSaver.canEdit(item)) return@KeyShortcuts false
+                player?.pause()
+                onEdit(item)
+                true
+            }
+            android.view.KeyEvent.KEYCODE_C -> {
+                // The photo itself, for pasting into another app (not Hidden's: it stays in Lumen).
+                if (!ctrl || inHidden) return@KeyShortcuts false
+                val clipboard = context.getSystemService(android.content.ClipboardManager::class.java)
+                clipboard?.setPrimaryClip(android.content.ClipData.newUri(context.contentResolver, item.name, item.uri))
+                true
+            }
+            android.view.KeyEvent.KEYCODE_EQUALS, android.view.KeyEvent.KEYCODE_PLUS, android.view.KeyEvent.KEYCODE_NUMPAD_ADD -> {
+                if (ctrl) return@KeyShortcuts false
+                val zoom = currentZoom ?: return@KeyShortcuts false
+                scope.launch { zoom.zoomBy(1.6f) }
+                true
+            }
+            android.view.KeyEvent.KEYCODE_MINUS, android.view.KeyEvent.KEYCODE_NUMPAD_SUBTRACT -> {
+                if (ctrl) return@KeyShortcuts false
+                val zoom = currentZoom ?: return@KeyShortcuts false
+                scope.launch { zoom.zoomBy(1f / 1.6f) }
+                true
+            }
+            android.view.KeyEvent.KEYCODE_0, android.view.KeyEvent.KEYCODE_NUMPAD_0 -> {
+                if (ctrl) return@KeyShortcuts false
+                val zoom = currentZoom ?: return@KeyShortcuts false
+                scope.launch { zoom.resetZoom() }
+                true
+            }
+            else -> false
+        }
+    }
+
     val background by animateColorAsState(
         if (chromeVisible) MaterialTheme.colorScheme.background else Color.Black,
         label = "viewerBackground",
@@ -628,6 +709,7 @@ fun ViewerScreen(
                     PhotoPage(
                         item = item,
                         isCurrent = isCurrent,
+                        onZoomState = { if (isCurrent) currentZoom = it },
                         onZoomedChange = { zoomed = it },
                         onTap = toggleChrome,
                         liveText = if (isCurrent) liveText else null,

@@ -53,6 +53,28 @@ class GalleryActivity : ComponentActivity() {
         return super.dispatchTouchEvent(event)
     }
 
+    // Keyboard shortcuts (a tablet's keyboard, desktop mode): Lumen's own first, unless a text
+    // field has the keyboard. Esc goes back, like the Back gesture.
+    override fun dispatchKeyEvent(event: android.view.KeyEvent): Boolean {
+        val typing = getSystemService(android.view.inputmethod.InputMethodManager::class.java)?.isAcceptingText == true
+        if (com.subhashh.lumen.ui.components.LumenKeys.dispatch(event, typing)) return true
+        if (!typing && event.keyCode == android.view.KeyEvent.KEYCODE_ESCAPE) {
+            if (event.action == android.view.KeyEvent.ACTION_UP) onBackPressedDispatcher.onBackPressed()
+            return true
+        }
+        return super.dispatchKeyEvent(event)
+    }
+
+    // The list Android shows for Meta + / (or the keyboard's own key for it).
+    override fun onProvideKeyboardShortcuts(
+        data: MutableList<android.view.KeyboardShortcutGroup>,
+        menu: android.view.Menu?,
+        deviceId: Int,
+    ) {
+        super.onProvideKeyboardShortcuts(data, menu, deviceId)
+        data += com.subhashh.lumen.ui.components.shortcutGroups(this)
+    }
+
     // A new app icon goes on once Lumen is out of sight (see LauncherIcon.applyPending).
     override fun onStop() {
         super.onStop()

@@ -549,6 +549,32 @@ private fun MainState.Scaffold(
         selection = selection?.filterTo(HashSet()) { it in ids }
     }
     BackHandler(enabled = selecting && !viewerOpen) { endSelection() }
+    // A keyboard's shortcuts that work anywhere (the viewer and grids add their own).
+    com.subhashh.lumen.ui.components.KeyShortcuts(com.subhashh.lumen.ui.components.LumenKeys.Layer.Anywhere, enabled = !viewerOpen && pick == null) { event ->
+        val ctrl = event.isCtrlPressed || event.isMetaPressed
+        val goTab = { target: LumenTab ->
+            // As a tap on the tab: again on the current one goes back to its top.
+            if (target == tab && !searching) openCollection = null
+            settingsPage = null
+            tab = target
+            searching = false
+        }
+        when {
+            (ctrl && event.keyCode == android.view.KeyEvent.KEYCODE_F) || (!ctrl && event.keyCode == android.view.KeyEvent.KEYCODE_SLASH) -> {
+                settingsPage = null
+                if (!searching) focusSearch = true
+                searching = true
+                true
+            }
+            ctrl && event.keyCode == android.view.KeyEvent.KEYCODE_1 -> { goTab(LumenTab.Library); true }
+            ctrl && event.keyCode == android.view.KeyEvent.KEYCODE_2 -> { goTab(LumenTab.Collections); true }
+            ctrl && event.keyCode == android.view.KeyEvent.KEYCODE_COMMA -> {
+                if (settingsPage == null) settingsPage = SettingsMain
+                true
+            }
+            else -> false
+        }
+    }
     val selectionLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.StartIntentSenderForResult(),
     ) { result ->
