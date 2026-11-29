@@ -48,6 +48,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.heightIn
@@ -513,12 +515,16 @@ private fun WideDashboard(
     modifier: Modifier = Modifier,
 ) {
     val colors = groupColors()
-    // As tall as the People card: the tiles stretch to fill it, no gap under them.
-    Row(modifier.fillMaxWidth().height(androidx.compose.foundation.layout.IntrinsicSize.Min).padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(20.dp)) {
+    // The tiles fill the People card's height: measured, not intrinsic (a photo's intrinsic
+    // height, thousands of pixels, would stretch everything).
+    val density = androidx.compose.ui.platform.LocalDensity.current
+    var peopleHeight by remember { androidx.compose.runtime.mutableStateOf<androidx.compose.ui.unit.Dp?>(null) }
+    Row(modifier.fillMaxWidth().padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(20.dp), verticalAlignment = Alignment.Top) {
         if (people.isNotEmpty()) {
             Column(
                 Modifier
                     .weight(1f)
+                    .onSizeChanged { peopleHeight = with(density) { it.height.toDp() } }
                     .clip(Lumen.shapes.card)
                     .background(colors.card)
                     .padding(horizontal = 18.dp, vertical = 16.dp),
@@ -539,9 +545,12 @@ private fun WideDashboard(
                 }
             }
         }
-        Column(Modifier.weight(1f).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            utilities.chunked(2).forEach { pair ->
-                Row(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        val rows = utilities.chunked(2)
+        // Each row's share of the People card's height (98 dp without People, or until measured).
+        val rowHeight = peopleHeight?.takeIf { people.isNotEmpty() }?.let { h -> ((h - 12.dp * (rows.size - 1)) / rows.size).coerceAtLeast(98.dp) } ?: 98.dp
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            rows.forEach { pair ->
+                Row(Modifier.height(rowHeight), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     pair.forEach { collection ->
                         val count = when {
                             collection.count != MediaCollections.LockedCount -> collection.count.toString()
@@ -553,7 +562,6 @@ private fun WideDashboard(
                             Modifier
                                 .weight(1f)
                                 .fillMaxHeight()
-                                .heightIn(min = 98.dp)
                                 .clip(Lumen.shapes.card)
                                 .background(colors.card)
                                 .clickable { onOpen(collection.key) },
