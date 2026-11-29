@@ -461,7 +461,7 @@ private fun PasswordDialog(
     var recovery by remember { mutableStateOf(false) }
     val valid = if (recovery) first.isNotBlank() else first.length >= 8 && (!confirmField || first == second)
     Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
-        Column(Modifier.width(320.dp).dialogCard().padding(top = 22.dp), horizontalAlignment = dialogAlignment) {
+        Column(Modifier.width(com.subhashh.lumen.ui.components.dialogWidth(320.dp, typing = true)).dialogCard().padding(top = 22.dp), horizontalAlignment = dialogAlignment) {
             DialogTitle(title)
             Spacer(Modifier.height(8.dp))
             DialogMessage(if (recovery) stringResource(R.string.backup_recovery_enter) else message)
@@ -555,7 +555,7 @@ private fun RecoveryKeyDialog(key: String, onDone: () -> Unit) {
         saveProblem = if (saved) null else R.string.backup_recovery_file_failed
     }
     Dialog(onDismissRequest = {}, properties = DialogProperties(usePlatformDefaultWidth = false, dismissOnBackPress = false, dismissOnClickOutside = false)) {
-        Column(Modifier.width(320.dp).dialogCard().padding(top = 22.dp), horizontalAlignment = dialogAlignment) {
+        Column(Modifier.width(com.subhashh.lumen.ui.components.dialogWidth(320.dp)).dialogCard().padding(top = 22.dp), horizontalAlignment = dialogAlignment) {
             DialogTitle(stringResource(R.string.backup_recovery_title))
             Spacer(Modifier.height(8.dp))
             DialogMessage(stringResource(R.string.backup_recovery_message))
@@ -622,7 +622,7 @@ private fun insideBackupFolder(context: android.content.Context, file: Uri): Boo
 private fun RestoreDialog(snapshots: List<LumenBackup.Snapshot>, onDismiss: () -> Unit, onPick: (LumenBackup.Snapshot) -> Unit) {
     val context = LocalContext.current
     Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
-        Column(Modifier.width(320.dp).dialogCard().padding(top = 22.dp), horizontalAlignment = dialogAlignment) {
+        Column(Modifier.width(com.subhashh.lumen.ui.components.dialogWidth(320.dp)).dialogCard().padding(top = 22.dp), horizontalAlignment = dialogAlignment) {
             DialogTitle(stringResource(R.string.backup_restore))
             Spacer(Modifier.height(8.dp))
             if (snapshots.isEmpty()) DialogMessage(stringResource(R.string.backup_restore_none))
@@ -657,7 +657,7 @@ private fun RestoreDialog(snapshots: List<LumenBackup.Snapshot>, onDismiss: () -
 @Composable
 private fun WhereDialog(onDismiss: () -> Unit, onFolder: () -> Unit, onServer: () -> Unit) {
     Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
-        Column(Modifier.width(320.dp).dialogCard().padding(top = 22.dp), horizontalAlignment = dialogAlignment) {
+        Column(Modifier.width(com.subhashh.lumen.ui.components.dialogWidth(320.dp)).dialogCard().padding(top = 22.dp), horizontalAlignment = dialogAlignment) {
             DialogTitle(stringResource(R.string.backup_where_title))
             Spacer(Modifier.height(10.dp))
             for ((title, detail, action) in listOf(
@@ -724,7 +724,7 @@ private fun ServerDialog(onDismiss: () -> Unit, onConnected: (BackupServer, name
     } && !checking
     Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
         Column(
-            Modifier.width(340.dp).heightIn(max = 640.dp).dialogCard().verticalScroll(rememberScrollState()).padding(top = 22.dp),
+            Modifier.width(com.subhashh.lumen.ui.components.dialogWidth(340.dp, typing = true)).heightIn(max = 640.dp).dialogCard().verticalScroll(rememberScrollState()).padding(top = 22.dp),
             horizontalAlignment = dialogAlignment,
         ) {
             DialogTitle(stringResource(R.string.backup_server_title))
@@ -977,7 +977,7 @@ private fun EncryptionLock(encrypted: Boolean) {
 private fun LocationDialog(name: String, onDismiss: () -> Unit, onRename: (String) -> Unit, onStop: () -> Unit) {
     var text by remember { mutableStateOf(name) }
     Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
-        Column(Modifier.width(320.dp).dialogCard().padding(top = 22.dp), horizontalAlignment = dialogAlignment) {
+        Column(Modifier.width(com.subhashh.lumen.ui.components.dialogWidth(320.dp, typing = true)).dialogCard().padding(top = 22.dp), horizontalAlignment = dialogAlignment) {
             DialogTitle(stringResource(R.string.backup_location_title))
             Spacer(Modifier.height(14.dp))
             Field(text, { text = it }, stringResource(R.string.backup_location_name_hint), secret = false)

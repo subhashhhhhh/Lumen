@@ -86,7 +86,7 @@ fun MergePeopleDialog(
         Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
             Column(
                 Modifier
-                    .width(if (material) 320.dp else 300.dp)
+                    .width(com.subhashh.lumen.ui.components.dialogWidth(if (material) 320.dp else 300.dp))
                     .dialogCard()
                     .padding(top = 24.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,

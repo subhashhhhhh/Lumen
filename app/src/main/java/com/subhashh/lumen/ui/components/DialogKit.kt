@@ -55,6 +55,18 @@ fun DialogScrim(open: Boolean, onDismiss: () -> Unit, strong: Boolean = false) {
     }
 }
 
+/**
+ * A dialog's width: [phone] on a phone. In a wide window (tablet, desktop mode) one you type in
+ * ([typing]: a name, a caption, a server) gets room for its text, and the others grow a little:
+ * they're for reading at a glance, and a very wide alert looks empty.
+ */
+@Composable
+fun dialogWidth(phone: androidx.compose.ui.unit.Dp, typing: Boolean = false): androidx.compose.ui.unit.Dp = when {
+    !com.subhashh.lumen.ui.components.isWideWindow() -> phone
+    typing -> maxOf(phone, 480.dp)
+    else -> maxOf(phone, 380.dp)
+}
+
 /** A dialog's card: clipped, filled, and swallowing taps so they don't reach the scrim. */
 @Composable
 fun Modifier.dialogCard(color: Color = Lumen.colors.dialog, shape: Shape = Lumen.shapes.dialog): Modifier =

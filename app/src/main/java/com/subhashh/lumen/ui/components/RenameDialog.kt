@@ -93,7 +93,7 @@ fun RenameDialog(
         Box(Modifier.fillMaxSize().imePadding(), contentAlignment = Alignment.Center) {
             Column(
                 Modifier
-                    .width(if (material) 320.dp else 300.dp)
+                    .width(dialogWidth(if (material) 320.dp else 300.dp, typing = true))
                     .dialogCard()
                     .padding(top = if (material) 24.dp else 20.dp),
                 horizontalAlignment = dialogAlignment,

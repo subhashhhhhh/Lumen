@@ -78,7 +78,7 @@ fun ConfirmDialog(confirmation: Confirmation?, onDismiss: () -> Unit) {
         Box(Modifier.fillMaxSize().safeDrawingPadding().padding(vertical = 24.dp), contentAlignment = Alignment.Center) {
             Column(
                 Modifier
-                    .width(if (c.details != null || material) 320.dp else 290.dp)
+                    .width(dialogWidth(if (c.details != null || material) 320.dp else 290.dp))
                     .dialogCard()
                     .padding(top = if (material) 24.dp else 20.dp),
                 horizontalAlignment = dialogAlignment,
