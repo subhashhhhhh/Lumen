@@ -114,6 +114,8 @@ fun SelectionActionBar(
     onUnhide: () -> Unit,
     onMore: () -> Unit,
     modifier: Modifier = Modifier,
+    /** Wide windows: the actions stand in a column on the right edge, where the side bar was. */
+    vertical: Boolean = false,
 ) {
     val colors = LocalGlassColors.current
     val idle = colors.content.copy(alpha = 0.35f)
@@ -128,7 +130,7 @@ fun SelectionActionBar(
         if (material) {
             Column(
                 // Up to five across, on a narrow phone too.
-                Modifier.width(minOf(84.dp, (androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp.dp - 16.dp) / 5)).pressable(onClick, shape = RoundedCornerShape(16.dp)).padding(vertical = 8.dp),
+                Modifier.width(if (vertical) 84.dp else minOf(84.dp, (androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp.dp - 16.dp) / 5)).pressable(onClick, shape = RoundedCornerShape(16.dp)).padding(vertical = 8.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
                 Icon(icon, contentDescription = null, tint = tint)
@@ -139,23 +141,8 @@ fun SelectionActionBar(
             com.subhashh.lumen.ui.components.GlassIconButton(backdrop, icon, contentDescription, onClick, tint = tint)
         }
     }
-    Row(
-        // Material: a sheet docked to the bottom edge, its top corners rounded.
-        modifier = if (material) {
-            val sheet = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp)
-            modifier
-                .fillMaxWidth()
-                .materialSurface(androidx.compose.material3.MaterialTheme.colorScheme.surfaceContainer, sheet)
-                .clickable(remember { MutableInteractionSource() }, indication = null) {}
-                .navigationBarsPadding()
-                .padding(horizontal = 8.dp, vertical = 12.dp)
-        } else {
-            modifier
-                .fillMaxWidth()
-                .padding(horizontal = 16.dp)
-        },
-        horizontalArrangement = if (material) Arrangement.SpaceEvenly else Arrangement.SpaceBetween,
-    ) {
+    // The same actions in either layout.
+    val actions: @Composable () -> Unit = {
         if (inHidden) {
             GlassIconButton(
                 backdrop, LumenIcons.Share, stringResource(R.string.common_share), guard(onShare),
@@ -207,5 +194,37 @@ fun SelectionActionBar(
                 tint = if (hasSelection) colors.content else idle,
             )
         }
+    }
+    if (vertical) {
+        androidx.compose.foundation.layout.Column(
+            modifier = if (material) {
+                modifier
+                    .materialSurface(androidx.compose.material3.MaterialTheme.colorScheme.surfaceContainer, RoundedCornerShape(28.dp))
+                    .clickable(remember { MutableInteractionSource() }, indication = null) {}
+                    .padding(vertical = 8.dp)
+            } else modifier,
+            verticalArrangement = Arrangement.spacedBy(if (material) 0.dp else 10.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) { actions() }
+        return
+    }
+    Row(
+        // Material: a sheet docked to the bottom edge, its top corners rounded.
+        modifier = if (material) {
+            val sheet = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp)
+            modifier
+                .fillMaxWidth()
+                .materialSurface(androidx.compose.material3.MaterialTheme.colorScheme.surfaceContainer, sheet)
+                .clickable(remember { MutableInteractionSource() }, indication = null) {}
+                .navigationBarsPadding()
+                .padding(horizontal = 8.dp, vertical = 12.dp)
+        } else {
+            modifier
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp)
+        },
+        horizontalArrangement = if (material) Arrangement.SpaceEvenly else Arrangement.SpaceBetween,
+    ) {
+        actions()
     }
 }

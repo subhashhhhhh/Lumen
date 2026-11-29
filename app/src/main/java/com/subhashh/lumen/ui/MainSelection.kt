@@ -132,14 +132,20 @@ internal fun BoxScope.MainSelectionBars(
             }
         }
 
+        // Wide windows: the actions stand in the right column, where the side bar was.
+        val wideSelection = com.subhashh.lumen.ui.components.isWideWindow()
         AnimatedVisibility(
             visible = selecting && peopleSelection == null && !viewerOpen,
-            enter = fadeIn(tween(180)) + slideInVertically(tween(220)) { it / 2 },
-            exit = fadeOut(tween(150)) + slideOutVertically(tween(180)) { it / 2 },
+            enter = fadeIn(tween(180)) + (if (wideSelection) androidx.compose.animation.slideInHorizontally(tween(220)) { it / 2 } else slideInVertically(tween(220)) { it / 2 }),
+            exit = fadeOut(tween(150)) + (if (wideSelection) androidx.compose.animation.slideOutHorizontally(tween(180)) { it / 2 } else slideOutVertically(tween(180)) { it / 2 }),
             // Material's is docked to the bottom edge and pads itself above the gesture bar.
-            modifier = Modifier
-                .align(Alignment.BottomCenter)
-                .padding(bottom = if (com.subhashh.lumen.ui.theme.Lumen.material) 0.dp else navBottom + 12.dp),
+            modifier = if (wideSelection) {
+                Modifier.align(Alignment.BottomEnd).padding(end = 16.dp, bottom = navBottom + 16.dp)
+            } else {
+                Modifier
+                    .align(Alignment.BottomCenter)
+                    .padding(bottom = if (com.subhashh.lumen.ui.theme.Lumen.material) 0.dp else navBottom + 12.dp)
+            },
         ) {
             val launch = { sender: android.content.IntentSender ->
                 selectionLauncher.launch(IntentSenderRequest.Builder(sender).build())
@@ -183,6 +189,7 @@ internal fun BoxScope.MainSelectionBars(
                 },
                 onUnhide = { unhide(selectedItems) },
                 onMore = { selectionMenuOpen = !selectionMenuOpen },
+                vertical = wideSelection,
             )
         }
 
@@ -280,7 +287,11 @@ internal fun BoxScope.MainSelectionBars(
             modifier = Modifier
                 .align(Alignment.BottomEnd)
                 // Above the bar: Material's is a taller sheet, docked to the bottom edge.
-                .padding(bottom = navBottom + (if (com.subhashh.lumen.ui.theme.Lumen.material) 100.dp else 72.dp), end = 16.dp),
+                .padding(
+                    // Wide: beside the column of actions, not above a bottom bar.
+                    bottom = navBottom + if (wideSelection) 16.dp else if (com.subhashh.lumen.ui.theme.Lumen.material) 100.dp else 72.dp,
+                    end = if (wideSelection) 100.dp else 16.dp,
+                ),
         )
     }
 }
