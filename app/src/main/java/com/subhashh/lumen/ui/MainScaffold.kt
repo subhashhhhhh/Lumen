@@ -314,13 +314,21 @@ private fun MainState.Scaffold(
         curvedEdge = prefs.curvedEdge
     }
     val gridSectionMode = if (sort == LibrarySort.Date) sectionMode else SectionMode.None
-    val librarySections = remember(libraryItems, gridSectionMode) { GridSections.of(context, libraryItems, gridSectionMode) }
+    // A wide window's grids flow (days side by side, GridSections.flowed), at the columns its
+    // grid shows: the album's or person's column beside it taken off when it has one.
+    val libraryFlow = if (wideWindow) com.subhashh.lumen.ui.components.scaledColumns(gridColumns) else 0
+    val librarySections = remember(libraryItems, gridSectionMode, libraryFlow) {
+        GridSections.of(context, libraryItems, gridSectionMode).let { if (libraryFlow > 0) it.flowed(libraryFlow) else it }
+    }
     /** The open album's photos and their headers, shared by its grid and the viewer's close flight. */
     val openItems = remember(documentItems, openCollection, library, trash, hidden, hiddenUnlocked, sort, sortDescending, allPeople, personFilter, personSort, personSortDescending) {
         openCollection?.takeIf { it != CollectionKeys.Hidden }?.let(itemsOf)
     }
-    val collectionSections = remember(openItems, gridSectionMode, openCollection) {
+    val collectionBesides = if (com.subhashh.lumen.ui.components.splitPages() && heroOf(openCollection) != null) com.subhashh.lumen.ui.transition.SplitWidth else 0.dp
+    val collectionFlow = if (wideWindow) com.subhashh.lumen.ui.components.scaledColumns(gridColumns, collectionBesides) else 0
+    val collectionSections = remember(openItems, gridSectionMode, openCollection, collectionFlow) {
         openItems?.let { GridSections.of(context, it, if (openCollection == CollectionKeys.RecentlyDeleted) SectionMode.None else gridSectionMode) }
+            ?.let { if (collectionFlow > 0) it.flowed(collectionFlow) else it }
     }
     /** [heroOf] with the name and count it shows. */
     val heroWithLabel = { key: String? ->

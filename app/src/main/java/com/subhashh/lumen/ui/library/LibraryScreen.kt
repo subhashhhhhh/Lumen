@@ -172,8 +172,6 @@ private fun LibraryContent(
     besides: Dp,
 ) {
     val context = LocalContext.current
-    val grid = sections ?: remember(items) { GridSections.of(context, items, SectionMode.None) }
-    val entries = grid.entries
     val haptics = LocalHapticFeedback.current
     // Decode thumbnails for the cell size actually shown, so fewer, bigger cells stay sharp.
     // Columns for this window: more on a tablet or desktop window, the same cell size as a phone's.
@@ -181,7 +179,16 @@ private fun LibraryContent(
     val gridWidth = com.subhashh.lumen.ui.components.pageWidth(besides)
     val cellPx = with(LocalDensity.current) { gridWidth.roundToPx() } / shown
     val thumbBucket = ImageKeys.thumbBucket(cellPx)
-    val mosaic = if (gridStyle == GridStyle.Mosaic) remember(entries, shown) { mosaicLayout(entries, shown) } else null
+    // A wide window flows (days side by side, see GridSections.flowed): the caller's sections
+    // already do when it scrolls the grid itself; without any, they're made flowing here.
+    val wide = com.subhashh.lumen.ui.components.isWideWindow()
+    val grid = sections ?: remember(items, wide, shown) {
+        GridSections.of(context, items, SectionMode.None).let { if (wide) it.flowed(shown) else it }
+    }
+    val entries = grid.entries
+    val flow = grid.flow
+    val mosaic = if (flow == null && gridStyle == GridStyle.Mosaic) remember(entries, shown) { mosaicLayout(entries, shown) } else null
+    val unit = gridWidth / MosaicUnits
 
     // iOS Photos opens at the newest photo, which sits at the bottom of the grid. Only on first
     // load — later refreshes (a deletion, returning to the app) must keep the scroll position.
@@ -227,10 +234,10 @@ private fun LibraryContent(
         LazyVerticalGrid(
             // A mosaic is cut into many narrow columns, each photo spanning its share; its gaps
             // are the cells' own padding (spacing here would come between every column).
-            columns = GridCells.Fixed(if (mosaic != null) MosaicUnits else shown),
+            columns = GridCells.Fixed(if (mosaic != null || flow != null) MosaicUnits else shown),
             state = gridState,
             contentPadding = contentPadding,
-            horizontalArrangement = Arrangement.spacedBy(if (mosaic != null) 0.dp else 2.dp),
+            horizontalArrangement = Arrangement.spacedBy(if (mosaic != null || flow != null) 0.dp else 2.dp),
             verticalArrangement = Arrangement.spacedBy(2.dp),
             modifier = Modifier
                 .fillMaxSize()
@@ -255,21 +262,33 @@ private fun LibraryContent(
                 key = { i ->
                     when (val entry = entries[i]) {
                         is GridEntry.Header -> "h${entry.key}"
+                        is GridEntry.Labels -> "l${entry.key}"
                         is GridEntry.Cell -> entry.item.id
                     }
                 },
                 span = { i ->
                     when {
-                        entries[i] is GridEntry.Header -> GridItemSpan(maxLineSpan)
+                        entries[i] is GridEntry.Header || entries[i] is GridEntry.Labels -> GridItemSpan(maxLineSpan)
+                        flow != null -> GridItemSpan(flow.spans[i])
                         mosaic != null -> GridItemSpan(mosaic.spans[i])
                         else -> GridItemSpan(1)
                     }
                 },
-                contentType = { i -> if (entries[i] is GridEntry.Header) 0 else 1 },
+                contentType = { i ->
+                    when (entries[i]) {
+                        is GridEntry.Header -> 0
+                        is GridEntry.Labels -> 2
+                        is GridEntry.Cell -> 1
+                    }
+                },
             ) { i ->
                 val entry = entries[i]
                 if (entry is GridEntry.Header) {
                     SectionHeader(entry.label)
+                    return@items
+                }
+                if (entry is GridEntry.Labels) {
+                    RowLabels(entry, unit)
                     return@items
                 }
                 val cell = entry as GridEntry.Cell
@@ -278,8 +297,8 @@ private fun LibraryContent(
                 Thumbnail(
                     item = item,
                     bucket = thumbBucket,
-                    fit = gridStyle == GridStyle.AspectRatio,
-                    square = mosaic == null,
+                    fit = flow == null && gridStyle == GridStyle.AspectRatio,
+                    square = mosaic == null && flow == null,
                     showDuration = columns <= 5,
                     selected = selection?.let { item.id in it },
                     onClick = click@{
@@ -291,7 +310,12 @@ private fun LibraryContent(
                             onSelectionChange(if (item.id in current) current - item.id else current + item.id)
                         }
                     },
-                    modifier = (if (mosaic != null) Modifier.padding(horizontal = 1.dp).height(gridWidth * mosaic.heights[i]) else Modifier)
+                    modifier = when {
+                        // A new day's photo keeps its gap (in its own span) on its left.
+                        flow != null -> Modifier.padding(start = unit * flow.leads[i] + 1.dp, end = 1.dp).height(gridWidth * flow.heights[i])
+                        mosaic != null -> Modifier.padding(horizontal = 1.dp).height(gridWidth * mosaic.heights[i])
+                        else -> Modifier
+                    }
                         .transitionCell(transition, item.id),
                 )
             }
@@ -343,6 +367,26 @@ private fun LibraryContent(
                 .align(Alignment.TopStart)
                 .graphicsLayer { alpha = headerShown() },
         )
+    }
+}
+
+/** A flowing grid's dates over a row, each over the first photo of its day (see GridSections.flowed). */
+@Composable
+private fun RowLabels(entry: GridEntry.Labels, unit: Dp) {
+    Box(Modifier.fillMaxWidth().padding(top = 14.dp, bottom = 8.dp)) {
+        for (label in entry.labels) {
+            Text(
+                label.text,
+                color = MaterialTheme.colorScheme.onBackground,
+                fontSize = 15.sp,
+                fontWeight = Lumen.type.emphasis,
+                maxLines = 1,
+                overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+                modifier = Modifier
+                    .offset(x = unit * label.start + 3.dp)
+                    .width((unit * (label.end - label.start) - 8.dp).coerceAtLeast(0.dp)),
+            )
+        }
     }
 }
 

@@ -25,7 +25,15 @@ enum class SectionMode(@StringRes val labelRes: Int) {
 sealed interface GridEntry {
     data class Header(val label: String, val key: Long) : GridEntry
     data class Cell(val item: MediaItem, val itemIndex: Int) : GridEntry
+    /** A flowing grid's dates over one row ([flowRows]): each label's text and where it sits, in grid units. */
+    data class Labels(val labels: List<Placed>, val key: Long) : GridEntry {
+        data class Placed(val text: String, val start: Int, val end: Int)
+    }
 }
+
+/** A flowing grid's cells: each entry's span and gap in grid units, and its row's height (a fraction of the width). */
+@Immutable
+class FlowCells(val spans: IntArray, val leads: IntArray, val heights: FloatArray)
 
 /**
  * A photo grid with date headers mixed in. Callers think in item indexes (the viewer, Years /
@@ -33,8 +41,62 @@ sealed interface GridEntry {
  * translates.
  */
 @Immutable
-class GridSections(val entries: List<GridEntry>, private val gridIndex: IntArray) {
+class GridSections(
+    val entries: List<GridEntry>,
+    private val gridIndex: IntArray,
+    /** Set when this is a flowing grid ([flowed]): [MosaicUnits] columns, cells spanning these. */
+    val flow: FlowCells? = null,
+) {
     fun gridIndexOf(itemIndex: Int): Int = gridIndex.getOrElse(itemIndex) { itemIndex }
+
+    /**
+     * The same photos as a wide window's flowing grid ([flowRows]): days side by side in
+     * justified rows, each row's dates over it. Item indexes stay as they were.
+     */
+    fun flowed(columns: Int): GridSections {
+        val cells = entries.filterIsInstance<GridEntry.Cell>()
+        val starts = BooleanArray(cells.size)
+        val labels = arrayOfNulls<String>(cells.size)
+        var pending: String? = null
+        var n = 0
+        for (entry in entries) when (entry) {
+            is GridEntry.Header -> pending = entry.label
+            is GridEntry.Cell -> {
+                if (pending != null) {
+                    starts[n] = true
+                    labels[n] = pending
+                    pending = null
+                }
+                n++
+            }
+            is GridEntry.Labels -> Unit
+        }
+        val shapes = FloatArray(cells.size) { shape(cells[it].item.width, cells[it].item.height) }
+        val rows = flowRows(shapes, starts, columns)
+        val out = ArrayList<GridEntry>(cells.size + rows.size)
+        val spans = ArrayList<Int>(cells.size + rows.size)
+        val leads = ArrayList<Int>(cells.size + rows.size)
+        val heights = ArrayList<Float>(cells.size + rows.size)
+        val index = IntArray(gridIndex.size)
+        for (row in rows) {
+            val placed = row.labels.mapNotNull { l -> labels[l.item]?.let { GridEntry.Labels.Placed(it, l.start, l.end) } }
+            if (placed.isNotEmpty()) {
+                out += GridEntry.Labels(placed, cells[row.items[0]].item.id)
+                spans += MosaicUnits
+                leads += 0
+                heights += 0f
+            }
+            row.items.forEachIndexed { k, i ->
+                val cell = cells[i]
+                if (cell.itemIndex in index.indices) index[cell.itemIndex] = out.size
+                out += cell
+                spans += row.spans[k]
+                leads += row.leads[k]
+                heights += row.height
+            }
+        }
+        return GridSections(out, index, FlowCells(spans.toIntArray(), leads.toIntArray(), heights.toFloatArray()))
+    }
 
     /** The photo at a grid index, or the first one after a header. */
     fun itemAt(gridIndex: Int): MediaItem? {

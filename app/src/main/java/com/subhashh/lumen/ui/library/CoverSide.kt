@@ -154,6 +154,22 @@ fun CoverSide(
     }
 }
 
+/**
+ * Who else is in [items]: named people (not [person] themself) sharing at least one of them, the
+ * most shared first, at most [limit]. [people] should already leave out hidden people.
+ */
+internal fun together(items: List<MediaItem>, people: List<Pair<Person, MediaItem>>, person: Person?, limit: Int = 8): List<Pair<Person, MediaItem>> {
+    val ids = items.mapTo(HashSet()) { it.id }
+    return people.asSequence()
+        .filter { (p, _) -> p.name != null && p.id != person?.id }
+        .map { it to it.first.mediaIds.count { id -> id in ids } }
+        .filter { it.second > 0 }
+        .sortedByDescending { it.second }
+        .take(limit)
+        .map { it.first }
+        .toList()
+}
+
 @Composable
 private fun SideButton(label: String, background: androidx.compose.ui.graphics.Color, onClick: () -> Unit) {
     Text(

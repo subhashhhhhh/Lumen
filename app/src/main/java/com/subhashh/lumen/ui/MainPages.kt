@@ -478,17 +478,7 @@ internal fun BoxScope.MainPages(
                                 { sideModifier ->
                                     val person = personOf(key)
                                     // Who else is in these photos: named people, the most shared first.
-                                    val together = remember(items, people, person) {
-                                        val ids = items.mapTo(HashSet()) { it.id }
-                                        people.asSequence()
-                                            .filter { (p, _) -> p.name != null && p.id != person?.id }
-                                            .map { it to it.first.mediaIds.count { id -> id in ids } }
-                                            .filter { it.second > 0 }
-                                            .sortedByDescending { it.second }
-                                            .take(8)
-                                            .map { it.first }
-                                            .toList()
-                                    }
+                                    val together = remember(items, people, person) { com.subhashh.lumen.ui.library.together(items, people, person) }
                                     com.subhashh.lumen.ui.library.CoverSide(
                                         cover = c,
                                         items = items,
