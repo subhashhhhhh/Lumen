@@ -164,11 +164,12 @@ internal object MediaRestore {
 
     /**
      * Whether a backup's photo may be put back at [path] + [name]: a plain relative folder and a
-     * visible file name. No "..", no absolute path or backslash, no dot-file (".nomedia" would
+     * visible file name. No ".." segment, no absolute path or backslash, no dot-file (".nomedia" would
      * hide a whole folder from galleries), no empty name.
      */
     internal fun isSafeRestorePath(path: String, name: String): Boolean =
-        !path.contains("..") && !path.startsWith("/") && !path.contains('\\') &&
+        // A ".." segment leaves the folder; "Trip..2025/" is just a folder's name.
+        path.split('/').none { it == ".." } && !path.startsWith("/") && !path.contains('\\') &&
             name.isNotEmpty() && !name.startsWith(".") && !name.contains('/') && !name.contains('\\')
 
     /** "IMG_1.jpg", or "IMG_1 (2).jpg" if a different file of that name is there. */
