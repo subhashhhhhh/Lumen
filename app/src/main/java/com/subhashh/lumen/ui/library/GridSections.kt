@@ -54,6 +54,8 @@ class GridSections(
      * justified rows, each row's dates over it. Item indexes stay as they were.
      */
     fun flowed(columns: Int): GridSections {
+        // Already flowing: its dates are label rows now, not headers, and would be lost.
+        if (flow != null) return this
         val cells = entries.filterIsInstance<GridEntry.Cell>()
         val starts = BooleanArray(cells.size)
         val labels = arrayOfNulls<String>(cells.size)
