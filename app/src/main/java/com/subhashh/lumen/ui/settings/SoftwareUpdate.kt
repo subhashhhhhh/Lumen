@@ -166,5 +166,28 @@ internal fun ColumnScope.SoftwareUpdateGroup(highlight: String?, onConfirm: (Con
                 iconColor = Gray,
             )
         }
+        Divider()
+        Anchor("update-channel", highlight) {
+            val context = androidx.compose.ui.platform.LocalContext.current
+            var betas by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(Updater.followsBetas(context)) }
+            PickerRow(
+                title = stringResource(R.string.settings_update_channel),
+                options = listOf(stringResource(R.string.settings_update_channel_stable), stringResource(R.string.settings_update_channel_beta)),
+                selected = if (betas) 1 else 0,
+                onSelect = { choice ->
+                    val beta = choice == 1
+                    if (beta != betas) {
+                        betas = beta
+                        prefs.betaUpdates = beta
+                        // What the other channel found no longer applies: look again on this one.
+                        prefs.availableUpdate = null
+                        UpdateSession.check(context)
+                    }
+                },
+                subtitle = stringResource(R.string.settings_update_channel_subtitle),
+                icon = LumenIcons.Bug,
+                iconColor = Gray,
+            )
+        }
     }
 }

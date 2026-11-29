@@ -297,6 +297,14 @@ class LumenPrefs(context: Context) {
         get() = prefs.getBoolean(KeyAutoUpdate, true)
         set(value) = prefs.edit { putBoolean(KeyAutoUpdate, value) }
 
+    /**
+     * About → Software Update → Update Channel: true for betas (pre-releases) too. Unset, a beta
+     * build follows betas and a release build releases.
+     */
+    var betaUpdates: Boolean?
+        get() = if (prefs.contains(KeyBetaUpdates)) prefs.getBoolean(KeyBetaUpdates, false) else null
+        set(value) = prefs.edit { if (value == null) remove(KeyBetaUpdates) else putBoolean(KeyBetaUpdates, value) }
+
     var lastUpdateCheck: Long
         get() = prefs.getLong(KeyLastUpdateCheck, 0L)
         set(value) = prefs.edit { putLong(KeyLastUpdateCheck, value) }
@@ -460,6 +468,7 @@ class LumenPrefs(context: Context) {
         const val KeyAiMoved = "ai_moved"
         const val KeyDeveloperOptions = "developer_options"
         const val KeyAutoUpdate = "auto_update_check"
+        const val KeyBetaUpdates = "beta_updates"
         const val KeyLastUpdateCheck = "last_update_check"
         const val KeyAvailableUpdate = "available_update"
         const val KeyShowMaps = "show_maps"

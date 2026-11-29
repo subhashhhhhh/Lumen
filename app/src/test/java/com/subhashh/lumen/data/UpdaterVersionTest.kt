@@ -49,6 +49,18 @@ class UpdaterVersionTest {
     }
 
     @Test
+    fun betasGoByNameThenNumber() {
+        assertTrue(newer("0.6.0-beta2", "0.6.0-beta1"))
+        assertFalse(newer("0.6.0-beta1", "0.6.0-beta2"))
+        assertTrue(newer("0.6.0-beta10", "0.6.0-beta2"))
+        assertTrue(newer("0.6.0-rc1", "0.6.0-beta3"))
+        assertTrue(newer("0.6.0-beta1", "0.6.0-alpha5"))
+        assertTrue(newer("0.6.0", "0.6.0-rc2"))
+        // A beta of the next version is newer than the release before it, which stable users keep.
+        assertTrue(newer("0.6.0-beta1", "0.5.1"))
+    }
+
+    @Test
     fun anUnknownInstalledVersionTakesTheUpdate() {
         // installedVersion() returns "" when the package manager can't say.
         assertTrue(newer("0.4.2", ""))

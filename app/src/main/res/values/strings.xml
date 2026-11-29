@@ -910,6 +910,10 @@
     <string name="settings_update_confirm_message">Downloads the update from GitHub, then Android asks to install it.</string>
     <string name="settings_update_check_automatically">Check Automatically</string>
     <string name="settings_update_check_automatically_subtitle">Once a day, when Lumen opens</string>
+    <string name="settings_update_channel">Update Channel</string>
+    <string name="settings_update_channel_stable">Stable</string>
+    <string name="settings_update_channel_beta">Beta</string>
+    <string name="settings_update_channel_subtitle">Beta gets new features first. They may have bugs.</string>
     <string name="settings_update_allow_install">Allow Lumen to install apps, then tap Install again</string>
     <string name="settings_update_not_signed">This update isn\'t signed like your Lumen, so it wasn\'t installed</string>
     <string name="settings_update_download_failed">The update couldn\'t be downloaded</string>

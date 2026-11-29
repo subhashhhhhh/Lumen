@@ -26,6 +26,11 @@ import java.net.URL
 object Updater {
     const val RepoUrl = "https://github.com/subhashhhhhh/Lumen"
     private const val LatestApi = "https://api.github.com/repos/subhashhhhhh/Lumen/releases/latest"
+    /** Every release, newest first, betas (pre-releases) included: the beta channel picks the newest of them. */
+    private const val ReleasesApi = "https://api.github.com/repos/subhashhhhhh/Lumen/releases?per_page=15"
+
+    /** Following betas: the choice in Software Update, else whether this build is a beta itself. */
+    fun followsBetas(context: Context): Boolean = LumenPrefs(context).betaUpdates ?: ('-' in installedVersion(context))
 
     class Release(
         val version: String,
@@ -45,10 +50,14 @@ object Updater {
         class Failed(val message: String) : Check
     }
 
-    /** Asks GitHub for the latest release. Nothing about the phone or its photos is sent. */
+    /**
+     * Asks GitHub for the latest release (or, following betas, the newest of the latest few,
+     * pre-releases included). Nothing about the phone or its photos is sent.
+     */
     suspend fun check(context: Context): Check = withContext(Dispatchers.IO) {
+        val betas = followsBetas(context)
         runCatching {
-            val connection = (URL(LatestApi).openConnection() as HttpURLConnection).apply {
+            val connection = (URL(if (betas) ReleasesApi else LatestApi).openConnection() as HttpURLConnection).apply {
                 connectTimeout = 10_000
                 readTimeout = 10_000
                 setRequestProperty("Accept", "application/vnd.github+json")
@@ -61,7 +70,15 @@ object Updater {
                     200 -> Unit
                     else -> return@runCatching Check.Failed("GitHub answered ${connection.responseCode}")
                 }
-                val json = JSONObject(connection.inputStream.bufferedReader().use { it.readText() })
+                val body = connection.inputStream.bufferedReader().use { it.readText() }
+                val json = if (!betas) JSONObject(body) else {
+                    val list = org.json.JSONArray(body)
+                    (0 until list.length()).map { list.getJSONObject(it) }
+                        .filter { !it.optBoolean("draft") }
+                        .reduceOrNull { best, next ->
+                            if (isNewer(next.getString("tag_name").removePrefix("v"), best.getString("tag_name").removePrefix("v"))) next else best
+                        } ?: return@runCatching Check.NoReleases
+                }
                 val version = json.getString("tag_name").removePrefix("v")
                 val assets = json.optJSONArray("assets")
                 val apks = (0 until (assets?.length() ?: 0)).map { assets!!.getJSONObject(it) }
@@ -92,7 +109,10 @@ object Updater {
     fun installedVersion(context: Context): String =
         runCatching { context.packageManager.getPackageInfo(context.packageName, 0).versionName }.getOrNull().orEmpty()
 
-    /** "1.10.0" is newer than "1.9.2"; a pre-release suffix ("-beta") counts as older than none. */
+    /**
+     * "1.10.0" is newer than "1.9.2". A pre-release comes before its release ("0.6.0-beta2" before
+     * "0.6.0"), and pre-releases go by name then number: alpha, beta, rc; "beta2" before "beta10".
+     */
     fun isNewer(candidate: String, installed: String): Boolean {
         fun parts(v: String) = v.substringBefore('-').split('.').map { it.toIntOrNull() ?: 0 }
         val a = parts(candidate)
@@ -102,7 +122,13 @@ object Updater {
             val y = b.getOrElse(i) { 0 }
             if (x != y) return x > y
         }
-        return '-' in installed && '-' !in candidate
+        val sa = candidate.substringAfter('-', "")
+        val sb = installed.substringAfter('-', "")
+        if (sa.isEmpty() || sb.isEmpty()) return sa.isEmpty() && sb.isNotEmpty()
+        fun label(s: String) = s.lowercase().takeWhile { !it.isDigit() }.trimEnd('.', '-')
+        fun number(s: String) = s.dropWhile { !it.isDigit() }.takeWhile { it.isDigit() }.toIntOrNull() ?: 0
+        if (label(sa) != label(sb)) return label(sa) > label(sb)
+        return number(sa) > number(sb)
     }
 
     /** Downloads the release's APK into the cache, reporting 0..1. */
