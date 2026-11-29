@@ -41,6 +41,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
@@ -495,6 +496,10 @@ private fun Suggestions(
 ) {
     val onBackground = MaterialTheme.colorScheme.onBackground
     val material = Lumen.material
+    if (com.subhashh.lumen.ui.components.isWideWindow()) {
+        WideSuggestions(recent, suggested, keywords, contentPadding, onSuggestion, onClearRecent, modifier, topPeople, onOpenPerson)
+        return
+    }
     Column(
         modifier
             .fillMaxSize()
@@ -601,6 +606,105 @@ private fun Suggestions(
         }
     }
 }
+
+/**
+ * A wide window's starting points, under the field centred at the top: recent searches at the
+ * field's width, then what this library has plenty of six across, then people.
+ */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun WideSuggestions(
+    recent: List<String>,
+    suggested: List<Pair<String, MediaItem>>,
+    keywords: List<String>,
+    contentPadding: PaddingValues,
+    onSuggestion: (String) -> Unit,
+    onClearRecent: () -> Unit,
+    modifier: Modifier,
+    people: List<Pair<Person, MediaItem>>,
+    onOpenPerson: (Person) -> Unit,
+) {
+    val onBackground = MaterialTheme.colorScheme.onBackground
+    val heading = Modifier.padding(start = 4.dp, bottom = 10.dp)
+    Column(
+        modifier
+            .fillMaxSize()
+            .verticalScroll(rememberScrollState())
+            .padding(contentPadding)
+            .padding(start = 24.dp, end = 24.dp, top = 12.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        if (recent.isNotEmpty()) {
+            Column(Modifier.widthIn(max = com.subhashh.lumen.ui.components.ReadableWidth).fillMaxWidth()) {
+                Row(heading.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    Text(stringResource(R.string.main_search_recent), fontSize = 17.sp, fontWeight = Lumen.type.strong, color = onBackground, modifier = Modifier.weight(1f))
+                    Text(
+                        stringResource(R.string.main_search_clear),
+                        fontSize = 15.sp,
+                        color = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.pressable(onClearRecent, pressedScale = 0.94f).padding(6.dp),
+                    )
+                }
+                Chips(recent, onSuggestion)
+            }
+            Spacer(Modifier.size(28.dp))
+        }
+        if (suggested.isNotEmpty()) {
+            Text(stringResource(R.string.main_search_from_your_photos), fontSize = 20.sp, fontWeight = Lumen.type.strong, color = onBackground, modifier = heading.fillMaxWidth())
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                verticalArrangement = Arrangement.spacedBy(14.dp),
+                maxItemsInEachRow = WideSuggestionsAcross,
+            ) {
+                suggested.forEach { (term, cover) ->
+                    Column(Modifier.weight(1f).pressable({ onSuggestion(term) }, pressedScale = 0.94f)) {
+                        AsyncImage(
+                            model = MediaThumbnail(cover.uri),
+                            contentDescription = null,
+                            contentScale = ContentScale.Crop,
+                            modifier = Modifier.fillMaxWidth().aspectRatio(1f).clip(if (Lumen.material) Lumen.shapes.cover else RoundedCornerShape(14.dp)),
+                        )
+                        Text(
+                            term.replaceFirstChar { it.uppercase() },
+                            fontSize = 14.sp,
+                            fontWeight = FontWeight.Medium,
+                            color = onBackground,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.padding(top = 6.dp),
+                        )
+                    }
+                }
+                // The last row keeps the cards' size.
+                repeat((WideSuggestionsAcross - suggested.size % WideSuggestionsAcross) % WideSuggestionsAcross) { Spacer(Modifier.weight(1f)) }
+            }
+            Spacer(Modifier.size(28.dp))
+        } else if (keywords.isNotEmpty()) {
+            Column(Modifier.widthIn(max = com.subhashh.lumen.ui.components.ReadableWidth).fillMaxWidth()) {
+                Text(stringResource(R.string.main_search_try), fontSize = 15.sp, color = onBackground.copy(alpha = 0.6f), modifier = heading)
+                Chips(keywords, onSuggestion)
+            }
+            Spacer(Modifier.size(28.dp))
+        }
+        if (people.isNotEmpty()) {
+            Text(stringResource(R.string.main_people), fontSize = 20.sp, fontWeight = Lumen.type.strong, color = onBackground, modifier = heading.fillMaxWidth())
+            Row(
+                Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(20.dp),
+            ) {
+                for ((person, cover) in people.take(16)) {
+                    val who = person.name ?: stringResource(R.string.search_person_unnamed)
+                    Column(Modifier.width(92.dp).pressable({ onOpenPerson(person) }, pressedScale = 0.94f), horizontalAlignment = Alignment.CenterHorizontally) {
+                        FaceAvatar(person, cover, Modifier.size(92.dp))
+                        Text(who, fontSize = 13.sp, color = onBackground, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 6.dp))
+                    }
+                }
+            }
+        }
+    }
+}
+
+private const val WideSuggestionsAcross = 6
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable

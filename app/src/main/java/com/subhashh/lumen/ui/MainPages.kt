@@ -187,7 +187,7 @@ internal fun BoxScope.MainPages(
                     },
                     gridState = searchGrid,
                     // Material's field is at the bottom: the page starts right under the status bar.
-                    contentPadding = PaddingValues(top = statusTop + (if (material) 8.dp else 72.dp), bottom = navBottom + 96.dp),
+                    contentPadding = PaddingValues(top = statusTop + (if (material && !com.subhashh.lumen.ui.components.isWideWindow()) 8.dp else 72.dp), bottom = navBottom + 96.dp),
                     topPeople = people,
                     selection = selection.takeIf { pick == null },
                     onSelectionChange = { section, chosen ->

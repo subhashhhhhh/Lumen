@@ -99,8 +99,10 @@ fun MaterialCollectionsScreen(
     coverTransition: CoverTransition,
     modifier: Modifier = Modifier,
 ) {
+    // A wide window: Places joins the other collections as a compact tile, six across.
+    val wideWindow = com.subhashh.lumen.ui.components.isWideWindow()
     // Everything above the albums, as grid cells in order: what the album gestures skip over.
-    val heads = (if (people.isEmpty()) 0 else 2) + 2 + (if (documents.isEmpty()) 0 else 2) + 2 + 1
+    val heads = (if (people.isEmpty()) 0 else 2) + (if (wideWindow) 0 else 2) + (if (documents.isEmpty()) 0 else 2) + 2 + 1
     val gestures = rememberAlbumGridGestures(
         gridState = gridState,
         keys = { List<String?>(heads) { null } + folders.map { it.key } },
@@ -151,8 +153,10 @@ fun MaterialCollectionsScreen(
                 }
             }
         }
-        wide { RowHeader(stringResource(R.string.collections_places)) }
-        wide { PlacesSoon(dim) }
+        if (!wideWindow) {
+            wide { RowHeader(stringResource(R.string.collections_places)) }
+            wide { PlacesSoon(dim) }
+        }
         if (documents.isNotEmpty()) {
             wide { RowHeader(stringResource(R.string.collections_documents)) }
             wide {
@@ -171,7 +175,7 @@ fun MaterialCollectionsScreen(
                 }
             }
         }
-        wide {
+        if (wideWindow) wide { RowHeader(stringResource(R.string.collections_other)) } else wide {
             Text(
                 stringResource(R.string.collections_other),
                 style = com.subhashh.lumen.ui.theme.Lumen.type.sectionTitle,
@@ -180,12 +184,12 @@ fun MaterialCollectionsScreen(
                 modifier = Modifier.fillMaxWidth().padding(top = 28.dp, bottom = 8.dp),
             )
         }
-        wide { UtilityTiles(utilities, hiddenLockSet, open, dim) }
+        wide { if (wideWindow) WideUtilityTiles(utilities, hiddenLockSet, open, dim) else UtilityTiles(utilities, hiddenLockSet, open, dim) }
         wide { RowHeader(stringResource(R.string.main_albums), folders.size.toString()) }
         items(folders, key = { it.key }) { album ->
             val selected = selection?.let { album.key in it }
             val scale by animateFloatAsState(if (selected == true) 0.92f else 1f, spring(dampingRatio = 0.7f, stiffness = 700f), label = "selectScale")
-            Box(Modifier.aspectRatio(0.74f)) {
+            Box(Modifier.aspectRatio(if (wideWindow) 1f else 0.74f)) {
                 CoverCard(
                     album.title,
                     album.cover,
@@ -371,6 +375,51 @@ private fun UtilityTiles(utilities: List<MediaCollection>, hiddenLockSet: Boolea
         }
     }
 }
+
+/**
+ * A wide window's utilities: compact tiles six across, each an icon in a circle, its name and
+ * how many; Places (not built yet) last, saying so.
+ */
+@Composable
+private fun WideUtilityTiles(utilities: List<MediaCollection>, hiddenLockSet: Boolean, onOpen: (String) -> Unit, modifier: Modifier) {
+    val scheme = MaterialTheme.colorScheme
+    val format = java.text.NumberFormat.getIntegerInstance()
+    val locked = stringResource(R.string.main_hidden_locked)
+    val setUp = stringResource(R.string.main_hidden_set_up)
+    val tiles: List<Triple<MediaCollection?, String, String>> = utilities.map { c ->
+        Triple(c, c.title, if (c.count == MediaCollections.LockedCount) (if (hiddenLockSet) locked else setUp) else format.format(c.count))
+    } + Triple(null, stringResource(R.string.collections_places), stringResource(R.string.collections_places_soon))
+    Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        tiles.chunked(WideUtilitiesAcross).forEach { row ->
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                row.forEach { (collection, title, detail) ->
+                    Row(
+                        Modifier
+                            .weight(1f)
+                            .height(64.dp)
+                            .then(if (collection != null) Modifier.pressable({ onOpen(collection.key) }, pressedScale = 0.97f, shape = RoundedCornerShape(20.dp)) else Modifier)
+                            .clip(RoundedCornerShape(20.dp))
+                            .background(scheme.surfaceContainerHigh)
+                            .padding(horizontal = 12.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Box(Modifier.size(36.dp).clip(CircleShape).background(scheme.surfaceContainerHighest), contentAlignment = Alignment.Center) {
+                            Icon(if (collection != null) utilityIcon(collection.key) else LumenIcons.Location, null, tint = scheme.onSurfaceVariant, modifier = Modifier.size(20.dp))
+                        }
+                        Spacer(Modifier.width(10.dp))
+                        Column(Modifier.weight(1f)) {
+                            Text(title, fontSize = 14.sp, fontWeight = FontWeight.Medium, color = scheme.onSurface, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            Text(detail, fontSize = 12.sp, color = scheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        }
+                    }
+                }
+                repeat(WideUtilitiesAcross - row.size) { Spacer(Modifier.weight(1f)) }
+            }
+        }
+    }
+}
+
+private const val WideUtilitiesAcross = 6
 
 private val CardShape = RoundedCornerShape(28.dp)
 private const val PeopleInRow = 12

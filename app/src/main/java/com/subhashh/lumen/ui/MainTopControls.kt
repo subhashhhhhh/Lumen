@@ -17,6 +17,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.res.stringResource
@@ -122,8 +123,16 @@ internal fun BoxScope.MainTopControls(
                 autoFocus = focusSearch,
                 onAutoFocused = { focusSearch = false },
                 onSubmit = { rememberSearch(searchQuery) },
-                // Material: at the bottom, under the thumb, riding up with the keyboard.
-                modifier = if (material) {
+                // Material: at the bottom, under the thumb, riding up with the keyboard. A wide
+                // window: centred across the top of the page, at a readable width, in both styles.
+                modifier = if (com.subhashh.lumen.ui.components.isWideWindow()) {
+                    Modifier
+                        .align(Alignment.TopCenter)
+                        .statusBarsPadding()
+                        .padding(end = com.subhashh.lumen.ui.components.SideRail)
+                        .padding(horizontal = 16.dp, vertical = 8.dp)
+                        .widthIn(max = com.subhashh.lumen.ui.components.ReadableWidth)
+                } else if (material) {
                     Modifier
                         .align(Alignment.BottomCenter)
                         .imePadding()
