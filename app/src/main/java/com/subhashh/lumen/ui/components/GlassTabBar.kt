@@ -566,6 +566,6 @@ private fun VerticalPillGroup(
 
 /** The side bar's width: "Collections" fits on one line under its icon. */
 private val SideWidth = 84.dp
-/** Twice the phone bar's height per tab: an easy target at the edge of a big screen. */
-private val SideTabItem = 124.dp
+/** A tall tab: an easy target at the edge of a big screen. */
+private val SideTabItem = 100.dp
 private val SideZoomItem = 48.dp

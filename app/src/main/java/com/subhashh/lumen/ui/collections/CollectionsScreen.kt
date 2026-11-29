@@ -48,6 +48,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -548,50 +549,50 @@ private fun WideDashboard(
                             else -> stringResource(R.string.main_hidden_set_up)
                         }
                         val thumb = utilityThumbnail(collection)
-                        Row(
+                        Box(
                             Modifier
                                 .weight(1f)
                                 .fillMaxHeight()
                                 .heightIn(min = 98.dp)
                                 .clip(Lumen.shapes.card)
                                 .background(colors.card)
-                                .clickable { onOpen(collection.key) }
-                                .padding(10.dp),
-                            horizontalArrangement = Arrangement.spacedBy(14.dp),
+                                .clickable { onOpen(collection.key) },
                         ) {
                             if (thumb != null) {
-                                // The newest photo in it, as tall as the tile, with its badge on the corner.
-                                Box(Modifier.fillMaxHeight().aspectRatio(1f)) {
-                                    Box(Modifier.fillMaxSize().clip(RoundedCornerShape(12.dp))) { Cover(thumb) }
-                                    Box(
-                                        Modifier.align(Alignment.BottomEnd).padding(6.dp).size(26.dp).clip(RoundedCornerShape(7.dp)).background(utilityColor(collection.key)),
-                                        contentAlignment = Alignment.Center,
-                                    ) {
-                                        Icon(utilityIcon(collection.key), contentDescription = null, tint = Color.White, modifier = Modifier.size(15.dp))
-                                    }
-                                }
+                                // The newest photo on the right half, fading into the tile towards
+                                // the middle so the words on the left stay on the plain card.
+                                Box(
+                                    Modifier
+                                        .align(Alignment.CenterEnd)
+                                        .fillMaxHeight()
+                                        .fillMaxWidth(0.55f)
+                                        .graphicsLayer { compositingStrategy = androidx.compose.ui.graphics.CompositingStrategy.Offscreen }
+                                        .drawWithContent {
+                                            drawContent()
+                                            drawRect(
+                                                androidx.compose.ui.graphics.Brush.horizontalGradient(0f to Color.Transparent, 0.65f to Color.Black),
+                                                blendMode = androidx.compose.ui.graphics.BlendMode.DstIn,
+                                            )
+                                        },
+                                ) { Cover(thumb) }
                             }
                             Column(
-                                Modifier.weight(1f).fillMaxHeight().padding(vertical = 4.dp, horizontal = if (thumb == null) 6.dp else 0.dp),
+                                Modifier.fillMaxSize().padding(horizontal = 16.dp, vertical = 14.dp),
                                 verticalArrangement = Arrangement.SpaceBetween,
                             ) {
-                                if (thumb == null) Box(
+                                Box(
                                     Modifier.size(32.dp).clip(RoundedCornerShape(8.dp)).background(utilityColor(collection.key)),
                                     contentAlignment = Alignment.Center,
                                 ) {
                                     Icon(utilityIcon(collection.key), contentDescription = null, tint = Color.White, modifier = Modifier.size(19.dp))
-                                } else Text(
-                                    count,
-                                    fontSize = 22.sp,
-                                    fontWeight = FontWeight.SemiBold,
-                                    color = colors.text,
-                                )
-                                Column {
-                                    if (thumb == null) Text(
+                                }
+                                Column(Modifier.fillMaxWidth(0.5f)) {
+                                    Text(
                                         count,
                                         fontSize = if (collection.count != MediaCollections.LockedCount) 22.sp else 15.sp,
                                         fontWeight = FontWeight.SemiBold,
                                         color = colors.text,
+                                        maxLines = 1,
                                     )
                                     Text(collection.title, fontSize = 15.sp, fontWeight = FontWeight.Medium, color = colors.text, maxLines = 1, overflow = TextOverflow.Ellipsis)
                                 }
