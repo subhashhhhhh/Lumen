@@ -70,6 +70,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
@@ -465,6 +466,11 @@ fun ViewerScreen(
         // Read inside graphicsLayer blocks so dragging redraws without recomposing.
         val infoFraction = { (motion.reveal / sheetHeight).coerceIn(0f, 1f) }
         val width = constraints.maxWidth.toFloat()
+        // Wide windows (tablet, desktop mode): the details are a panel sliding in from the right,
+        // and the photo moves over (and shrinks if it must) to stay whole beside it. Same pull and
+        // button; only where it shows changes.
+        val wideInfo = com.subhashh.lumen.ui.components.isWideWindow()
+        val panelPx = minOf(with(LocalDensity.current) { 440.dp.toPx() }, width * 0.42f)
 
         // Keep screen-size decodes of the settled photo and its neighbors in memory: the close
         // flight then starts sharp even after swiping away from the photo that was tapped, and
@@ -569,7 +575,19 @@ fun ViewerScreen(
                 userScrollEnabled = !zoomed && !motion.dragging && atRest,
                 modifier = Modifier
                     .fillMaxSize()
-                    .graphicsLayer { alpha = slideshowAlpha.value },
+                    .graphicsLayer {
+                        alpha = slideshowAlpha.value
+                        if (wideInfo) {
+                            // Centred in what's left beside the panel, as big as fits there.
+                            val f = infoFraction()
+                            val shown = pages.value.getOrNull(pager.currentPage)?.let { fullScreenRect(it, width, height).width } ?: width
+                            val fit = ((width - panelPx) / shown).coerceAtMost(1f)
+                            val scale = 1f - (1f - fit) * f
+                            translationX = -panelPx / 2f * f
+                            scaleX = scale
+                            scaleY = scale
+                        }
+                    },
             ) { page ->
                 val item = pages.value.getOrNull(page) ?: return@HorizontalPager
                 val isCurrent = page == pager.currentPage
@@ -890,11 +908,23 @@ fun ViewerScreen(
                 player = player?.takeIf { current.isVideo },
                 onOpenMap = { if (showMaps) mapOf = it else MediaActions.openInMaps(context, it) },
                 onAllowLocation = { locationPermission.launch(Manifest.permission.ACCESS_MEDIA_LOCATION) },
-                modifier = Modifier
-                    .align(Alignment.BottomCenter)
-                    .height(with(LocalDensity.current) { sheetHeight.toDp() })
-                    .graphicsLayer { translationY = sheetHeight - motion.reveal }
-                    .nestedScroll(motion.sheetScroll),
+                modifier = if (wideInfo) {
+                    // A floating card below the top bar (its ⋯ stays reachable), clear of the edges.
+                    Modifier
+                        .align(Alignment.CenterEnd)
+                        .graphicsLayer { translationX = (panelPx + 16.dp.toPx()) * (1f - infoFraction()) }
+                        .statusBarsPadding()
+                        .padding(top = 64.dp, bottom = 16.dp, end = 16.dp)
+                        .fillMaxHeight()
+                        .width(with(LocalDensity.current) { panelPx.toDp() - 16.dp })
+                        .clip(RoundedCornerShape(24.dp))
+                } else {
+                    Modifier
+                        .align(Alignment.BottomCenter)
+                        .height(with(LocalDensity.current) { sheetHeight.toDp() })
+                        .graphicsLayer { translationY = sheetHeight - motion.reveal }
+                        .nestedScroll(motion.sheetScroll)
+                },
             )
         }
         CutoutLayer(cutout)
