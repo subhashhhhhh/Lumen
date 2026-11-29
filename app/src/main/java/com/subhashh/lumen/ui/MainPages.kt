@@ -156,6 +156,9 @@ internal fun BoxScope.MainPages(
         val material = com.subhashh.lumen.ui.theme.Lumen.material
         val wideWindow = com.subhashh.lumen.ui.components.isWideWindow()
         val page: @Composable (PageNav) -> Unit = { nav ->
+            // A keyboard's arrows and Enter move through this page's grid: only the page on top, viewer closed.
+            val keysHere = viewerSource == null && pick == null && !nav.searching && nav.settingsPage == null &&
+                nav == PageNav(searching, settingsPage, tab, openCollection)
             when {
                 nav.searching -> SearchScreen(
                     query = searchQuery,
@@ -335,6 +338,7 @@ internal fun BoxScope.MainPages(
                     onOpenSettings = { settingsPage = settingsCategoryPage(SettingsCategory.SmartSearch) },
                 ) { Box(Modifier.nestedScroll(zoomBarScroll)) {
                     LibraryScreen(
+                        keyboard = keysHere,
                         title = pickTitle(pick, picked.size) ?: selection?.let { selectionTitle(selectedItems) } ?: stringResource(R.string.main_library),
                         selection = if (pick?.multiple == true) picked.keys else selection,
                         onSelectionChange = {
@@ -435,6 +439,7 @@ internal fun BoxScope.MainPages(
                         // A wide window: the cover and its details stand in a column beside the grid.
                         val split = cover != null && com.subhashh.lumen.ui.components.splitPages()
                         LibraryScreen(
+                            keyboard = keysHere && isOpen,
                             title = pickTitle(pick, picked.size) ?: selection?.takeIf { !material }?.let { selectionTitle(selectedItems) }
                                 ?: personOf(key)?.let { it.name ?: stringResource(R.string.main_add_name) }
                                 ?: CollectionKeys.documentQuery(key)?.let { query ->

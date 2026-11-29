@@ -50,6 +50,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shadow
@@ -132,14 +133,16 @@ fun LibraryScreen(
      */
     side: (@Composable (Modifier) -> Unit)? = null,
     sideWidth: Dp = 0.dp,
+    /** This grid answers a keyboard's arrows, Enter, Shift and Ctrl+A (see [gridKeys]). */
+    keyboard: Boolean = false,
 ) {
     if (side == null) {
-        LibraryContent(title, items, gridState, contentPadding, transition, onOpen, selection, onSelectionChange, modifier, titleTopPadding, showHeader, gridStyle, emptyText, columns, onColumnsChange, startAtEnd, showMonth, scrollLabel, sections, curvedEdge, hero, heroHeight, topContent, 0.dp)
+        LibraryContent(title, items, gridState, contentPadding, transition, onOpen, selection, onSelectionChange, modifier, titleTopPadding, showHeader, gridStyle, emptyText, columns, onColumnsChange, startAtEnd, showMonth, scrollLabel, sections, curvedEdge, hero, heroHeight, topContent, 0.dp, keyboard)
         return
     }
     Row(modifier.fillMaxSize()) {
         side(Modifier.width(sideWidth).fillMaxHeight())
-        LibraryContent(title, items, gridState, contentPadding, transition, onOpen, selection, onSelectionChange, Modifier.weight(1f), titleTopPadding, showHeader, gridStyle, emptyText, columns, onColumnsChange, startAtEnd, showMonth, scrollLabel, sections, curvedEdge, null, 0.dp, topContent, sideWidth)
+        LibraryContent(title, items, gridState, contentPadding, transition, onOpen, selection, onSelectionChange, Modifier.weight(1f), titleTopPadding, showHeader, gridStyle, emptyText, columns, onColumnsChange, startAtEnd, showMonth, scrollLabel, sections, curvedEdge, null, 0.dp, topContent, sideWidth, keyboard)
     }
 }
 
@@ -170,6 +173,7 @@ private fun LibraryContent(
     topContent: (@Composable (Modifier) -> Unit)?,
     /** Width taken beside the grid by a side column. */
     besides: Dp,
+    keyboard: Boolean,
 ) {
     val context = LocalContext.current
     val haptics = LocalHapticFeedback.current
@@ -189,6 +193,10 @@ private fun LibraryContent(
     val flow = grid.flow
     val mosaic = if (flow == null && gridStyle == GridStyle.Mosaic) remember(entries, shown) { mosaicLayout(entries, shown) } else null
     val unit = gridWidth / MosaicUnits
+    // A keyboard's highlight, and Shift / Ctrl with a mouse.
+    val keys = rememberGridKeys()
+    GridKeyShortcuts(keys, keyboard, gridState, entries, selection, onSelectionChange, onOpen, columns, onColumnsChange)
+    val ring = Lumen.colors.accent
 
     // iOS Photos opens at the newest photo, which sits at the bottom of the grid. Only on first
     // load — later refreshes (a deletion, returning to the app) must keep the scroll position.
@@ -303,6 +311,7 @@ private fun LibraryContent(
                     selected = selection?.let { item.id in it },
                     onClick = click@{
                         if (longPressActive[0]) return@click
+                        if (keys.click(i, entries, selection, onSelectionChange)) return@click
                         val current = selection
                         if (current == null) {
                             onOpen(index)
@@ -316,7 +325,14 @@ private fun LibraryContent(
                         mosaic != null -> Modifier.padding(horizontal = 1.dp).height(gridWidth * mosaic.heights[i])
                         else -> Modifier
                     }
-                        .transitionCell(transition, item.id),
+                        .transitionCell(transition, item.id)
+                        .drawWithContent {
+                            drawContent()
+                            if (keys.visible && keys.highlight == i) {
+                                val w = 3.dp.toPx()
+                                drawRect(ring, topLeft = androidx.compose.ui.geometry.Offset(w / 2, w / 2), size = androidx.compose.ui.geometry.Size(size.width - w, size.height - w), style = androidx.compose.ui.graphics.drawscope.Stroke(w))
+                            }
+                        },
                 )
             }
         }
