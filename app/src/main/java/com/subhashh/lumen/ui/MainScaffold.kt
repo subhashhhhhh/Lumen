@@ -334,7 +334,14 @@ private fun MainState.Scaffold(
     val heroShare = if (screenSize.width > screenSize.height * 1.3f) HeroShareWide else HeroShare
     val heroHeight = with(LocalDensity.current) { (screenSize.height * heroShare).toDp() }
     val railPx = with(LocalDensity.current) { if (wideWindow) com.subhashh.lumen.ui.components.SideRail.toPx() else 0f }
-    val heroRect = { androidx.compose.ui.geometry.Rect(0f, 0f, screenSize.width - railPx, screenSize.height * heroShare) }
+    val density = LocalDensity.current
+    val statusInset = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
+    // A wide window's pages keep their cover in a column beside the grid: it flies there.
+    androidx.compose.runtime.SideEffect { coverTransition.split = wideWindow }
+    val heroRect = {
+        if (wideWindow) com.subhashh.lumen.ui.transition.splitCoverRect(density, statusInset)
+        else androidx.compose.ui.geometry.Rect(0f, 0f, screenSize.width - railPx, screenSize.height * heroShare)
+    }
     /** Opens [key], growing its cover out of its card when it has one on screen. */
     val openCollectionFromCard: (key: String) -> Unit = open@{ key ->
         if (coverTransition.flying || coverOpening) return@open

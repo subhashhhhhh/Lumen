@@ -30,12 +30,18 @@ fun windowWidth(): Dp = LocalConfiguration.current.screenWidthDp.dp
  * than [phoneColumns]. Pinch-to-zoom keeps stepping through the phone values.
  */
 @Composable
-fun scaledColumns(phoneColumns: Int): Int {
-    // The page's own width: in a wide window the right edge is the side bar's column.
-    val width = windowWidth() - (if (windowWidth() >= WideWidth) SideRail else 0.dp)
+fun scaledColumns(phoneColumns: Int, besides: Dp = 0.dp): Int {
+    val width = pageWidth(besides)
     if (width <= PhoneWidth * 1.2f) return phoneColumns
     return maxOf(phoneColumns, (phoneColumns * (width / PhoneWidth)).roundToInt())
 }
+
+/**
+ * The page's own width: in a wide window the right edge is the side bar's column, and [besides]
+ * is anything else standing beside the page's content (an album's details column).
+ */
+@Composable
+fun pageWidth(besides: Dp = 0.dp): Dp = windowWidth() - (if (windowWidth() >= WideWidth) SideRail else 0.dp) - besides
 
 /** Centres the content at most [ReadableWidth] wide (fills the width on a phone). */
 fun Modifier.readableWidth(): Modifier = fillMaxWidth().wrapContentWidth().widthIn(max = ReadableWidth).fillMaxWidth()

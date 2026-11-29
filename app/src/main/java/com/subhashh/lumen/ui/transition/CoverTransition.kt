@@ -32,6 +32,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
+import androidx.compose.foundation.layout.size
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
@@ -106,6 +107,12 @@ class CoverTransition {
         private set
 
     val flying: Boolean get() = cover != null
+
+    /**
+     * A wide window: pages show their cover in a column beside the grid ([CoverSplitImage]), a
+     * rounded square (a circle for people) without the header's shading or name over it.
+     */
+    var split by mutableStateOf(false)
 
     /**
      * The flight is between the viewer's details sheet and a person's page: the viewer is what
@@ -239,11 +246,22 @@ class CoverTransition {
             clip = lerp(cell, heroRect, p),
             fraction = p,
             circle = circle,
+            split = split,
+            heroCircle = split && cover?.let { com.subhashh.lumen.data.CollectionKeys.personId(it.key) != null } == true,
             alpha = if (landless) progress.coerceIn(0f, 1f) else 1f,
         )
     }
 
-    internal class Frame(val cell: Rect, val hero: Rect, val clip: Rect, val fraction: Float, val circle: Boolean, val alpha: Float)
+    internal class Frame(
+        val cell: Rect,
+        val hero: Rect,
+        val clip: Rect,
+        val fraction: Float,
+        val circle: Boolean,
+        val alpha: Float,
+        val split: Boolean,
+        val heroCircle: Boolean,
+    )
 
     private fun LayoutCoordinates.rect() = Rect(positionInRoot(), size.toSize())
 
@@ -337,7 +355,7 @@ fun CoverTransitionOverlay(transition: CoverTransition) {
         Canvas(Modifier.fillMaxSize()) {
             val f = transition.frame()
             drawFlight(painter, cover, f)
-            val label = transition.labelAlpha()
+            val label = if (f.split) 0f else transition.labelAlpha()
             if (label > 0f) clipRect(f.clip.left, f.clip.top, f.clip.right, f.clip.bottom) { drawHeroScrims(f.clip, label) }
         }
         HeroLabel(
@@ -352,7 +370,7 @@ fun CoverTransitionOverlay(transition: CoverTransition) {
                         placeable.place(clip.left.roundToInt(), (clip.bottom - placeable.height).roundToInt())
                     }
                 }
-                .graphicsLayer { alpha = transition.labelAlpha() },
+                .graphicsLayer { alpha = if (transition.split) 0f else transition.labelAlpha() },
         )
     }
 }
@@ -362,11 +380,16 @@ private fun DrawScope.drawFlight(painter: Painter, cover: HeroCover, f: CoverTra
     val atCell = photoRect(CoverWindows.cell(photo, cover.face), f.cell, photo)
     val atHero = photoRect(CoverWindows.hero(photo, f.hero.width / f.hero.height, cover.face), f.hero, photo)
     val cellRadius = if (f.circle) f.cell.width / 2f else 12.dp.toPx()
+    val heroRadius = when {
+        !f.split -> 0f
+        f.heroCircle -> f.hero.width / 2f
+        else -> SplitCoverCorner.toPx()
+    }
     drawCover(
         painter = painter,
         photo = lerp(atCell, atHero, f.fraction),
         clip = f.clip,
-        radius = (cellRadius * (1f - f.fraction)).coerceAtLeast(0f),
+        radius = (cellRadius + (heroRadius - cellRadius) * f.fraction).coerceAtLeast(0f),
         alpha = f.alpha,
     )
 }
@@ -437,6 +460,41 @@ fun CoverHeader(cover: HeroCover, transition: CoverTransition, modifier: Modifie
             drawHeroScrims(bounds, 1f)
         }
         HeroLabel(cover.title, cover.subtitle, Modifier.align(Alignment.BottomStart))
+    }
+}
+
+/** A wide window's album or person page: the column beside the grid. */
+val SplitWidth = 320.dp
+private val SplitInset = 24.dp
+private val SplitCoverCorner = 28.dp
+
+/** The cover's top in [SplitWidth]'s column: below the back button. */
+fun splitCoverTop(statusTop: androidx.compose.ui.unit.Dp) = statusTop + 72.dp
+
+/** Where [CoverSplitImage] sits on screen: what the cover flies to in a wide window. */
+fun splitCoverRect(density: androidx.compose.ui.unit.Density, statusTop: androidx.compose.ui.unit.Dp): Rect = with(density) {
+    val side = (SplitWidth - SplitInset * 2).toPx()
+    Rect(Offset(SplitInset.toPx(), splitCoverTop(statusTop).toPx()), Size(side, side))
+}
+
+/**
+ * The cover in a wide window's side column, [SplitWidth] minus its margins square: the photo
+ * cut the way the flight ends, rounded (round for a person). Hidden while it's in flight.
+ */
+@Composable
+fun CoverSplitImage(cover: HeroCover, transition: CoverTransition, circle: Boolean, modifier: Modifier = Modifier) {
+    val context = LocalContext.current
+    val painter = rememberAsyncImagePainter(remember(cover.key, cover.item, cover.face, cover.crop) { heroRequest(context, cover) })
+    Canvas(
+        modifier
+            .padding(horizontal = SplitInset)
+            .size(SplitWidth - SplitInset * 2)
+            .onPlaced { transition.registerHero(it) }
+            .graphicsLayer { alpha = if (transition.hides(cover.key)) 0f else 1f },
+    ) {
+        val photo = photoSize(painter, cover)
+        val bounds = Rect(Offset.Zero, size)
+        drawCover(painter, photoRect(CoverWindows.hero(photo, 1f, cover.face), bounds, photo), bounds, if (circle) size.width / 2f else SplitCoverCorner.toPx(), 1f)
     }
 }
 

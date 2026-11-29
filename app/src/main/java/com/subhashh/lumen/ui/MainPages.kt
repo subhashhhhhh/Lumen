@@ -432,6 +432,8 @@ internal fun BoxScope.MainPages(
                         // What's worked out for the open collection is this page's when it's the one open.
                         val isOpen = key == openCollection
                         val items = if (isOpen) openItems ?: itemsOf(key) else itemsOf(key)
+                        // A wide window: the cover and its details stand in a column beside the grid.
+                        val split = cover != null && com.subhashh.lumen.ui.components.isWideWindow()
                         LibraryScreen(
                             title = pickTitle(pick, picked.size) ?: selection?.takeIf { !material }?.let { selectionTitle(selectedItems) }
                                 ?: personOf(key)?.let { it.name ?: stringResource(R.string.main_add_name) }
@@ -457,9 +459,10 @@ internal fun BoxScope.MainPages(
                             showMonth = sort == LibrarySort.Date || key == CollectionKeys.RecentlyDeleted,
                             scrollLabel = if (key == CollectionKeys.RecentlyDeleted) { item -> ScrollMonth.format(java.util.Date(item.takenAt)) } else scrollLabel,
                             gridState = collectionGrid,
-                            contentPadding = PaddingValues(top = if (cover != null) heroHeight + 2.dp else statusTop + 152.dp, bottom = navBottom + 96.dp),
-                            titleTopPadding = 64.dp,
-                            showHeader = docQuery == null,
+                            contentPadding = PaddingValues(top = if (split) statusTop + 72.dp else if (cover != null) heroHeight + 2.dp else statusTop + 152.dp, bottom = navBottom + 96.dp),
+                            titleTopPadding = if (split) 8.dp else 64.dp,
+                            // Beside the cover's column, the title is there already: over the grid only for a selection's count.
+                            showHeader = docQuery == null && (!split || selection != null),
                             topContent = if (docQuery == null) null else { headerModifier ->
                                 com.subhashh.lumen.ui.collections.DocumentsHeader(
                                     kinds = com.subhashh.lumen.ui.collections.DocumentKinds.filter { it.second == docQuery || !documentItems[it.second].isNullOrEmpty() },
@@ -470,7 +473,13 @@ internal fun BoxScope.MainPages(
                                     selecting = selection != null,
                                 )
                             },
-                            hero = cover?.let { c -> { heroModifier -> CoverHeader(c, coverTransition, heroModifier) } },
+                            hero = cover?.takeIf { !split }?.let { c -> { heroModifier -> CoverHeader(c, coverTransition, heroModifier) } },
+                            side = cover?.takeIf { split }?.let { c ->
+                                { sideModifier ->
+                                    com.subhashh.lumen.ui.library.CoverSide(c, items, CollectionKeys.personId(key) != null, coverTransition, statusTop, sideModifier)
+                                }
+                            },
+                            sideWidth = com.subhashh.lumen.ui.transition.SplitWidth,
                             heroHeight = heroHeight,
                             modifier = Modifier.coverPage(coverTransition),
                             emptyText = stringResource(

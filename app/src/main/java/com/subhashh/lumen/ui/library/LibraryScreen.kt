@@ -9,6 +9,8 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.aspectRatio
@@ -124,6 +126,50 @@ fun LibraryScreen(
      * tapped, unlike [hero]); [contentPadding]'s top should leave room for it.
      */
     topContent: (@Composable (Modifier) -> Unit)? = null,
+    /**
+     * A column of the page's own beside the grid, [sideWidth] wide (an album's cover and details
+     * in a wide window), in place of [hero].
+     */
+    side: (@Composable (Modifier) -> Unit)? = null,
+    sideWidth: Dp = 0.dp,
+) {
+    if (side == null) {
+        LibraryContent(title, items, gridState, contentPadding, transition, onOpen, selection, onSelectionChange, modifier, titleTopPadding, showHeader, gridStyle, emptyText, columns, onColumnsChange, startAtEnd, showMonth, scrollLabel, sections, curvedEdge, hero, heroHeight, topContent, 0.dp)
+        return
+    }
+    Row(modifier.fillMaxSize()) {
+        side(Modifier.width(sideWidth).fillMaxHeight())
+        LibraryContent(title, items, gridState, contentPadding, transition, onOpen, selection, onSelectionChange, Modifier.weight(1f), titleTopPadding, showHeader, gridStyle, emptyText, columns, onColumnsChange, startAtEnd, showMonth, scrollLabel, sections, curvedEdge, null, 0.dp, topContent, sideWidth)
+    }
+}
+
+@Composable
+private fun LibraryContent(
+    title: String,
+    items: List<MediaItem>,
+    gridState: LazyGridState,
+    contentPadding: PaddingValues,
+    transition: PhotoTransition,
+    onOpen: (index: Int) -> Unit,
+    selection: Set<Long>?,
+    onSelectionChange: (Set<Long>?) -> Unit,
+    modifier: Modifier,
+    titleTopPadding: Dp,
+    showHeader: Boolean,
+    gridStyle: GridStyle,
+    emptyText: String,
+    columns: Int,
+    onColumnsChange: (Int) -> Unit,
+    startAtEnd: Boolean,
+    showMonth: Boolean,
+    scrollLabel: (MediaItem) -> String,
+    sections: GridSections?,
+    curvedEdge: Boolean,
+    hero: (@Composable (Modifier) -> Unit)?,
+    heroHeight: Dp,
+    topContent: (@Composable (Modifier) -> Unit)?,
+    /** Width taken beside the grid by a side column. */
+    besides: Dp,
 ) {
     val context = LocalContext.current
     val grid = sections ?: remember(items) { GridSections.of(context, items, SectionMode.None) }
@@ -131,11 +177,11 @@ fun LibraryScreen(
     val haptics = LocalHapticFeedback.current
     // Decode thumbnails for the cell size actually shown, so fewer, bigger cells stay sharp.
     // Columns for this window: more on a tablet or desktop window, the same cell size as a phone's.
-    val shown = com.subhashh.lumen.ui.components.scaledColumns(columns)
-    val cellPx = with(LocalDensity.current) { LocalConfiguration.current.screenWidthDp.dp.roundToPx() } / shown
+    val shown = com.subhashh.lumen.ui.components.scaledColumns(columns, besides)
+    val gridWidth = com.subhashh.lumen.ui.components.pageWidth(besides)
+    val cellPx = with(LocalDensity.current) { gridWidth.roundToPx() } / shown
     val thumbBucket = ImageKeys.thumbBucket(cellPx)
     val mosaic = if (gridStyle == GridStyle.Mosaic) remember(entries, shown) { mosaicLayout(entries, shown) } else null
-    val gridWidth = LocalConfiguration.current.screenWidthDp.dp
 
     // iOS Photos opens at the newest photo, which sits at the bottom of the grid. Only on first
     // load — later refreshes (a deletion, returning to the app) must keep the scroll position.
