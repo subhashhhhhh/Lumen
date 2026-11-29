@@ -919,11 +919,16 @@ fun ViewerScreen(
                         .graphicsLayer { translationX = (panelPx + 16.dp.toPx()) * (1f - infoFraction()) }
                         .pointerInput(Unit) {
                             // Moves with the panel (after its slide), so a closing panel doesn't hold the photo.
-                            awaitPointerEventScope {
-                                while (true) {
-                                    val event = awaitPointerEvent(androidx.compose.ui.input.pointer.PointerEventPass.Initial)
-                                    panelTouch = event.changes.any { it.pressed }
+                            // Closed with a finger still on it (Back mid-swipe): no lift ever comes, so let go here.
+                            try {
+                                awaitPointerEventScope {
+                                    while (true) {
+                                        val event = awaitPointerEvent(androidx.compose.ui.input.pointer.PointerEventPass.Initial)
+                                        panelTouch = event.changes.any { it.pressed }
+                                    }
                                 }
+                            } finally {
+                                panelTouch = false
                             }
                         }
                         .statusBarsPadding()
