@@ -542,7 +542,13 @@ private fun WideDashboard(
             utilities.chunked(2).forEach { pair ->
                 Row(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     pair.forEach { collection ->
-                        Column(
+                        val count = when {
+                            collection.count != MediaCollections.LockedCount -> collection.count.toString()
+                            hiddenLockSet -> stringResource(R.string.main_hidden_locked)
+                            else -> stringResource(R.string.main_hidden_set_up)
+                        }
+                        val thumb = utilityThumbnail(collection)
+                        Row(
                             Modifier
                                 .weight(1f)
                                 .fillMaxHeight()
@@ -550,41 +556,46 @@ private fun WideDashboard(
                                 .clip(Lumen.shapes.card)
                                 .background(colors.card)
                                 .clickable { onOpen(collection.key) }
-                                .padding(horizontal = 16.dp, vertical = 14.dp),
-                            verticalArrangement = Arrangement.SpaceBetween,
+                                .padding(10.dp),
+                            horizontalArrangement = Arrangement.spacedBy(14.dp),
                         ) {
-                            Row(verticalAlignment = Alignment.Top) {
-                                val thumb = utilityThumbnail(collection)
-                                if (thumb != null) {
-                                    // The newest photo in it, with its badge on the corner.
-                                    Box(Modifier.size(56.dp)) {
-                                        Box(Modifier.fillMaxSize().clip(RoundedCornerShape(12.dp))) { Cover(thumb) }
-                                        Box(
-                                            Modifier.align(Alignment.BottomEnd).offset(x = 6.dp, y = 6.dp).size(24.dp).clip(RoundedCornerShape(7.dp)).background(utilityColor(collection.key)),
-                                            contentAlignment = Alignment.Center,
-                                        ) {
-                                            Icon(utilityIcon(collection.key), contentDescription = null, tint = Color.White, modifier = Modifier.size(14.dp))
-                                        }
+                            if (thumb != null) {
+                                // The newest photo in it, as tall as the tile, with its badge on the corner.
+                                Box(Modifier.fillMaxHeight().aspectRatio(1f)) {
+                                    Box(Modifier.fillMaxSize().clip(RoundedCornerShape(12.dp))) { Cover(thumb) }
+                                    Box(
+                                        Modifier.align(Alignment.BottomEnd).padding(6.dp).size(26.dp).clip(RoundedCornerShape(7.dp)).background(utilityColor(collection.key)),
+                                        contentAlignment = Alignment.Center,
+                                    ) {
+                                        Icon(utilityIcon(collection.key), contentDescription = null, tint = Color.White, modifier = Modifier.size(15.dp))
                                     }
-                                } else Box(
+                                }
+                            }
+                            Column(
+                                Modifier.weight(1f).fillMaxHeight().padding(vertical = 4.dp, horizontal = if (thumb == null) 6.dp else 0.dp),
+                                verticalArrangement = Arrangement.SpaceBetween,
+                            ) {
+                                if (thumb == null) Box(
                                     Modifier.size(32.dp).clip(RoundedCornerShape(8.dp)).background(utilityColor(collection.key)),
                                     contentAlignment = Alignment.Center,
                                 ) {
                                     Icon(utilityIcon(collection.key), contentDescription = null, tint = Color.White, modifier = Modifier.size(19.dp))
-                                }
-                                Spacer(Modifier.weight(1f))
-                                Text(
-                                    when {
-                                        collection.count != MediaCollections.LockedCount -> collection.count.toString()
-                                        hiddenLockSet -> stringResource(R.string.main_hidden_locked)
-                                        else -> stringResource(R.string.main_hidden_set_up)
-                                    },
-                                    fontSize = if (collection.count != MediaCollections.LockedCount) 22.sp else 15.sp,
+                                } else Text(
+                                    count,
+                                    fontSize = 22.sp,
                                     fontWeight = FontWeight.SemiBold,
                                     color = colors.text,
                                 )
+                                Column {
+                                    if (thumb == null) Text(
+                                        count,
+                                        fontSize = if (collection.count != MediaCollections.LockedCount) 22.sp else 15.sp,
+                                        fontWeight = FontWeight.SemiBold,
+                                        color = colors.text,
+                                    )
+                                    Text(collection.title, fontSize = 15.sp, fontWeight = FontWeight.Medium, color = colors.text, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                }
                             }
-                            Text(collection.title, fontSize = 15.sp, fontWeight = FontWeight.Medium, color = colors.text, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         }
                     }
                     if (pair.size == 1) Spacer(Modifier.weight(1f))
