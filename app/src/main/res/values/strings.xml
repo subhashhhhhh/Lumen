@@ -511,6 +511,7 @@
     <string name="backup_server_port">Port (optional)</string>
     <string name="backup_server_share">Share/folder</string>
     <string name="backup_server_connect">Connect</string>
+    <string name="backup_server_http_warning">http:// sends your password and backups without encryption. Use https:// if the server has it, and turn on backup encryption.</string>
     <string name="backup_location_title">Backup Location</string>
     <string name="backup_stop_here">Stop Backing Up Here</string>
     <string name="backup_location_name_hint">Name (e.g. Home NAS)</string>
@@ -562,7 +563,7 @@
     <string name="backup_new_recovery_key_message">The old recovery key stops working, and you get a new one to keep.</string>
     <string name="backup_new_recovery_key_make">Make New Key</string>
     <string name="backup_encrypt_title">Encrypt Backups?</string>
-    <string name="backup_encrypt_message">Choose a password, at least 8 characters. Only it or the recovery key can open your backups.</string>
+    <string name="backup_encrypt_message">Choose a password, at least 8 characters. Only it or the recovery key can open your backups. Without one, anyone who can open the backup folder can see what\'s in it.</string>
     <string name="backup_no_encryption">Don\'t Encrypt</string>
     <string name="backup_unlock_title">Open Backup</string>
     <string name="backup_unlock_message">This folder has an encrypted Lumen backup. Enter its password.</string>
@@ -1402,6 +1403,7 @@
     <string name="onboarding_subtitles_detail">Make subtitles for videos with CC · %1$s</string>
     <string name="onboarding_wifi_only">Download on Wi-Fi Only</string>
     <string name="onboarding_wifi_only_detail">Waits for Wi-Fi before downloading</string>
+    <string name="onboarding_download_from_detail">Use the mirror if Hugging Face is blocked or slow where you are.</string>
     <string name="onboarding_download_source">Downloaded from Hugging Face. Your photos are never uploaded; everything runs on this phone.</string>
     <string name="onboarding_download_button">Download in Background · %1$s</string>
     <string name="onboarding_megabytes">%1$,d MB</string>

@@ -20,6 +20,10 @@ import javax.crypto.spec.SecretKeySpec
 object BackupCrypto {
     const val ArgonMemoryKiB = 64 * 1024
     const val ArgonPasses = 3
+    /** The most a backup's config may ask of Argon2id (4× and ~3× today's settings); the least is Argon2's own floor. */
+    internal const val MinArgonMemoryKiB = 8
+    internal const val MaxArgonMemoryKiB = 256 * 1024
+    internal const val MaxArgonPasses = 10
 
     /** What a backup key opens: content keys for chunks and their names, derived once. */
     class Keys(backupKey: ByteArray) {
@@ -45,8 +49,12 @@ object BackupCrypto {
     }
 
     /** The backup key, or null if [password] is wrong. */
-    fun unlockWithPassword(lock: PasswordLock, password: String): ByteArray? =
-        runCatching { VaultCrypto.open(argon(password, lock.salt, lock.memoryKiB, lock.passes), lock.sealed) }.getOrNull()
+    fun unlockWithPassword(lock: PasswordLock, password: String): ByteArray? = runCatching {
+        // The cost comes from the backup's config, which anyone with the folder could edit:
+        // within reason only, or a crafted one could exhaust memory or hang on unlock.
+        require(lock.memoryKiB in MinArgonMemoryKiB..MaxArgonMemoryKiB && lock.passes in 1..MaxArgonPasses) { "Unreasonable key settings" }
+        VaultCrypto.open(argon(password, lock.salt, lock.memoryKiB, lock.passes), lock.sealed)
+    }.getOrNull()
 
     // ---- The recovery key ----
 

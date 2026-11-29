@@ -158,7 +158,8 @@ a server. Lumen uses the internet for 3 tasks only:
 | Show map tiles | OpenFreeMap | When Maps is on and you open the details of a photo that has a place |
 | Look for a new version of Lumen | GitHub | Once each day if Check Automatically is on, or when you tap Software Update |
 
-You can turn off Maps and Check Automatically in Settings. Lumen never asks for the location of
+Maps is off until you turn it on (Settings → Photos & Videos), because the map service sees roughly
+where each photo you open was taken. You can turn off Check Automatically in Settings. Lumen never asks for the location of
 your phone. It reads only the location that the camera put in each photo.
 
 ## Requirements

@@ -37,6 +37,8 @@ object VaultCrypto {
     const val ChunkSize = 256 * 1024
     private const val TagBytes = 16
     private const val NonceBytes = 12
+    /** The largest encrypted header (a photo's details) a vault file may declare. */
+    private const val MaxHeaderBytes = 1 shl 20
     private val Magic = "LUMENVT2".toByteArray()
     private val MagicV1 = "LUMENVT1".toByteArray()
     private val random = SecureRandom()
@@ -148,7 +150,8 @@ object VaultCrypto {
                 val fileId = ByteArray(8).also(raf::readFully)
                 val headerLength = raf.readInt()
                 val headerOffset = raf.filePointer
-                require(headerLength >= NonceBytes + TagBytes) { "Bad header length" }
+                // A photo's details are a few kB: a header claiming more is damaged or crafted.
+                require(headerLength >= NonceBytes + TagBytes && headerLength <= MaxHeaderBytes) { "Bad header length" }
                 val bodyOffset = headerOffset + headerLength
                 val bodyLength = raf.length() - bodyOffset
                 // Even an empty file has one chunk, which is at least its tag. Less than that

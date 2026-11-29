@@ -809,6 +809,10 @@ private fun ServerDialog(onDismiss: () -> Unit, onConnected: (BackupServer, name
                     field(path, { path = it }, R.string.backup_server_share)
                 }
             }
+            // Plain http: the password, and an unencrypted backup, cross the network readable.
+            if (kind == BackupServer.Kind.WebDav && address.startsWith("http://")) {
+                Text(stringResource(R.string.backup_server_http_warning), color = Lumen.colors.destructive, fontSize = 13.sp, modifier = Modifier.padding(horizontal = 20.dp, vertical = 4.dp))
+            }
             hostKey?.let { (_, fingerprint) ->
                 DialogMessage(stringResource(R.string.backup_server_key, fingerprint), Modifier.padding(bottom = 6.dp))
             }

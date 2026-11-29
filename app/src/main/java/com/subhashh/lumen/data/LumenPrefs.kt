@@ -258,7 +258,9 @@ class LumenPrefs(context: Context) {
         set(value) = prefs.edit { putBoolean(KeySwipeUpDetails, value) }
 
     var showMaps: Boolean
-        get() = prefs.getBoolean(KeyShowMaps, true)
+        // Off until turned on: map images come from OpenFreeMap, which then sees roughly where
+        // each photo opened was taken.
+        get() = prefs.getBoolean(KeyShowMaps, false)
         set(value) = prefs.edit { putBoolean(KeyShowMaps, value) }
 
     /** Maps light or dark whatever the app's theme (#46: the dark map was hard to read for some). */

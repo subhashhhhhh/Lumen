@@ -60,9 +60,20 @@ object VaultKeyFile {
     fun read(text: String, secret: String): SecretKey? = runCatching {
         val json = JSONObject(text)
         val salt = unb64(json.getString("salt"))
+        // Read from a file other apps with storage access can edit: costs within reason only,
+        // or a crafted file could exhaust memory or hang the unlock.
         val kek = when (json.optString("kdf", Pbkdf2)) {
-            Argon -> argon(secret, salt, json.getInt("memoryKiB"), json.getInt("passes"))
-            else -> pbkdf2(secret, salt, json.getInt("iterations"))
+            Argon -> {
+                val memory = json.getInt("memoryKiB")
+                val passes = json.getInt("passes")
+                require(memory in 8..256 * 1024 && passes in 1..10) { "Unreasonable key settings" }
+                argon(secret, salt, memory, passes)
+            }
+            else -> {
+                val iterations = json.getInt("iterations")
+                require(iterations in 1..5_000_000) { "Unreasonable key settings" }
+                pbkdf2(secret, salt, iterations)
+            }
         }
         SecretKeySpec(VaultCrypto.open(kek, unb64(json.getString("key"))), "AES")
     }.getOrNull()

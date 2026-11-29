@@ -419,7 +419,11 @@ object LumenBackup {
             }
             // Which photo each id was here, so a restore can find them again on another phone.
             val media = JSONArray()
-            for (item in library) media.put(JSONArray().put(item.id).put(item.relativePath).put(item.name).put(item.size).put(item.takenAt))
+            // Only needed to put captions, faces and the indexes back on the right photos: a backup
+            // of settings alone (or photos alone) doesn't list the whole library.
+            if (items.any { it == Item.Captions || it == Item.People || it == Item.SearchIndex || it == Item.TextIndex }) {
+                for (item in library) media.put(JSONArray().put(item.id).put(item.relativePath).put(item.name).put(item.size).put(item.takenAt))
+            }
             val stamp = SimpleDateFormat("yyyyMMdd-HHmmss", Locale.US).format(Date())
             val snapshot = JSONObject()
                 .put("format", Format)
@@ -824,7 +828,7 @@ object LumenBackup {
             prefs(context).edit { if (note != null) putString("note", note) else remove("note") }
         }
         progress(Progress(R.string.backup_step_matching, 0, 0))
-        val map = RestoreStaging.matchMedia(snapshot.json.getJSONArray("media"), MediaRepository(context).loadLibrary().associateBy({ it.id }) { it })
+        val map = RestoreStaging.matchMedia(snapshot.json.optJSONArray("media") ?: JSONArray(), MediaRepository(context).loadLibrary().associateBy({ it.id }) { it })
         RestoreStaging.remapAll(staging, map)
         RestoreStaging.commit(context, staging, snapshot.json.optString("searchModel").takeIf { it.isNotEmpty() && it != "null" })
     }

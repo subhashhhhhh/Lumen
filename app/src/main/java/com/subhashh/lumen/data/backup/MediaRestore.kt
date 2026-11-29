@@ -63,7 +63,9 @@ internal object MediaRestore {
                 progress(done, total)
             }
             runCatching {
-                require(!path.contains("..") && name != ".." && name != "." && !name.contains('/')) { "Bad path in a backup" }
+                // Only plain relative folders and visible file names: no "..", no absolute path, no
+                // dot-file (".nomedia" would hide a whole folder from galleries).
+                require(!path.contains("..") && !path.startsWith("/") && !path.contains('\\') && !name.startsWith(".") && !name.contains('/')) { "Bad path in a backup" }
                 if (allFiles) {
                     val target = uniqueFile(File(Environment.getExternalStorageDirectory(), path), name)
                     target.parentFile?.mkdirs()

@@ -503,6 +503,7 @@ private fun ColumnScope.Smart(backdrop: Backdrop, onNext: (downloading: Boolean)
     var faces by rememberSaveable { mutableStateOf(!slow) }
     var subtitles by rememberSaveable { mutableStateOf(!slow) }
     var wifiOnly by rememberSaveable { mutableStateOf(prefs.modelWifiOnly) }
+    var mirror by rememberSaveable { mutableStateOf(prefs.modelMirror) }
     val model = ModelCatalog.byId(tier)
     val total = (if (search) model.bytes else 0) + (if (text) OcrModel.bytes else 0) +
         (if (faces) FaceModel.bytes(context) else 0) + (if (subtitles) SpeechModel.bytes else 0)
@@ -510,6 +511,8 @@ private fun ColumnScope.Smart(backdrop: Backdrop, onNext: (downloading: Boolean)
     fun start() {
         prefs.searchModel = tier
         prefs.modelWifiOnly = wifiOnly
+        // Read when each download starts: set first.
+        prefs.modelMirror = mirror
         listOfNotNull(
             ModelPack.Search.takeIf { search },
             ModelPack.Faces.takeIf { faces },
@@ -548,6 +551,12 @@ private fun ColumnScope.Smart(backdrop: Backdrop, onNext: (downloading: Boolean)
         Spacer(Modifier.height(12.dp))
         Card(backdrop) {
             Item(LumenIcons.Settings, stringResource(R.string.onboarding_wifi_only), stringResource(R.string.onboarding_wifi_only_detail)) { Switch(wifiOnly, { wifiOnly = it }) }
+            // Where Hugging Face is blocked or slow (China): its mirror, as in Settings.
+            Item(LumenIcons.Globe, stringResource(R.string.smart_download_from), stringResource(R.string.onboarding_download_from_detail))
+            Row(Modifier.fillMaxWidth().padding(start = 38.dp, bottom = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                OptionChip(stringResource(R.string.smart_download_from_hf), selected = !mirror) { mirror = false }
+                OptionChip(stringResource(R.string.smart_download_from_mirror), selected = mirror) { mirror = true }
+            }
         }
         Spacer(Modifier.height(10.dp))
         Text(
