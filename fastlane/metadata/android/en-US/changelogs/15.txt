@@ -1,0 +1,1 @@
+Fixes for crashes and running out of memory, model downloads through a VPN (and the hf-mirror option), indexing that respects its settings, and more. Full notes: https://github.com/subhashhhhhh/Lumen/releases/tag/v0.5.1

@@ -1,0 +1,1 @@
+A private photo gallery with on-device search, faces and text

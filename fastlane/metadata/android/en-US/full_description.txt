@@ -1,0 +1,35 @@
+Lumen is a photo gallery for Android. It finds a photo from a description, reads the text in your photos, puts the photos of each person together, and cuts a person out of a photo. Lumen does all of this work on your phone. Your photos, your faces and your index never leave it.
+
+<b>Smart features, on your phone</b>
+<ul>
+<li>Search by description: "cat on a sofa", "receipt", "beach at sunset".</li>
+<li>Search by the words in photos and videos, and select and copy text in a photo (Live Text).</li>
+<li>People: the photos of each person together. Name, merge and hide people.</li>
+<li>Subtitles for the speech in your videos.</li>
+<li>Cutout: touch and hold a person or an object to copy, share or save it.</li>
+</ul>
+
+<b>A full gallery</b>
+<ul>
+<li>Your folders as albums, Favorites, Recently Deleted and Hidden, with optional encryption.</li>
+<li>Photo editor (crop, straighten, light, filters) and video editor (trim, turn, mute).</li>
+<li>JPEG XL, AVIF, HEIC and Ultra HDR photos.</li>
+<li>Backup of Lumen's data and your photos to a folder, WebDAV, S3, SFTP or SMB, with optional encryption.</li>
+<li>Layouts for tablets, foldables and desktop mode, and keyboard shortcuts.</li>
+<li>Two looks: iOS-style Liquid Glass and Material 3 Expressive.</li>
+</ul>
+
+<b>Private</b>
+<ul>
+<li>No account, no Google Play services, no cloud.</li>
+<li>No advertisements, no analytics and no tracking.</li>
+<li>After you download the models one time, the smart features work without the internet.</li>
+</ul>
+
+<b>What Lumen connects to</b>
+Hugging Face, one time, to download the models you turn on (pinned versions, SHA-256 checked). OpenFreeMap for map tiles, only if you turn on maps. GitHub for Software Update, which you can turn off. Each one is under your control in Settings.
+
+<b>About the Qualcomm libraries</b>
+On Snapdragon phones Lumen runs its models on the NPU. For this, the APK includes Qualcomm's runtime libraries, which are not open source. On other phones they are never loaded, and the models run on the GPU or the CPU.
+
+Lumen is free and open source (Apache 2.0). Translations are on Weblate, and you can talk to us on Discord: https://discord.gg/peT62dhsNy

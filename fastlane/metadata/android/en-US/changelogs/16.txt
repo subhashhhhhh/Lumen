@@ -1,0 +1,1 @@
+Beta. New: Lumen Backup (a folder, WebDAV, S3, SFTP or SMB, with optional encryption), layouts for tablets, foldables and desktop mode, keyboard shortcuts, and an Update Channel setting. Full notes: https://github.com/subhashhhhhh/Lumen/releases/tag/v0.6.0-beta1
