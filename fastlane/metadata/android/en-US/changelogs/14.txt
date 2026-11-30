@@ -1,0 +1,1 @@
+New: the Material 3 Expressive look, photo and video editors, JPEG XL, Cutout on the NPU, a new icon with ten choices, search by date, and Simplified Chinese, French and Spanish. Full notes: https://github.com/subhashhhhhh/Lumen/releases/tag/v0.5.0
