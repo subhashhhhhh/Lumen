@@ -174,8 +174,8 @@ The smart features are optional. Lumen works as a gallery without them.
 ## Install Lumen
 
 Lumen is available as an APK file, the Android package file, on the
-[Releases page](https://github.com/subhashhhhhh/Lumen/releases). Lumen is not on F-Droid or
-Google Play yet.
+[Releases page](https://github.com/subhashhhhhh/Lumen/releases), and in Lumen's own F-Droid repo.
+Lumen is not in the main F-Droid store or on Google Play yet.
 
 1. Open the [Releases page](https://github.com/subhashhhhhh/Lumen/releases) on your phone.
 2. Download the APK file of the latest release.
@@ -185,6 +185,22 @@ Google Play yet.
 
 When a new version is available, Lumen shows it at the top of Settings. To install it, go to
 Settings, then About, then Software Update.
+
+### From Lumen's F-Droid repo
+
+Add the repo in F-Droid, Droid-ify or Neo Store, and Lumen updates with your other apps. The APKs
+are the same files as on the Releases page, signed with the same key, so you can change from one
+to the other without uninstalling Lumen.
+
+<a href="https://lumen-photos.app/download#fdroid"><img src="https://lumen-photos.app/fdroid/qr.svg" width="160" alt="QR code that adds Lumen's F-Droid repo"></a>
+
+Scan the code with your F-Droid app, or add the repo by hand:
+
+- Address: `https://lumen-photos.app/fdroid/repo`
+- Fingerprint: `82E180C3FC21FF6AF4B004CB492EAF9BA1661000B0325D794C42584058B8D729`
+
+Betas are in the repo too. Your app shows them only if you turn on beta or unstable updates in
+its settings.
 
 ## Smart features
 
