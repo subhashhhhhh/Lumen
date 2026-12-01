@@ -134,8 +134,8 @@ internal fun SmartSearchGroup(
     @Composable
     fun PackRow(
         pack: ModelPack, title: String, removeTitle: String, removeMessage: String, iconColor: Color, icon: ImageVector = LumenIcons.Folder, sizeShown: Boolean = false,
-        /** For a pack that finds things (an index, words, people): the switch that deletes them too, and what keeping them means. */
-        deleteData: String? = null, deleteDataAbout: String? = null,
+        /** For a pack that finds things (an index, words, people): the switch that deletes them too. */
+        deleteData: String? = null,
     ) {
         val (status, action) = remember(state, refresh, changed, chosenId) { packStatus(context, pack, state, wifiOnly, sizeShown) }
         ActionRow(
@@ -163,11 +163,12 @@ internal fun SmartSearchGroup(
                     PackAction.Remove -> onConfirm(
                         Confirmation(
                             title = removeTitle,
-                            message = context.getString(R.string.smart_remove_message_size, removeMessage, megabytes(ModelDownloads.bytes(context, pack))),
+                            // With the switch there's little left to explain: just what it frees.
+                            message = if (deleteData != null) context.getString(R.string.smart_remove_frees, megabytes(ModelDownloads.bytes(context, pack)))
+                            else context.getString(R.string.smart_remove_message_size, removeMessage, megabytes(ModelDownloads.bytes(context, pack))),
                             confirm = removeAction,
                             destructive = true,
                             toggle = deleteData,
-                            toggleAbout = deleteDataAbout,
                             // Kept unless the switch is on: downloading again then carries on from it.
                             onConfirmToggle = { alsoData ->
                                 ModelDownloads.delete(context, pack, wifiOnly, keepData = deleteData != null && !alsoData)
@@ -262,9 +263,9 @@ internal fun SmartSearchGroup(
         Anchor("search-model", highlight) {
             PackRow(
                 ModelPack.Search, stringResource(R.string.smart_search_model), stringResource(R.string.smart_search_remove_title),
-                stringResource(R.string.smart_search_remove_message),
+                "",
                 Indigo,
-                deleteData = stringResource(R.string.smart_search_delete_data), deleteDataAbout = stringResource(R.string.smart_search_delete_data_about),
+                deleteData = stringResource(R.string.smart_search_delete_data),
             )
         }
         if (installed != null) {
@@ -293,9 +294,9 @@ internal fun SmartSearchGroup(
         Anchor("text-model", highlight) {
             PackRow(
                 ModelPack.Text, stringResource(R.string.smart_text_model), stringResource(R.string.smart_text_remove_title),
-                stringResource(R.string.smart_text_remove_about),
+                "",
                 Orange,
-                deleteData = stringResource(R.string.smart_text_delete_data), deleteDataAbout = stringResource(R.string.smart_text_delete_data_about),
+                deleteData = stringResource(R.string.smart_text_delete_data),
                 sizeShown = true,
             )
         }
@@ -371,9 +372,9 @@ internal fun SmartSearchGroup(
         Anchor("face-model", highlight) {
             PackRow(
                 ModelPack.Faces, stringResource(R.string.smart_faces_model), stringResource(R.string.smart_faces_remove_title),
-                stringResource(R.string.smart_faces_remove_about),
+                "",
                 Purple,
-                deleteData = stringResource(R.string.smart_faces_delete_data), deleteDataAbout = stringResource(R.string.smart_faces_delete_data_about),
+                deleteData = stringResource(R.string.smart_faces_delete_data),
             )
         }
         if (facesReady) {

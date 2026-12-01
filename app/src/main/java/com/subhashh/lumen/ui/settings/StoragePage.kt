@@ -34,6 +34,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
@@ -56,17 +57,23 @@ import kotlinx.coroutines.withContext
  * Android's (a big total, free-up cards, a bar under each kind).
  */
 @Composable
-internal fun StoragePage(highlight: String?, onConfirm: (Confirmation) -> Unit, onOpenSmartFeatures: () -> Unit) {
+internal fun StoragePage(highlight: String?, onConfirm: (Confirmation) -> Unit) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     var version by remember { mutableIntStateOf(0) }
     val usage by produceState<StorageUsage?>(null, version) { value = StorageUsage.measure(context) }
     val u = usage
     if (u == null) {
-        Text(stringResource(R.string.storage_measuring), color = groupColors().secondary, fontSize = 15.sp, modifier = Modifier.padding(start = 4.dp, top = 8.dp))
+        // Measuring the folders takes a second or two on a big library.
+        Box(Modifier.fillMaxWidth().height(280.dp), contentAlignment = Alignment.Center) {
+            com.subhashh.lumen.ui.components.Spinner(Modifier.size(32.dp))
+        }
         return
     }
     fun size(bytes: Long) = Formatter.formatShortFileSize(context, bytes)
+    // A kind shows its total; tapping it opens what it's made of.
+    var open by remember { androidx.compose.runtime.mutableStateOf(emptySet<StorageUsage.Type>()) }
+    val toggle = { type: StorageUsage.Type -> open = if (type in open) open - type else open + type }
 
     val downloads by com.subhashh.lumen.ai.ModelDownloads.state.collectAsState()
     // Not while a download runs: a search model switch is mid-way, and what's left over isn't settled.
@@ -108,7 +115,7 @@ internal fun StoragePage(highlight: String?, onConfirm: (Confirmation) -> Unit, 
     if (Lumen.material) {
         MaterialHeader(u, ::size)
         for (r in recommendations) MaterialCard(r)
-        MaterialKinds(u, ::size, onOpenSmartFeatures)
+        MaterialKinds(u, ::size, open, toggle)
     } else {
         LumenHeader(u, ::size)
         if (recommendations.isNotEmpty()) {
@@ -122,14 +129,7 @@ internal fun StoragePage(highlight: String?, onConfirm: (Confirmation) -> Unit, 
         Group("") {
             u.kinds.forEachIndexed { i, kind ->
                 if (i > 0) Divider()
-                SettingsRow(
-                    title = stringResource(kind.type.label()),
-                    subtitle = kind.parts.takeIf { it.size > 1 }?.joinToString("  ·  ") { context.getString(it.label) + " " + size(it.bytes) },
-                    value = size(kind.bytes),
-                    onClick = if (kind.type == StorageUsage.Type.Models) onOpenSmartFeatures else null,
-                    icon = kind.type.icon(),
-                    iconColor = kind.type.color(),
-                )
+                LumenKindRow(kind, ::size, kind.type in open) { toggle(kind.type) }
             }
         }
         // Your own files Lumen keeps, outside its total: the vault and Recently Deleted.
@@ -187,6 +187,45 @@ private fun LumenHeader(u: StorageUsage, size: (Long) -> String) {
                 }
             }
         }
+    }
+}
+
+/** A kind and its size; with more than one part, a tap opens them under it, one a line. */
+@Composable
+private fun LumenKindRow(kind: StorageUsage.Kind, size: (Long) -> String, open: Boolean, onToggle: () -> Unit) {
+    val colors = groupColors()
+    val parts = kind.parts.takeIf { it.size > 1 }
+    Column(Modifier.fillMaxWidth().then(if (parts != null) Modifier.clickable(onClick = onToggle) else Modifier)) {
+        Row(Modifier.fillMaxWidth().heightIn(min = 56.dp).padding(horizontal = 14.dp), verticalAlignment = Alignment.CenterVertically) {
+            IconBadge(kind.type.icon(), kind.type.color())
+            Spacer(Modifier.width(14.dp))
+            Text(stringResource(kind.type.label()), color = colors.text, fontSize = 16.sp, modifier = Modifier.weight(1f))
+            Text(size(kind.bytes), color = colors.secondary, fontSize = 16.sp, maxLines = 1)
+            Spacer(Modifier.width(6.dp))
+            ExpandChevron(open, colors.secondary, visible = parts != null)
+        }
+        androidx.compose.animation.AnimatedVisibility(open && parts != null) {
+            Column(Modifier.padding(start = 58.dp, end = 36.dp, bottom = 12.dp)) {
+                for (part in parts.orEmpty()) PartLine(stringResource(part.label), size(part.bytes), colors.secondary, 14.sp)
+            }
+        }
+    }
+}
+
+/** Points down while closed, up while open; keeps its room when there's nothing to open. */
+@Composable
+private fun ExpandChevron(open: Boolean, tint: Color, visible: Boolean = true) {
+    val turn by androidx.compose.animation.core.animateFloatAsState(if (open) 90f else -90f, label = "expand")
+    Box(Modifier.size(16.dp)) {
+        if (visible) Icon(LumenIcons.Chevron, contentDescription = null, tint = tint, modifier = Modifier.size(16.dp).graphicsLayer { rotationZ = turn })
+    }
+}
+
+@Composable
+private fun PartLine(label: String, size: String, color: Color, fontSize: androidx.compose.ui.unit.TextUnit) {
+    Row(Modifier.fillMaxWidth().padding(vertical = 4.dp)) {
+        Text(label, color = color, fontSize = fontSize, modifier = Modifier.weight(1f))
+        Text(size, color = color, fontSize = fontSize)
     }
 }
 
@@ -266,15 +305,17 @@ private fun MaterialCard(r: Recommendation) {
 
 /** Android: each kind with its icon, size, and a thin bar of its share. */
 @Composable
-private fun MaterialKinds(u: StorageUsage, size: (Long) -> String, onOpenSmartFeatures: () -> Unit) {
+private fun MaterialKinds(u: StorageUsage, size: (Long) -> String, open: Set<StorageUsage.Type>, toggle: (StorageUsage.Type) -> Unit) {
     val context = LocalContext.current
     val scheme = MaterialTheme.colorScheme
     val rows = u.kinds.map { Triple(it.type.label(), it.type.icon(), it) }
     for ((label, icon, kind) in rows) {
         MaterialKindRow(
             stringResource(label), icon, size(kind.bytes), if (u.total > 0) kind.bytes.toFloat() / u.total else 0f,
-            kind.parts.takeIf { it.size > 1 }?.joinToString("  ·  ") { context.getString(it.label) + " " + size(it.bytes) },
-            onClick = if (kind.type == StorageUsage.Type.Models) onOpenSmartFeatures else null,
+            detail = null,
+            onClick = if (kind.parts.size > 1) ({ toggle(kind.type) }) else null,
+            parts = kind.parts.takeIf { it.size > 1 }?.map { context.getString(it.label) to size(it.bytes) },
+            open = kind.type in open,
         )
     }
     if (u.vault > 0) {
@@ -289,7 +330,11 @@ private fun MaterialKinds(u: StorageUsage, size: (Long) -> String, onOpenSmartFe
 }
 
 @Composable
-private fun MaterialKindRow(title: String, icon: ImageVector, size: String, share: Float?, detail: String?, onClick: (() -> Unit)?) {
+private fun MaterialKindRow(
+    title: String, icon: ImageVector, size: String, share: Float?, detail: String?, onClick: (() -> Unit)?,
+    /** What it's made of (name, size), shown under it while [open]. */
+    parts: List<Pair<String, String>>? = null, open: Boolean = false,
+) {
     val scheme = MaterialTheme.colorScheme
     Row(
         Modifier
@@ -305,8 +350,17 @@ private fun MaterialKindRow(title: String, icon: ImageVector, size: String, shar
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(title, color = scheme.onSurface, fontSize = 20.sp, modifier = Modifier.weight(1f))
                 Text(size, color = scheme.onSurface, fontSize = 20.sp)
+                if (parts != null) {
+                    Spacer(Modifier.width(6.dp))
+                    ExpandChevron(open, scheme.onSurfaceVariant)
+                }
             }
             if (detail != null) Text(detail, color = scheme.onSurfaceVariant, fontSize = 13.sp, modifier = Modifier.padding(top = 2.dp))
+            androidx.compose.animation.AnimatedVisibility(open && parts != null) {
+                Column(Modifier.padding(top = 6.dp, end = 22.dp)) {
+                    for ((name, bytes) in parts.orEmpty()) PartLine(name, bytes, scheme.onSurfaceVariant, 14.sp)
+                }
+            }
             if (share != null) {
                 Spacer(Modifier.height(10.dp))
                 Box(Modifier.fillMaxWidth().height(4.dp).clip(CircleShape).background(scheme.surfaceContainerHighest)) {

@@ -671,7 +671,6 @@
     <string name="settings_category_storage">Хранилище</string>
     <string name="settings_summary_storage">Что Lumen хранит на этом телефоне</string>
     <string name="settings_kw_storage">Объём хранилища, размер, кэш, освободить место, удалить, модели, индекс, миниатюры</string>
-    <string name="storage_measuring">Измерение…</string>
     <string name="storage_used">Занято: %1$s</string>
     <string name="storage_free">Свободно: %1$s</string>
     <string name="storage_phone_free">Свободно: %1$s из %2$s на этом телефоне</string>
@@ -1008,7 +1007,6 @@
     <string name="smart_search_quality">Качество поиска</string>
     <string name="smart_search_model">Модель поиска</string>
     <string name="smart_search_remove_title">Удалить умный поиск?</string>
-    <string name="smart_search_remove_message">Поиск по содержимому фотографий перестанет работать, пока вы не скачаете модель заново. Чтение текста, распознавание лиц и субтитры продолжат работать</string>
     <string name="smart_text_title">Текст на фотографиях</string>
     <string name="smart_text_footer">Поиск по словам на фотографиях, скриншотах и видео, например по имени в переписке. Распознаёт латиницу, китайский и японский языки.</string>
     <string name="smart_text_model">Чтение текста</string>
