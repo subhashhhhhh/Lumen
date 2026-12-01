@@ -6,13 +6,28 @@ object CaptionLinks {
     private val Link = Regex("""(?i)\b(?:https?://|www\.)[^\s<>"]+""")
 
     /**
-     * Each address in [text]: where it is, and the URL to open ("www.…" gets https://). Trailing
-     * punctuation that ends the sentence, not the address, is left out.
+     * Each address in [text]: where it is, and the URL to open ("www.…" gets https://, and the
+     * scheme goes out in lower case, as Android matches it). Trailing punctuation that ends the
+     * sentence, not the address, is left out; a closing bracket stays when it closes one of the
+     * address's own ("…/Mercury_(planet)").
      */
     fun find(text: String): List<Pair<IntRange, String>> = Link.findAll(text).mapNotNull { match ->
-        val shown = match.value.trimEnd('.', ',', ';', ':', '!', '?', ')', ']', '\'', '"')
-        if (shown.substringAfter("://").substringAfter("www.").isEmpty()) return@mapNotNull null
-        val range = match.range.first until match.range.first + shown.length
-        range to (if (shown.startsWith("www.", ignoreCase = true)) "https://$shown" else shown)
+        var shown = match.value
+        while (shown.isNotEmpty()) {
+            val last = shown.last()
+            val drop = when (last) {
+                '.', ',', ';', ':', '!', '?', '\'', '"' -> true
+                ')' -> shown.count { it == ')' } > shown.count { it == '(' }
+                ']' -> shown.count { it == ']' } > shown.count { it == '[' }
+                else -> false
+            }
+            if (!drop) break
+            shown = shown.dropLast(1)
+        }
+        val www = shown.startsWith("www.", ignoreCase = true)
+        val rest = if (www) shown.substring(4) else shown.substringAfter("://", "")
+        if (rest.isEmpty()) return@mapNotNull null
+        val url = if (www) "https://$shown" else shown.substringBefore("://").lowercase() + "://" + rest
+        (match.range.first until match.range.first + shown.length) to url
     }.toList()
 }
