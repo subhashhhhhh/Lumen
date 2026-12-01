@@ -671,7 +671,6 @@
     <string name="settings_category_storage">Хранилище</string>
     <string name="settings_summary_storage">Что Lumen хранит на этом телефоне</string>
     <string name="settings_kw_storage">Объём хранилища, размер, кэш, освободить место, удалить, модели, индекс, миниатюры</string>
-    <string name="storage_measuring">Измерение…</string>
     <string name="storage_used">Занято: %1$s</string>
     <string name="storage_free">Свободно: %1$s</string>
     <string name="storage_phone_free">Свободно: %1$s из %2$s на этом телефоне</string>

@@ -323,7 +323,7 @@ fun SettingsScreen(
                     )
                     SettingsCategory.SmartSearch ->
                         SmartSearchGroup(prefs, refresh + hfTokenVersion, onConfirm, onEnterHfToken, highlight)
-                    SettingsCategory.Storage -> StoragePage(highlight, onConfirm) { onOpenCategory(SettingsCategory.SmartSearch, null) }
+                    SettingsCategory.Storage -> StoragePage(highlight, onConfirm)
                     SettingsCategory.Permissions -> PermissionsPage(status, highlight)
                     SettingsCategory.Backup -> BackupPage(highlight, onExport, onImport, onImportFavorites, onConfirm)
                     SettingsCategory.About -> AboutPage(prefs, highlight, onOpenLicenses, onConfirm)
