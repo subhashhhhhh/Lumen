@@ -18,12 +18,14 @@ object ExternalMedia {
     fun isMediaStore(uri: Uri) = uri.authority == MediaStore.AUTHORITY
 
     /**
-     * The folder of the library item [id], in the library's order, and where [id] is in it: what
-     * to swipe through when another app opens that item. Null when [id] isn't in [library].
+     * The folder of the library item [id] and where [id] is in it: what to swipe through when
+     * another app opens that item. Newest first, as other galleries have it from the camera: the
+     * photo just taken is the first page and older ones follow. Null when [id] isn't in [library].
      */
     fun roll(library: List<MediaItem>, id: Long): Pair<List<MediaItem>, Int>? {
         val opened = library.firstOrNull { it.id == id } ?: return null
         val folder = library.filter { it.bucketId == opened.bucketId }
+            .sortedWith(compareByDescending<MediaItem> { it.takenAt }.thenByDescending { it.id })
         return folder to folder.indexOfFirst { it.id == id }
     }
 
