@@ -53,9 +53,8 @@ data class Confirmation(
     val cancel: String? = null,
     /** Runs when that button is tapped (not when the dialog is just closed). */
     val onCancel: (() -> Unit)? = null,
-    /** A switch under the message (off to begin with), and what it means under its name. */
+    /** A switch under the message, off to begin with. */
     val toggle: String? = null,
-    val toggleAbout: String? = null,
     /** With [toggle]: runs instead of [onConfirm], with the switch's state. */
     val onConfirmToggle: ((Boolean) -> Unit)? = null,
     val onConfirm: () -> Unit = {},
@@ -98,7 +97,7 @@ fun ConfirmDialog(confirmation: Confirmation?, onDismiss: () -> Unit) {
                     DialogMessage(c.message, Modifier.fillMaxWidth())
                     c.toggle?.let { label ->
                         Spacer(Modifier.height(10.dp))
-                        com.subhashh.lumen.ui.settings.ToggleRow(label, toggled, { toggled = it }, subtitle = c.toggleAbout)
+                        com.subhashh.lumen.ui.settings.ToggleRow(label, toggled, { toggled = it })
                     }
                     c.details?.let { details ->
                         Spacer(Modifier.height(14.dp))

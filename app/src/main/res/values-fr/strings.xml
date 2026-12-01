@@ -477,7 +477,6 @@
     <string name="smart_search_quality">Qualité de la recherche</string>
     <string name="smart_search_model">Modèle de recherche</string>
     <string name="smart_search_remove_title">Supprimer la recherche intelligente ?</string>
-    <string name="smart_search_remove_message">La recherche par contenu des photos cesse de fonctionner jusqu\'à ce que vous la téléchargiez à nouveau. Le texte, les visages et les sous-titres sont conservés</string>
     <string name="smart_text_title">Texte dans les photos</string>
     <string name="smart_text_footer">Recherchez des mots dans des photos, des captures d\'écran et des vidéos, par exemple un nom dans une conversation. Prend en charge les alphabets latins, le chinois et le japonais.</string>
     <string name="smart_text_model">Lecteur de texte</string>

@@ -988,6 +988,7 @@
     <string name="smart_count_of">%1$,d of %2$,d</string>
 
     <!-- Pack status -->
+    <string name="smart_remove_frees">Frees %1$s</string>
     <string name="smart_remove_message_size">%1$s (%2$s)</string>
     <string name="smart_status_downloading">Downloading · %1$s of %2$s</string>
     <string name="smart_status_queued">Queued, after %1$s</string>
@@ -1003,27 +1004,21 @@
     <string name="smart_search_quality">Search Quality</string>
     <string name="smart_search_model">Search Model</string>
     <string name="smart_search_remove_title">Remove Smart Search?</string>
-    <string name="smart_search_delete_data">Delete the Index Too</string>
-    <string name="smart_search_delete_data_about">Left off, the index stays on this phone and searching is ready as soon as you download it again.</string>
-    <string name="smart_search_remove_message">Searching by what\'s in photos stops working until you download it again. Text, faces and subtitles stay</string>
+    <string name="smart_search_delete_data">Also Delete Index</string>
 
     <!-- Text in Photos -->
     <string name="smart_text_title">Text in Photos</string>
     <string name="smart_text_footer">Search the words in photos, screenshots and videos, like a name in a chat. Reads Latin scripts, Chinese and Japanese.</string>
     <string name="smart_text_model">Text Reader</string>
     <string name="smart_text_remove_title">Remove Text Reading?</string>
-    <string name="smart_text_remove_about">Searching the words in photos stops working until you download it again</string>
-    <string name="smart_text_delete_data">Delete the Words Read Too</string>
-    <string name="smart_text_delete_data_about">Left off, the words stay on this phone and are searchable as soon as you download it again.</string>
+    <string name="smart_text_delete_data">Also Delete Text Found</string>
 
     <!-- Faces -->
     <string name="smart_faces_title">Faces</string>
     <string name="smart_faces_footer">Groups photos and videos by person, in Collections → People. Name people to find them in Search.</string>
     <string name="smart_faces_model">Face Models</string>
     <string name="smart_faces_remove_title">Remove Faces?</string>
-    <string name="smart_faces_remove_about">People aren\'t shown and no new faces are found until you download it again</string>
-    <string name="smart_faces_delete_data">Delete People Too</string>
-    <string name="smart_faces_delete_data_about">Left off, people, their names and merges stay on this phone and come back when you download it again.</string>
+    <string name="smart_faces_delete_data">Also Delete People</string>
 
     <!-- Subtitles -->
     <string name="smart_subtitles_title">Subtitles</string>

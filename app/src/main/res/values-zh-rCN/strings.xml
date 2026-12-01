@@ -601,7 +601,6 @@
     <string name="smart_search_quality">搜索质量</string>
     <string name="smart_search_model">搜索模型</string>
     <string name="smart_search_remove_title">移除智能搜索？</string>
-    <string name="smart_search_remove_message">移除后将无法按画面内容搜索照片，重新下载后才能恢复。文字、人脸和字幕功能不受影响</string>
     <string name="smart_text_title">照片中的文字</string>
     <string name="smart_text_footer">搜索照片、截图和视频中的文字，例如聊天记录中的姓名。支持拉丁字母文字、中文和日文。</string>
     <string name="smart_text_model">文字识别引擎</string>
