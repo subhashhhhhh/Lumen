@@ -630,7 +630,7 @@
     <string name="storage_part_frames">Video frames</string>
     <string name="storage_part_other_cache">Other</string>
     <string name="storage_old_search">Remove Old Search Index</string>
-    <string name="storage_old_search_detail">Left from the search model you used before. Nothing uses it now (%1$s).</string>
+    <string name="storage_old_search_about">Kept from the search model you used before, so switching back to it is quick. Nothing uses it now (%1$s).</string>
     <string name="storage_clear_thumbnails">Clear Thumbnails</string>
     <string name="storage_clear_thumbnails_detail">Grid thumbnails are made again as you scroll (%1$s).</string>
     <string name="storage_clear">Clear</string>
@@ -1003,6 +1003,8 @@
     <string name="smart_search_quality">Search Quality</string>
     <string name="smart_search_model">Search Model</string>
     <string name="smart_search_remove_title">Remove Smart Search?</string>
+    <string name="smart_search_delete_data">Delete the Index Too</string>
+    <string name="smart_search_delete_data_about">Left off, the index stays on this phone and searching is ready as soon as you download it again.</string>
     <string name="smart_search_remove_message">Searching by what\'s in photos stops working until you download it again. Text, faces and subtitles stay</string>
 
     <!-- Text in Photos -->
@@ -1010,14 +1012,18 @@
     <string name="smart_text_footer">Search the words in photos, screenshots and videos, like a name in a chat. Reads Latin scripts, Chinese and Japanese.</string>
     <string name="smart_text_model">Text Reader</string>
     <string name="smart_text_remove_title">Remove Text Reading?</string>
-    <string name="smart_text_remove_message">Searching the words in photos stops working, and the words read so far are deleted</string>
+    <string name="smart_text_remove_about">Searching the words in photos stops working until you download it again</string>
+    <string name="smart_text_delete_data">Delete the Words Read Too</string>
+    <string name="smart_text_delete_data_about">Left off, the words stay on this phone and are searchable as soon as you download it again.</string>
 
     <!-- Faces -->
     <string name="smart_faces_title">Faces</string>
     <string name="smart_faces_footer">Groups photos and videos by person, in Collections → People. Name people to find them in Search.</string>
     <string name="smart_faces_model">Face Models</string>
     <string name="smart_faces_remove_title">Remove Faces?</string>
-    <string name="smart_faces_remove_message">People, their names and merges are deleted; downloading again finds everyone from scratch</string>
+    <string name="smart_faces_remove_about">People aren\'t shown and no new faces are found until you download it again</string>
+    <string name="smart_faces_delete_data">Delete People Too</string>
+    <string name="smart_faces_delete_data_about">Left off, people, their names and merges stay on this phone and come back when you download it again.</string>
 
     <!-- Subtitles -->
     <string name="smart_subtitles_title">Subtitles</string>

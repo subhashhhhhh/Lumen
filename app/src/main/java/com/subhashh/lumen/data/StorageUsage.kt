@@ -72,7 +72,8 @@ data class StorageUsage(
             val oldSearch = search.filter { f -> oldIds.any { ofModel(f, it) } }.sumOf { size(it) } +
                 models.filter { it.name in oldIds }.sumOf { size(it) }
             val indexParts = listOf(
-                Part(R.string.storage_part_search, current?.let { id -> search.filter { ofModel(it, id) }.sumOf { size(it) } } ?: 0L),
+                // With the model removed but its index kept, the chosen model's index is still "the" search index.
+                Part(R.string.storage_part_search, (current ?: keep.firstOrNull())?.let { id -> search.filter { ofModel(it, id) }.sumOf { size(it) } } ?: 0L),
                 Part(R.string.storage_part_faces, search.filter { it.name.startsWith("faces.db") }.sumOf { size(it) } + size(File(noBackup, "faces"))),
                 Part(R.string.storage_part_text, search.filter { it.name.startsWith("text.db") }.sumOf { size(it) }),
                 Part(R.string.storage_part_subtitles, size(File(noBackup, "subtitles"))),

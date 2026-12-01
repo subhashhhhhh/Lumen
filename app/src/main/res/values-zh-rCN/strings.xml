@@ -606,12 +606,10 @@
     <string name="smart_text_footer">搜索照片、截图和视频中的文字，例如聊天记录中的姓名。支持拉丁字母文字、中文和日文。</string>
     <string name="smart_text_model">文字识别引擎</string>
     <string name="smart_text_remove_title">移除文字识别？</string>
-    <string name="smart_text_remove_message">移除后将无法搜索照片中的文字，已识别的文字也会删除</string>
     <string name="smart_faces_title">人脸</string>
     <string name="smart_faces_footer">在「精选集 → 人物」中按人物归类照片和视频。为人物命名后，即可通过搜索找到他们。</string>
     <string name="smart_faces_model">人脸模型</string>
     <string name="smart_faces_remove_title">移除人脸识别？</string>
-    <string name="smart_faces_remove_message">人物、姓名及合并记录都会删除；重新下载后将从头识别所有人物</string>
     <string name="smart_subtitles_title">字幕</string>
     <string name="smart_subtitles_footer">点击视频中的 CC，即可在本机生成字幕。支持英语、德语、法语、西班牙语、意大利语、荷兰语和波兰语语音；没有人声的音乐不会生成字幕。</string>
     <string name="smart_subtitles_quality">字幕质量</string>

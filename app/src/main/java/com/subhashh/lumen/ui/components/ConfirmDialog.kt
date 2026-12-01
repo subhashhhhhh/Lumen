@@ -29,6 +29,8 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -51,7 +53,12 @@ data class Confirmation(
     val cancel: String? = null,
     /** Runs when that button is tapped (not when the dialog is just closed). */
     val onCancel: (() -> Unit)? = null,
-    val onConfirm: () -> Unit,
+    /** A switch under the message (off to begin with), and what it means under its name. */
+    val toggle: String? = null,
+    val toggleAbout: String? = null,
+    /** With [toggle]: runs instead of [onConfirm], with the switch's state. */
+    val onConfirmToggle: ((Boolean) -> Unit)? = null,
+    val onConfirm: () -> Unit = {},
 )
 
 /**
@@ -72,6 +79,7 @@ fun ConfirmDialog(confirmation: Confirmation?, onDismiss: () -> Unit) {
         exit = fadeOut(tween(120)),
     ) {
         val c = confirmation ?: return@AnimatedVisibility
+        var toggled by remember(c) { androidx.compose.runtime.mutableStateOf(false) }
         val text = Lumen.colors.text
         val secondary = Lumen.colors.secondary
         val material = Lumen.material
@@ -88,6 +96,10 @@ fun ConfirmDialog(confirmation: Confirmation?, onDismiss: () -> Unit) {
                 // The middle takes what's left of the screen and scrolls; title and buttons stay put.
                 Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState())) {
                     DialogMessage(c.message, Modifier.fillMaxWidth())
+                    c.toggle?.let { label ->
+                        Spacer(Modifier.height(10.dp))
+                        com.subhashh.lumen.ui.settings.ToggleRow(label, toggled, { toggled = it }, subtitle = c.toggleAbout)
+                    }
                     c.details?.let { details ->
                         Spacer(Modifier.height(14.dp))
                         Markdown(details, color = secondary, headingColor = text, modifier = Modifier.padding(horizontal = dialogInset))
@@ -100,7 +112,7 @@ fun ConfirmDialog(confirmation: Confirmation?, onDismiss: () -> Unit) {
                     confirm = c.confirm,
                     onConfirm = {
                         onDismiss()
-                        c.onConfirm()
+                        c.onConfirmToggle?.invoke(toggled) ?: c.onConfirm()
                     },
                     destructive = c.destructive,
                 )
