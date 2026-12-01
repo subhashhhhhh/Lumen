@@ -482,12 +482,10 @@
     <string name="smart_text_footer">Recherchez des mots dans des photos, des captures d\'écran et des vidéos, par exemple un nom dans une conversation. Prend en charge les alphabets latins, le chinois et le japonais.</string>
     <string name="smart_text_model">Lecteur de texte</string>
     <string name="smart_text_remove_title">Supprimer la lecture du texte ?</string>
-    <string name="smart_text_remove_message">La recherche de mots dans les photos ne fonctionne plus, et les mots lus jusqu\'à présent sont supprimés</string>
     <string name="smart_faces_title">Visages</string>
     <string name="smart_faces_footer">Regroupez les photos et les vidéos par personne, dans « Collections » → « Personnes ». Attribuez un nom aux personnes pour les retrouver dans la fonction « Recherche ».</string>
     <string name="smart_faces_model">Modèles de visages</string>
     <string name="smart_faces_remove_title">Supprimer les visages ?</string>
-    <string name="smart_faces_remove_message">Les personnes, leurs noms et leurs fusions sont supprimés ; un nouveau téléchargement permet de retrouver tout le monde en partant de zéro</string>
     <string name="smart_subtitles_title">Sous-titres</string>
     <string name="smart_subtitles_footer">Appuyez sur « CC » sur une vidéo pour afficher les sous-titres sur ce téléphone. Cette fonction est disponible pour l\'anglais, l\'allemand, le français, l\'espagnol, l\'italien, le néerlandais et le polonais ; les morceaux de musique sans paroles ne bénéficient pas de sous-titres.</string>
     <string name="smart_subtitles_quality">Qualité des sous-titres</string>

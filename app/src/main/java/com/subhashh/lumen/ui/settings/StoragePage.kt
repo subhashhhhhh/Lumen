@@ -76,13 +76,13 @@ internal fun StoragePage(highlight: String?, onConfirm: (Confirmation) -> Unit, 
             Recommendation(
                 LumenIcons.Search, Indigo,
                 context.getString(R.string.storage_old_search),
-                context.getString(R.string.storage_old_search_detail, size(u.oldSearch)),
+                context.getString(R.string.storage_old_search_about, size(u.oldSearch)),
                 context.getString(R.string.common_remove),
             ) {
                 onConfirm(
                     Confirmation(
                         title = context.getString(R.string.storage_old_search),
-                        message = context.getString(R.string.storage_old_search_detail, size(u.oldSearch)),
+                        message = context.getString(R.string.storage_old_search_about, size(u.oldSearch)),
                         confirm = context.getString(R.string.common_remove),
                         destructive = true,
                     ) { scope.launch { StorageUsage.removeOldSearch(context); version++ } },

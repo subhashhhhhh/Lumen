@@ -704,7 +704,6 @@
     <string name="storage_part_frames">Кадры видео</string>
     <string name="storage_part_other_cache">Прочее</string>
     <string name="storage_old_search">Удалить старый поисковый индекс</string>
-    <string name="storage_old_search_detail">Остался от ранее использовавшейся поисковой модели. Сейчас он больше нигде не используется (%1$s).</string>
     <string name="storage_clear_thumbnails">Очистить миниатюры</string>
     <string name="storage_clear_thumbnails_detail">Миниатюры сетки создаются заново при прокрутке (%1$s).</string>
     <string name="storage_clear">Очистить</string>
@@ -1014,11 +1013,9 @@
     <string name="smart_text_footer">Поиск по словам на фотографиях, скриншотах и видео, например по имени в переписке. Распознаёт латиницу, китайский и японский языки.</string>
     <string name="smart_text_model">Чтение текста</string>
     <string name="smart_text_remove_title">Удалить чтение текста?</string>
-    <string name="smart_text_remove_message">Поиск слов на фотографиях перестанет работать, а все ранее распознанные слова будут удалены</string>
     <string name="smart_faces_title">Лица</string>
     <string name="smart_faces_footer">Группирует фотографии и видео по людям в разделе «Коллекции» → «Люди». Добавляйте имена, чтобы находить людей через поиск.</string>
     <string name="smart_faces_remove_title">Удалить распознавание лиц?</string>
-    <string name="smart_faces_remove_message">Люди, их имена и объединения будут удалены. При повторной загрузке все люди будут найдены заново</string>
     <string name="smart_subtitles_title">Субтитры</string>
     <string name="smart_subtitles_footer">Нажмите CC в видео, чтобы создать субтитры прямо на этом телефоне. Поддерживается речь на английском, немецком, французском, испанском, итальянском, нидерландском и польском языках. Для музыки без речи субтитры не создаются.</string>
     <string name="smart_subtitles_quality">Качество субтитров</string>
