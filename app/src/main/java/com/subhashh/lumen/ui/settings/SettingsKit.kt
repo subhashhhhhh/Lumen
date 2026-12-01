@@ -57,6 +57,8 @@ import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.toggleableState
+import androidx.compose.ui.semantics.role
 import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
@@ -487,7 +489,12 @@ internal fun ToggleRow(
         haptics.performHapticFeedback(if (checked) HapticFeedbackType.ToggleOff else HapticFeedbackType.ToggleOn)
         onCheckedChange(!checked)
     }
-    RowShell(title, subtitle, icon, iconColor, onClick = toggle, interactionSource = press, leading = leading) {
+    // A screen reader hears "switch, on" or "off", not just a button.
+    val state = Modifier.semantics {
+        role = androidx.compose.ui.semantics.Role.Switch
+        toggleableState = androidx.compose.ui.state.ToggleableState(checked)
+    }
+    RowShell(title, subtitle, icon, iconColor, onClick = toggle, modifier = state, interactionSource = press, leading = leading) {
         accessory?.invoke()
         Spacer(Modifier.width(10.dp))
         if (Lumen.material) MaterialSwitch(checked, press)

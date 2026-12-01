@@ -357,8 +357,24 @@ private fun CaptionRow(caption: String?, colors: SheetColors, onEdit: () -> Unit
             }
             .padding(horizontal = 4.dp, vertical = 4.dp),
     ) {
+        // Web addresses in it open in the browser; a tap anywhere else edits the caption.
+        val accent = colors.accent
+        val shown = remember(caption, accent) {
+            androidx.compose.ui.text.buildAnnotatedString {
+                append(caption.orEmpty())
+                for ((range, url) in com.subhashh.lumen.data.CaptionLinks.find(caption.orEmpty())) {
+                    addLink(
+                        androidx.compose.ui.text.LinkAnnotation.Url(
+                            url,
+                            androidx.compose.ui.text.TextLinkStyles(androidx.compose.ui.text.SpanStyle(color = accent, textDecoration = androidx.compose.ui.text.style.TextDecoration.Underline)),
+                        ),
+                        range.first, range.last + 1,
+                    )
+                }
+            }
+        }
         Text(
-            caption ?: stringResource(R.string.viewer_add_caption),
+            if (caption == null) androidx.compose.ui.text.AnnotatedString(stringResource(R.string.viewer_add_caption)) else shown,
             color = if (caption == null) colors.secondary else colors.text,
             fontSize = if (Lumen.material) 16.sp else 15.sp,
             modifier = Modifier.weight(1f).padding(vertical = if (Lumen.material) 8.dp else 0.dp),

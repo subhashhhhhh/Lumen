@@ -33,7 +33,11 @@ internal object MediaRestore {
      * folder if Android allows it there, else under Pictures/Lumen Restore.
      */
     suspend fun photos(context: Context, rows: JSONArray, fetch: suspend (JSONArray, (ByteArray) -> Unit) -> Unit, progress: (Long, Long) -> Unit): Int {
-        val library = MediaRepository(context).loadLibrary()
+        val allFiles = Environment.isExternalStorageManager()
+        // Android's list can still name a file that's gone (deleted by a file manager or over USB,
+        // not yet noticed): with All files access, only files really there count as on the phone.
+        val root = Environment.getExternalStorageDirectory()
+        val library = MediaRepository(context).loadLibrary().filter { !allFiles || File(root, "${it.relativePath}${it.name}").exists() }
         val here = library.mapTo(HashSet()) { "${it.relativePath}${it.name}|${it.size}" }
         // A photo restored before may sit under Pictures/Lumen Restore/ (no All files access), or
         // have been renamed "IMG (2).jpg" beside a different file: same size and moment taken.
@@ -48,7 +52,6 @@ internal object MediaRestore {
         val total = missing.sumOf { it.getLong(2) }
         var done = 0L
         val written = ArrayList<String>()
-        val allFiles = Environment.isExternalStorageManager()
         for (row in missing) {
             coroutineContext.ensureActive()
             val path = row.getString(0)
