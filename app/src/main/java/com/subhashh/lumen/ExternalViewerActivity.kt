@@ -17,20 +17,23 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.subhashh.lumen.data.ExternalMedia
 import com.subhashh.lumen.data.MediaItem
+import com.subhashh.lumen.data.MediaRepository
 import com.subhashh.lumen.ui.setLumenContent
 import com.subhashh.lumen.ui.viewer.ViewerScreen
 
 /**
  * Opens one photo or video another app handed us: "Open with Lumen" from a chat app, file
  * manager or browser, or the camera's review button. Runs in the sender's task, like other
- * gallery viewers, and closes back to it.
+ * gallery viewers, and closes back to it. A photo that is in the phone's library opens with the
+ * rest of its folder either side of it, so the camera's review button gives the whole camera
+ * roll to swipe through (#55); anything else opens alone.
  */
 class ExternalViewerActivity : ComponentActivity() {
 
     private sealed interface Load {
         data object Loading : Load
         data object Failed : Load
-        data class Ready(val item: MediaItem) : Load
+        data class Ready(val items: List<MediaItem>, val index: Int) : Load
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -39,8 +42,17 @@ class ExternalViewerActivity : ComponentActivity() {
         val type = intent?.type
         setLumenContent {
             val load by produceState<Load>(Load.Loading, uri) {
-                value = uri?.let { ExternalMedia.item(this@ExternalViewerActivity, it, type) }
-                    ?.let { Load.Ready(it) } ?: Load.Failed
+                val item = uri?.let { ExternalMedia.item(this@ExternalViewerActivity, it, type) }
+                val roll = item?.takeIf { ExternalMedia.isMediaStore(it.uri) }?.let { opened ->
+                    // Empty without photo access: the photo then opens alone, as before.
+                    val library = runCatching { MediaRepository(this@ExternalViewerActivity).loadLibrary() }.getOrDefault(emptyList())
+                    ExternalMedia.roll(library, opened.id)
+                }
+                value = when {
+                    roll != null -> Load.Ready(roll.first, roll.second)
+                    item != null -> Load.Ready(listOf(item), 0)
+                    else -> Load.Failed
+                }
             }
             Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
                 when (val state = load) {
@@ -52,8 +64,8 @@ class ExternalViewerActivity : ComponentActivity() {
                         modifier = Modifier.align(Alignment.Center).padding(32.dp),
                     )
                     is Load.Ready -> ViewerScreen(
-                        items = listOf(state.item),
-                        initialIndex = 0,
+                        items = state.items,
+                        initialIndex = state.index,
                         onClose = { finish() },
                         onMediaChanged = {},
                         external = true,
