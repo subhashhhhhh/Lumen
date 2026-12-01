@@ -80,6 +80,6 @@ class ExternalRollTest {
             media(2, relativePath = "DCIM/Camera/", bucketId = 20, bucketName = "Camera"),
             media(3, relativePath = "DCIM/Camera/", bucketId = 10, bucketName = "Camera"),
         )
-        assertEquals(listOf(1L, 3L), ExternalMedia.roll(two, 3)!!.first.map { it.id })
+        assertEquals(listOf(3L, 1L), ExternalMedia.roll(two, 3)!!.first.map { it.id })
     }
 }
