@@ -8,7 +8,8 @@ import org.robolectric.RobolectricTestRunner
 
 /**
  * Opened from the camera or another app (c742c66, issue #55): a library photo comes with the rest
- * of its folder to swipe through, in the library's order, starting at the photo that was opened.
+ * of its folder to swipe through, newest first as other galleries do (d6f2735), starting at the photo
+ * that was opened.
  */
 @RunWith(RobolectricTestRunner::class)
 class ExternalRollTest {
@@ -23,14 +24,34 @@ class ExternalRollTest {
     )
 
     @Test
-    fun onlyThatFolderInTheLibrarysOrder() {
+    fun onlyThatFolderNewestFirst() {
+        // The photo just taken is page 0; swiping goes back in time.
         val (items, _) = ExternalMedia.roll(library, 3)!!
-        assertEquals(listOf(1L, 3L, 5L), items.map { it.id })
+        assertEquals(listOf(5L, 3L, 1L), items.map { it.id })
+    }
+
+    @Test
+    fun anUnsortedLibraryComesOutNewestFirst() {
+        val shuffled = listOf(library[2], library[0], library[5], library[4], library[1], library[3])
+        assertEquals(listOf(5L, 3L, 1L), ExternalMedia.roll(shuffled, 1)!!.first.map { it.id })
+    }
+
+    @Test
+    fun photosTakenAtTheSameMomentGoHigherIdFirst() {
+        val burst = listOf(
+            media(10, takenAt = 7000, relativePath = "DCIM/Camera/"),
+            media(12, takenAt = 7000, relativePath = "DCIM/Camera/"),
+            media(11, takenAt = 7000, relativePath = "DCIM/Camera/"),
+            media(9, takenAt = 9000, relativePath = "DCIM/Camera/"),
+        )
+        val (items, index) = ExternalMedia.roll(burst, 11)!!
+        assertEquals(listOf(9L, 12L, 11L, 10L), items.map { it.id })
+        assertEquals(2, index)
     }
 
     @Test
     fun itOpensAtThePhotoThatWasOpened() {
-        for ((id, at) in listOf(1L to 0, 3L to 1, 5L to 2)) {
+        for ((id, at) in listOf(5L to 0, 3L to 1, 1L to 2)) {
             val (items, index) = ExternalMedia.roll(library, id)!!
             assertEquals(at, index)
             assertEquals(id, items[index].id)
