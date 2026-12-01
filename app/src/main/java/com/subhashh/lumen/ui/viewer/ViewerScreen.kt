@@ -66,6 +66,8 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.statusBars
+import androidx.compose.foundation.layout.asPaddingValues
+import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -754,6 +756,30 @@ fun ViewerScreen(
                         if (MediaActions.setFavoriteDirectly(context, listOf(item), !item.isFavorite)) onMediaChanged()
                         else launch(MediaActions.favoriteRequest(context, item))
                     }
+                    // Material draws its buttons and the date bare on the page: where a tall photo or
+                    // screenshot runs under them, the page's colour fades in behind them (#57).
+                    if (Lumen.material) {
+                        val page = MaterialTheme.colorScheme.background
+                        val density = androidx.compose.ui.platform.LocalDensity.current
+                        val wide = com.subhashh.lumen.ui.components.isWideWindow()
+                        val top = androidx.compose.foundation.layout.WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
+                        val bottom = androidx.compose.foundation.layout.WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
+                        Box(
+                            Modifier.align(Alignment.TopCenter).fillMaxWidth().height(top + 104.dp)
+                                .background(androidx.compose.ui.graphics.Brush.verticalGradient(*viewerScrimStops(page))),
+                        )
+                        if (bottomChromeHeight > 0) Box(
+                            Modifier.align(Alignment.BottomCenter).fillMaxWidth()
+                                .height(with(density) { bottomChromeHeight.toDp() } + bottom + 64.dp)
+                                .graphicsLayer { alpha = 1f - infoFraction() }
+                                .background(androidx.compose.ui.graphics.Brush.verticalGradient(*viewerScrimStops(page).reversedStops())),
+                        )
+                        if (wide) Box(
+                            Modifier.align(Alignment.CenterEnd).fillMaxHeight().width(128.dp)
+                                .graphicsLayer { alpha = 1f - infoFraction() }
+                                .background(androidx.compose.ui.graphics.Brush.horizontalGradient(*viewerScrimStops(page).reversedStops())),
+                        )
+                    }
                     TopBar(
                         backdrop = backdrop,
                         item = current,
@@ -1174,6 +1200,18 @@ fun fullScreenRect(item: MediaItem, width: Float, height: Float): Rect {
     val top = (height - h) / 2f
     return Rect(left, top, left + w, top + h)
 }
+
+
+/**
+ * The scrim behind Material's bare viewer controls, from the screen's edge inwards: nearly the
+ * page's colour under the controls, gone where the photo is clear of them.
+ */
+internal fun viewerScrimStops(page: Color): Array<Pair<Float, Color>> =
+    arrayOf(0f to page.copy(alpha = 0.96f), 0.6f to page.copy(alpha = 0.88f), 1f to page.copy(alpha = 0f))
+
+/** The same stops running the other way (for the bottom and the right edge). */
+internal fun Array<Pair<Float, Color>>.reversedStops(): Array<Pair<Float, Color>> =
+    reversed().map { (at, color) -> 1f - at to color }.toTypedArray()
 
 
 @Composable
