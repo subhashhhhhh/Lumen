@@ -18,6 +18,16 @@ object ExternalMedia {
     fun isMediaStore(uri: Uri) = uri.authority == MediaStore.AUTHORITY
 
     /**
+     * The folder of the library item [id], in the library's order, and where [id] is in it: what
+     * to swipe through when another app opens that item. Null when [id] isn't in [library].
+     */
+    fun roll(library: List<MediaItem>, id: Long): Pair<List<MediaItem>, Int>? {
+        val opened = library.firstOrNull { it.id == id } ?: return null
+        val folder = library.filter { it.bucketId == opened.bucketId }
+        return folder to folder.indexOfFirst { it.id == id }
+    }
+
+    /**
      * Everything the viewer needs about [uri], read from whatever the sending app offers: its
      * type, name and size, and the picture's own shape. Null when it isn't a photo or video we
      * can read (no permission, gone, or another type).
