@@ -55,6 +55,7 @@ fun ComponentActivity.setLumenContent(content: @Composable () -> Unit) {
         var palette by remember { mutableStateOf(prefs.materialPalette) }
         var pureBlack by remember { mutableStateOf(prefs.pureBlack) }
         var liquidGlass by remember { mutableStateOf(prefs.liquidGlass) }
+        var deviceLayout by remember { mutableStateOf(prefs.deviceLayout) }
         var reduceBlur by remember { mutableStateOf(prefs.reduceBlur) }
         val dark = when (appearance) {
             Appearance.System -> isSystemInDarkTheme()
@@ -71,6 +72,10 @@ fun ComponentActivity.setLumenContent(content: @Composable () -> Unit) {
             LocalAppearance provides AppearanceSetting(appearance) {
                 appearance = it
                 prefs.appearance = it
+            },
+            com.subhashh.lumen.ui.components.LocalLayout provides com.subhashh.lumen.ui.components.LayoutSetting(deviceLayout) {
+                deviceLayout = it
+                prefs.deviceLayout = it
             },
             LocalMotion provides MotionSetting(reduceMotion) {
                 reduceMotion = it
