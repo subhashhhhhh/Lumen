@@ -53,8 +53,9 @@ data class Confirmation(
     val cancel: String? = null,
     /** Runs when that button is tapped (not when the dialog is just closed). */
     val onCancel: (() -> Unit)? = null,
-    /** A switch under the message, off to begin with. */
+    /** A switch under the message, starting at [toggleOn]. */
     val toggle: String? = null,
+    val toggleOn: Boolean = false,
     /** With [toggle]: runs instead of [onConfirm], with the switch's state. */
     val onConfirmToggle: ((Boolean) -> Unit)? = null,
     val onConfirm: () -> Unit = {},
@@ -78,7 +79,7 @@ fun ConfirmDialog(confirmation: Confirmation?, onDismiss: () -> Unit) {
         exit = fadeOut(tween(120)),
     ) {
         val c = confirmation ?: return@AnimatedVisibility
-        var toggled by remember(c) { androidx.compose.runtime.mutableStateOf(false) }
+        var toggled by remember(c) { androidx.compose.runtime.mutableStateOf(c.toggleOn) }
         val text = Lumen.colors.text
         val secondary = Lumen.colors.secondary
         val material = Lumen.material

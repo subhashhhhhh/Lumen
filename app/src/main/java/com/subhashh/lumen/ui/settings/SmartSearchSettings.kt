@@ -136,6 +136,8 @@ internal fun SmartSearchGroup(
         pack: ModelPack, title: String, removeTitle: String, removeMessage: String, iconColor: Color, icon: ImageVector = LumenIcons.Folder, sizeShown: Boolean = false,
         /** For a pack that finds things (an index, words, people): the switch that deletes them too. */
         deleteData: String? = null,
+        /** The switch starts on: for Faces, the most personal thing Lumen keeps, removing means removing unless told otherwise. */
+        deleteDataOn: Boolean = false,
     ) {
         val (status, action) = remember(state, refresh, changed, chosenId) { packStatus(context, pack, state, wifiOnly, sizeShown) }
         ActionRow(
@@ -169,6 +171,7 @@ internal fun SmartSearchGroup(
                             confirm = removeAction,
                             destructive = true,
                             toggle = deleteData,
+                            toggleOn = deleteDataOn,
                             // Kept unless the switch is on: downloading again then carries on from it.
                             onConfirmToggle = { alsoData ->
                                 ModelDownloads.delete(context, pack, wifiOnly, keepData = deleteData != null && !alsoData)
@@ -374,7 +377,7 @@ internal fun SmartSearchGroup(
                 ModelPack.Faces, stringResource(R.string.smart_faces_model), stringResource(R.string.smart_faces_remove_title),
                 "",
                 Purple,
-                deleteData = stringResource(R.string.smart_faces_delete_data),
+                deleteData = stringResource(R.string.smart_faces_delete_data), deleteDataOn = true,
             )
         }
         if (facesReady) {
