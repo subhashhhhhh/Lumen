@@ -1245,7 +1245,7 @@
     <string name="viewer_wallpaper_set_both">Обои установлены на обоих экранах</string>
     <string name="settings_accent_preset">Цвет %1$d</string>
     <string name="search_person_unnamed">Безымянный человек</string>
-    <string name="viewer_caption_edit">Подпись: %1$S. Изменить</string>
+    <string name="viewer_caption_edit">Подпись: %1$s. Изменить</string>
     <string name="wallpaper_preview">Предпросмотр</string>
     <string name="app_appearance_light">Светлая</string>
     <string name="app_appearance_dark">Тёмная</string>
@@ -1284,10 +1284,10 @@
     <string name="collections_doc_books">Книги</string>
     <string name="collections_doc_notes">Заметки</string>
     <plurals name="collections_doc_count">
-        <item quantity="one">%1$,.d элемент</item>
-        <item quantity="few">%1$,.d элемента</item>
-        <item quantity="many">%1$,.d элементов</item>
-        <item quantity="other">%1$,.d элементов</item>
+        <item quantity="one">%1$,d элемент</item>
+        <item quantity="few">%1$,d элемента</item>
+        <item quantity="many">%1$,d элементов</item>
+        <item quantity="other">%1$,d элементов</item>
     </plurals>
     <string name="viewer_add_to">Добавить в</string>
     <string name="app_palette_tonal">Тональная</string>
@@ -1338,7 +1338,7 @@
     <string name="onboarding_wifi_only_detail">Ожидает Wi-Fi перед загрузкой</string>
     <string name="onboarding_download_source">Скачано с Hugging Face. Ваши фото никогда не загружаются; всё работает на этом телефоне.</string>
     <string name="onboarding_download_button">Загрузка в фоне · %1$s</string>
-    <string name="onboarding_megabytes">%1$.d МБ</string>
+    <string name="onboarding_megabytes">%1$,d МБ</string>
     <string name="onboarding_schedule_title">Когда индексировать</string>
     <string name="onboarding_schedule_subtitle">Lumen один раз просматривает ваши фото в фоне. Выберите, когда.</string>
     <string name="onboarding_while_charging">Во время зарядки</string>
