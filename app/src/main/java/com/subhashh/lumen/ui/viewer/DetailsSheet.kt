@@ -155,7 +155,8 @@ fun DetailsSheet(
     val context = LocalContext.current
     val colors = sheetColors()
     val glass = LocalGlassColors.current
-    val details by produceState<MediaDetails?>(null, item.id, locationRefresh) {
+    // Read again when the file is renamed, moved or changed while the sheet is open (#58): its id stays.
+    val details by produceState<MediaDetails?>(null, item.id, locationRefresh, item.name, item.relativePath, item.modified) {
         value = MediaDetailsLoader.load(context, item)
     }
     // Every face here, read again when faces change (one was just named).
