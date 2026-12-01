@@ -103,6 +103,13 @@ class LumenPrefs(context: Context) {
             ?: Appearance.System
         set(value) = prefs.edit { putString(KeyAppearance, value.name) }
 
+    /** Settings → Appearance → Layout: phone or tablet layout, or Lumen's own choice by window size. */
+    var deviceLayout: com.subhashh.lumen.ui.components.DeviceLayout
+        get() = prefs.getString(KeyDeviceLayout, null)
+            ?.let { name -> com.subhashh.lumen.ui.components.DeviceLayout.entries.firstOrNull { it.name == name } }
+            ?: com.subhashh.lumen.ui.components.DeviceLayout.Auto
+        set(value) = prefs.edit { putString(KeyDeviceLayout, value.name) }
+
     /** Album sort, pins, covers and still-empty new albums. Lines of tab-separated fields. */
     var albumSettings: AlbumSettings
         get() = AlbumSettings(
@@ -513,6 +520,7 @@ class LumenPrefs(context: Context) {
         const val KeyCovers = "album_covers"
         const val KeyCreated = "created_albums"
         const val KeyAppearance = "appearance"
+        const val KeyDeviceLayout = "device_layout"
         const val KeyDesignStyle = "design_style"
         const val KeyMaterialAccent = "material_accent"
         const val KeyMaterialPalette = "material_palette"

@@ -109,6 +109,7 @@ private data class SettingEntry(
 
 private val Entries = listOf(
     SettingEntry("theme", R.string.settings_theme, SettingsCategory.Appearance, R.string.settings_kw_theme),
+    SettingEntry("layout", R.string.settings_layout, SettingsCategory.Appearance, R.string.settings_kw_layout),
     SettingEntry("reduce-motion", R.string.settings_reduce_motion, SettingsCategory.Appearance, R.string.settings_kw_reduce_motion),
     SettingEntry("style", R.string.settings_style, SettingsCategory.Appearance, R.string.settings_kw_style),
     SettingEntry("accent", R.string.settings_accent, SettingsCategory.Appearance, R.string.settings_kw_accent),
@@ -488,6 +489,18 @@ private fun ColumnScope.AppearancePage(highlight: String?) {
                 onSelect = { appearance.onChange(Appearance.entries[it]) },
                 icon = LumenIcons.DarkTheme,
                 iconColor = Indigo,
+            )
+        }
+        Divider()
+        Anchor("layout", highlight) {
+            val layout = com.subhashh.lumen.ui.components.LocalLayout.current
+            PickerRow(
+                title = stringResource(R.string.settings_layout),
+                options = com.subhashh.lumen.ui.components.DeviceLayout.entries.map { stringResource(it.labelRes) },
+                selected = layout.current.ordinal,
+                onSelect = { layout.onChange(com.subhashh.lumen.ui.components.DeviceLayout.entries[it]) },
+                icon = LumenIcons.Collections,
+                iconColor = Blue,
             )
         }
         Divider()

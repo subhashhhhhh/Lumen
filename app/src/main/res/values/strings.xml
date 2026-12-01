@@ -687,6 +687,7 @@
     <!-- Settings search: extra words people might search for each setting by, separated by spaces.
          Lowercase; any word typed must appear in the setting's name, page or these words. -->
     <string name="settings_kw_app_icon">launcher home screen logo colour color customize</string>
+    <string name="settings_kw_layout">tablet phone landscape wide side bar rotate</string>
     <string name="settings_kw_theme">dark mode light mode night appearance</string>
     <string name="settings_kw_reduce_motion">animations accessibility springs</string>
     <string name="settings_kw_style">design material you expressive android ios look language</string>
@@ -750,6 +751,10 @@
     <!-- Settings: Appearance -->
     <string name="settings_group_display">Display</string>
     <string name="settings_theme">Theme</string>
+    <string name="settings_layout">Layout</string>
+    <string name="settings_layout_auto">Automatic</string>
+    <string name="settings_layout_phone">Phone</string>
+    <string name="settings_layout_tablet">Tablet</string>
     <string name="settings_reduce_motion">Reduce Motion</string>
     <string name="settings_reduce_motion_subtitle">No flying photos, springs or bounces</string>
     <string name="settings_group_style">Style</string>
