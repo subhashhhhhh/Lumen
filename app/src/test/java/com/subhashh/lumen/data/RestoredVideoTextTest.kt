@@ -123,6 +123,8 @@ class RestoredVideoTextTest {
     fun adoptingStateWithoutAVersionWritesNone() {
         LumenAi.adoptState(context, emptyList(), null)
         assertFalse("a made-up version was written", aiPrefs.contains("text_video_version"))
+        // Adopting happens once per install: a real old version is carried over on a fresh one.
+        aiPrefs.edit().clear().commit()
         LumenAi.adoptState(context, emptyList(), 1)
         assertEquals(1, aiPrefs.getInt("text_video_version", -1))
     }
