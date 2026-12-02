@@ -90,4 +90,21 @@ class EditMaskTest {
         assertEquals(base.gain[0], none.gain[0], 1e-6f)
         assertEquals(base.shadows, none.shadows, 1e-6f)
     }
+
+    @Test
+    fun subjectsAndSkyShareTheLargerSize() {
+        // Sky at 2×2: top row sky, bottom row not. Subjects at 4×4: nothing.
+        val both = AiMasks.of(4 to FloatArray(16), 2 to floatArrayOf(1f, 1f, 0f, 0f))!!
+        assertEquals(4, both.side)
+        assertEquals(1f, both.sky(0.5f, 0.1f), 1e-5f)
+        assertEquals(0f, both.sky(0.5f, 0.9f), 1e-5f)
+        assertEquals(0f, both.subject(0.5f, 0.1f), 1e-5f)
+        assertEquals(1f, MaskUniforms.weight(EditMask(MaskArea.Sky), 0.5f, 0.1f, 1f, 1f, both), 1e-5f)
+        assertEquals(0f, MaskUniforms.weight(EditMask(MaskArea.Sky, inverted = true), 0.5f, 0.1f, 1f, 1f, both), 1e-5f)
+        // Only the sky: its own size, no subjects.
+        val sky = AiMasks.of(null, 2 to floatArrayOf(1f, 1f, 0f, 0f))!!
+        assertEquals(2, sky.side)
+        assertNull(sky.subjects)
+        assertNull(AiMasks.of(null, null))
+    }
 }

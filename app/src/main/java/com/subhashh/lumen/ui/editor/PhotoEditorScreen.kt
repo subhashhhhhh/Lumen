@@ -184,15 +184,21 @@ fun PhotoEditorScreen(
     }
 
     /**
-     * The photo's model masks (Cutout's subjects), made from the preview once a mask needs them;
-     * the saved file uses the same ones, so it matches what was shown.
+     * The photo's model masks (Cutout's subjects, the sky), made from the preview once a mask needs
+     * them (a model added later is made then, the others kept); the saved file uses the same ones,
+     * so it matches what was shown.
      */
     var aiMasks by remember { mutableStateOf<com.subhashh.lumen.data.edit.AiMasks?>(null) }
-    val needsAi = com.subhashh.lumen.data.edit.EditAiMasks.needed(edit)
-    LaunchedEffect(preview, needsAi) {
+    val needsSubjects = edit.masks.any { it.usesSubjects }
+    val needsSky = edit.masks.any { it.usesSky }
+    var skyDownload by remember { mutableStateOf<Float?>(null) }
+    LaunchedEffect(preview, needsSubjects, needsSky, skyDownload) {
         val bitmap = preview ?: return@LaunchedEffect
-        if (!needsAi || aiMasks != null || !com.subhashh.lumen.ai.Cutout.available(context)) return@LaunchedEffect
-        aiMasks = com.subhashh.lumen.data.edit.EditAiMasks.of(context, bitmap)
+        if (skyDownload != null || com.subhashh.lumen.data.edit.EditAiMasks.complete(aiMasks, edit)) return@LaunchedEffect
+        com.subhashh.lumen.data.edit.EditAiMasks.of(context, bitmap, edit, aiMasks)?.let { aiMasks = it }
+    }
+    DisposableEffect(Unit) {
+        onDispose { kotlinx.coroutines.CoroutineScope(Dispatchers.Default).launch { com.subhashh.lumen.data.edit.SkyModel.release() } }
     }
 
     /** The photo's brightness, for Auto and behind the curves. */
@@ -353,6 +359,36 @@ fun PhotoEditorScreen(
                     return@add
                 }
                 if (edit.masks.size >= com.subhashh.lumen.data.edit.EditMask.Max) return@add
+                if (area == com.subhashh.lumen.data.edit.MaskArea.Sky && !com.subhashh.lumen.data.edit.SkyModel.installed(context)) {
+                    if (skyDownload != null) return@add
+                    choices = listOf(
+                        EditorChoice(context.getString(R.string.editor_sky_download)) {
+                            choices = null
+                            skyDownload = 0f
+                            scope.launch {
+                                val mirror = if (LumenPrefs(context).modelMirror) "https://hf-mirror.com" else null
+                                val got = runCatching { com.subhashh.lumen.data.edit.SkyModel.download(context, mirror) { skyDownload = it } }
+                                got.exceptionOrNull()?.let { android.util.Log.w("LumenSky", "Download failed", it) }
+                                skyDownload = null
+                                if (got.isSuccess) {
+                                    // Added now; the mask is made by the effect above.
+                                    val index = edit.masks.size
+                                    if (index < com.subhashh.lumen.data.edit.EditMask.Max) {
+                                        change(edit.copy(masks = edit.masks + com.subhashh.lumen.data.edit.EditMask(area)), false)
+                                        mask = index
+                                        feathering = false
+                                        if (adjusting !in com.subhashh.lumen.data.edit.MaskAdjustments) adjusting = Adjustment.Exposure
+                                        maskFlash++
+                                    }
+                                } else {
+                                    android.widget.Toast.makeText(context, R.string.editor_sky_failed, android.widget.Toast.LENGTH_SHORT).show()
+                                }
+                            }
+                        },
+                        EditorChoice(context.getString(R.string.common_not_now), Color.White.copy(alpha = 0.7f)) { choices = null },
+                    )
+                    return@add
+                }
                 val index = edit.masks.size
                 change(edit.copy(masks = edit.masks + com.subhashh.lumen.data.edit.EditMask(area)), false)
                 mask = index
@@ -525,6 +561,7 @@ fun PhotoEditorScreen(
         EditorChoices(choices, onDismiss = { choices = null })
         if (saving) EditorBusy(stringResource(R.string.editor_saving))
         autoDownload?.let { EditorBusy(stringResource(R.string.editor_smart_auto_downloading), progress = it) }
+        skyDownload?.let { EditorBusy(stringResource(R.string.editor_sky_downloading), progress = it) }
     }
 }
 

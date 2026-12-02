@@ -50,6 +50,7 @@ data class EditMask(
 
     /** Needs Cutout's subject mask. */
     val usesSubjects: Boolean get() = area == MaskArea.Subject || area == MaskArea.Background
+    val usesSky: Boolean get() = area == MaskArea.Sky
 
     fun encode(): String {
         val area = when (val a = area) {
@@ -246,6 +247,22 @@ class MaskUniforms(
  * bilinearly, as the GPU samples them.
  */
 class AiMasks(val side: Int, val subjects: FloatArray?, val skies: FloatArray? = null) {
+    companion object {
+        /** Subjects and sky ((side, values) each, either may be missing) at one size: the larger. */
+        fun of(subjects: Pair<Int, FloatArray>?, sky: Pair<Int, FloatArray>?): AiMasks? {
+            val side = maxOf(subjects?.first ?: 0, sky?.first ?: 0)
+            if (side == 0) return null
+            return AiMasks(side, subjects?.let { resized(it, side) }, sky?.let { resized(it, side) })
+        }
+
+        private fun resized(mask: Pair<Int, FloatArray>, side: Int): FloatArray {
+            val (from, values) = mask
+            if (from == side) return values
+            val source = AiMasks(from, values)
+            return FloatArray(side * side) { i -> source.subject((i % side + 0.5f) / side, (i / side + 0.5f) / side) }
+        }
+    }
+
     fun subject(x: Float, y: Float): Float = subjects?.let { sample(it, x, y) } ?: 0f
     fun sky(x: Float, y: Float): Float = skies?.let { sample(it, x, y) } ?: 0f
 

@@ -49,6 +49,7 @@ internal fun MaskBar(ui: EditorUi) {
 internal val AddableAreas: List<MaskArea> = listOf(
     MaskArea.Subject,
     MaskArea.Background,
+    MaskArea.Sky,
     MaskArea.Radial(0.5f, 0.5f, 0.25f, 0.25f),
     MaskArea.Linear(0.5f, 0.05f, 0.5f, 0.45f),
 )

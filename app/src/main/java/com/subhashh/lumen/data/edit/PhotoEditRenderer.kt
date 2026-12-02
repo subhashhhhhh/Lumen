@@ -446,7 +446,7 @@ object PhotoEditSaver {
             .onSuccess { return it }
             .onFailure { android.util.Log.w("PhotoEditSaver", "GPU save failed for ${item.name}; saving on the CPU", it) }
         val source = runCatching { decode(context, item, MaxSide) }.getOrNull() ?: return null
-        val masks = ai ?: runCatching { if (EditAiMasks.needed(edit)) EditAiMasks.of(context, source) else null }.getOrNull()
+        val masks = ai ?: runCatching { if (EditAiMasks.needed(edit)) EditAiMasks.of(context, source, edit) else null }.getOrNull()
         return runCatching { PhotoEditRenderer.render(source, edit, masks) }.also { source.recycle() }.getOrNull()
     }
 

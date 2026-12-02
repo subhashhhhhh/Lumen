@@ -1162,6 +1162,9 @@
     <string name="editor_smart_auto_download">Download Smart Auto (2 MB)</string>
     <string name="editor_smart_auto_downloading">Downloading Smart Auto…</string>
     <string name="editor_smart_auto_failed">Couldn\'t download Smart Auto</string>
+    <string name="editor_sky_download">Download Sky (88 MB)</string>
+    <string name="editor_sky_downloading">Downloading Sky…</string>
+    <string name="editor_sky_failed">Couldn\'t download Sky</string>
     <string name="editor_group_light">Light</string>
     <string name="editor_group_colour">Colour</string>
     <string name="editor_group_mixer">Colour Mixer</string>
