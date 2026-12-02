@@ -34,7 +34,7 @@ class EditHistoryTest {
     fun aDragIsOneStep() {
         var h = EditHistory.start(0).record(5, 1000, false)
         for (i in 1..50) h = h.record(5 + i, 1000L + i * 16, true) // a slider, at 60 fps
-        assertEquals(56, h.current)
+        assertEquals(55, h.current)
         assertEquals(listOf(0, 5), h.past)
         assertEquals("undo takes back the whole drag", 5, h.undo().current)
     }
