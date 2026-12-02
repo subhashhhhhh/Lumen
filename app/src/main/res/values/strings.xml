@@ -1311,6 +1311,8 @@
     <string name="viewer_megapixels">%1$d MP</string>
     <string name="viewer_bit_depth">%1$d-bit</string>
     <string name="viewer_motion_photo">Motion Photo</string>
+    <string name="viewer_made_with_ai">Made with AI</string>
+    <string name="viewer_edited_with_ai">Edited with AI</string>
     <string name="viewer_slow_motion">Slow motion · %1$d fps</string>
     <string name="viewer_audio">Audio: %1$s</string>
     <string name="viewer_audio_mono">Mono</string>
