@@ -197,8 +197,8 @@ object Vault {
      * Encrypts [source] into the vault and deletes it, but only once the encrypted copy has been
      * read back and checked against the original byte for byte (by SHA-256).
      */
-    suspend fun add(context: Context, source: File, details: Details): Boolean = withContext(Dispatchers.IO) {
-        val k = key ?: return@withContext false
+    suspend fun add(context: Context, source: File, details: Details): File? = withContext(Dispatchers.IO) {
+        val k = key ?: return@withContext null
         val dir = dir().apply { mkdirs() }
         val name = UUID.randomUUID().toString() + Extension
         val part = File(dir, "$name.part")
@@ -215,13 +215,51 @@ object Vault {
         }.getOrDefault(false)
         if (!ok) {
             part.delete()
-            return@withContext false
+            return@withContext null
         }
         source.delete()
         // MediaStore forgets the original if it knew it (a visible photo hidden straight into the vault).
         scan(context, listOf(source.absolutePath))
-        true
+        target
     }
+
+    /**
+     * An edited photo's kept original (Revert's, see EditOriginals) goes into the vault with it:
+     * encrypted beside [vaultFile] with [header] (its details and edit), checked by reading it back.
+     * Not listed as an item of its own. False if it couldn't be written; nothing is left then.
+     */
+    suspend fun addOriginal(vaultFile: File, header: String, original: File): Boolean = withContext(Dispatchers.IO) {
+        val k = key ?: return@withContext false
+        val target = originalOf(vaultFile)
+        val part = File(target.path + ".part")
+        val ok = runCatching {
+            val digest = MessageDigest.getInstance("SHA-256")
+            DigestInputStream(original.inputStream().buffered(), digest).use { input ->
+                part.outputStream().buffered().use { out -> VaultCrypto.encrypt(k, header.toByteArray(Charsets.UTF_8), input, out) }
+            }
+            val check = MessageDigest.getInstance("SHA-256")
+            VaultCrypto.decrypt(k, part, DigestOutputStream(check))
+            check.digest().contentEquals(digest.digest()) && part.renameTo(target)
+        }.getOrDefault(false)
+        if (!ok) part.delete()
+        ok
+    }
+
+    /** [vaultFile]'s kept original, decrypted into [into] and taken out of the vault; its header, or null if it has none. */
+    private fun takeOriginal(k: javax.crypto.SecretKey, vaultFile: File, into: File): String? {
+        val sealed = originalOf(vaultFile).takeIf { it.isFile } ?: return null
+        val header = runCatching {
+            val header = VaultCrypto.readHeader(k, sealed).toString(Charsets.UTF_8)
+            into.outputStream().buffered().use { VaultCrypto.decrypt(k, sealed, it) }
+            header
+        }.getOrNull() ?: return null.also { into.delete() }
+        sealed.delete()
+        return header
+    }
+
+    private fun originalOf(vaultFile: File) = File(vaultFile.parentFile, vaultFile.name.removeSuffix(Extension) + OriginalExtension)
+
+    private const val OriginalExtension = ".lumenoriginal"
 
     /**
      * Decrypts [item] back to storage and removes it from the vault: as it was hidden ([hidden],
@@ -245,6 +283,15 @@ object Vault {
             target.delete()
             return@withContext null
         }
+        // Its kept original (Revert) comes back out with it, recorded at the restored place.
+        runCatching {
+            val temp = File(context.cacheDir, "vault-original-" + f.name)
+            val header = takeOriginal(k, f, temp)
+            if (header != null) {
+                val relative = target.parentFile!!.relativeTo(root).invariantSeparatorsPath.let { if (it.isEmpty()) "" else "$it/" }
+                com.subhashh.lumen.data.edit.EditOriginals.unpack(context, header, temp, relative, if (hidden) details.visibleName else target.name)
+            }
+        }.onFailure { android.util.Log.w("Vault", "Couldn't bring back the kept original of ${f.name}", it) }
         f.delete()
         synchronized(listed) { listed.keys.removeAll { it.startsWith(f.name) } }
         if (rescan) scan(context, listOf(target.absolutePath))
@@ -261,7 +308,12 @@ object Vault {
         items.filter { com.subhashh.lumen.data.HiddenMedia.isSystemFile(".${it.name}") || com.subhashh.lumen.data.HiddenMedia.isSystemFile(it.name) }
             .count { restore(context, it, hidden = true, rescan = true) != null }
 
-    fun delete(item: MediaItem): Boolean = file(item)?.delete() == true
+    /** Deletes [item] for good, with its kept original if it has one. */
+    fun delete(item: MediaItem): Boolean {
+        val f = file(item) ?: return false
+        originalOf(f).delete()
+        return f.delete()
+    }
 
     /** A decrypted copy in Lumen's private cache, for sharing or opening in another app. */
     suspend fun cachedCopy(context: Context, item: MediaItem): File? = withContext(Dispatchers.IO) {

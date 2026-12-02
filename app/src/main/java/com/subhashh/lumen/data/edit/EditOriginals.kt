@@ -139,7 +139,7 @@ object EditOriginals {
         check(part.renameTo(File(folder, "$id.$extension"))) { "Couldn't keep the original of $id" }
     }
 
-    /** Deletes [id]'s kept original, if any (its photo went into the encrypted vault). */
+    /** Deletes [id]'s kept original, if any. */
     fun forget(context: Context, id: Long) = forget(folder(context), id)
 
     internal fun forget(folder: File, id: Long) {
@@ -147,21 +147,70 @@ object EditOriginals {
     }
 
     /**
-     * Lets go of originals whose photo is gone: deleted for good, hidden, or moved out of Lumen's
-     * sight. A photo must be missing from [present] (the library and Recently Deleted) for
-     * [MissingDays] in a row first, so an SD card taken out for a day loses nothing. Call only
-     * with the whole library (never with "Select photos" access, which shows only some).
+     * Lumen renamed or moved [id]'s photo: its kept original follows it, by its recorded place
+     * (a move through the file system gives the photo a new id, found by that place).
      */
-    fun prune(context: Context, present: Set<Long>) = prune(folder(context), present, System.currentTimeMillis())
+    fun moved(context: Context, id: Long, relativePath: String, name: String) {
+        val folder = folder(context)
+        val details = details(folder, id) ?: return
+        details.setProperty(KeyRelativePath, relativePath)
+        details.setProperty(KeyName, name)
+        File(folder, "$id.properties").outputStream().use { details.store(it, null) }
+    }
 
-    internal fun prune(folder: File, present: Set<Long>, now: Long) {
+    /**
+     * Lets go of originals whose photo is gone, and keeps up with photos that got a new id.
+     *
+     * A photo hidden and shown again (or moved by Lumen) comes back with a new MediaStore id at the
+     * place its original records: its original, edit and details are filed under the new id
+     * ([present] by place). A photo whose file is still on disk ([onDisk], at its place or as a
+     * dot-file there) but not in the library is hidden: its original waits with no deadline. Any
+     * other missing photo was deleted for good or moved out of sight: its original goes after
+     * [MissingDays] in a row, so an SD card taken out for a day loses nothing. Call only with the
+     * whole library (never with "Select photos" access, which shows only some).
+     */
+    fun prune(context: Context, present: List<MediaItem>, trash: Set<Long>) {
+        val root = android.os.Environment.getExternalStorageDirectory()
+        val ids = HashSet<Long>(present.size + trash.size).apply {
+            present.mapTo(this) { it.id }
+            addAll(trash)
+        }
+        val byPlace = present.associateBy { it.relativePath + it.name }
+        prune(
+            folder(context), ids, System.currentTimeMillis(),
+            places = byPlace.mapValues { it.value.id },
+            onDisk = { relativePath, name -> File(root, relativePath + name).exists() || File(root, "$relativePath.$name").exists() },
+        )
+    }
+
+    internal fun prune(
+        folder: File,
+        present: Set<Long>,
+        now: Long,
+        /** Photos in the library by place (relative path + name), for those that got a new id. */
+        places: Map<String, Long> = emptyMap(),
+        /** Whether a photo's file is on disk though not in the library (hidden). */
+        onDisk: (relativePath: String, name: String) -> Boolean = { _, _ -> false },
+    ) {
         val details = folder.listFiles { file -> file.name.endsWith(".properties") } ?: return
         for (file in details) {
             val id = file.name.removeSuffix(".properties").toLongOrNull() ?: continue
             val properties = runCatching { file.inputStream().use { Properties().apply { load(it) } } }.getOrNull() ?: continue
             val missingSince = properties.getProperty(KeyMissingSince)?.toLongOrNull()
+            val relativePath = properties.getProperty(KeyRelativePath)
+            val name = properties.getProperty(KeyName)
+            val moved = if (relativePath != null && name != null) places[relativePath + name] else null
             when {
-                id in present -> if (missingSince != null) {
+                id in present -> if (missingSince != null || properties.getProperty(KeyHidden) != null) {
+                    properties.remove(KeyMissingSince)
+                    properties.remove(KeyHidden)
+                    file.outputStream().use { properties.store(it, null) }
+                }
+                // Back at its place under a new id (shown again after hiding, moved by Lumen).
+                moved != null && moved != id -> rekey(folder, id, moved)
+                // Hidden: the file is there, only out of the library. Wait as long as it takes.
+                relativePath != null && name != null && onDisk(relativePath, name) -> if (properties.getProperty(KeyHidden) == null || missingSince != null) {
+                    properties.setProperty(KeyHidden, "true")
                     properties.remove(KeyMissingSince)
                     file.outputStream().use { properties.store(it, null) }
                 }
@@ -174,7 +223,88 @@ object EditOriginals {
         }
     }
 
+    /** Files [from]'s original, edit and details under [to]; not if [to] already has an original. */
+    internal fun rekey(folder: File, from: Long, to: Long): Boolean {
+        if (original(folder, to) != null || File(folder, "$to.properties").exists()) return false
+        val files = folder.listFiles { file -> file.name.startsWith("$from.") } ?: return false
+        for (file in files) file.renameTo(File(folder, "$to." + file.name.removePrefix("$from.")))
+        File(folder, "$to.properties").takeIf { it.isFile }?.let { details ->
+            val properties = details.inputStream().use { Properties().apply { load(it) } }
+            properties.remove(KeyMissingSince)
+            properties.remove(KeyHidden)
+            details.outputStream().use { properties.store(it, null) }
+        }
+        return true
+    }
+
+    /**
+     * A kept original packed to travel with its photo into the encrypted vault: [header] holds its
+     * details and edit (JSON), [file] the original itself. See [pack] and [unpack].
+     */
+    class Packed(val header: String, val file: File)
+
+    /**
+     * The original of the photo at [relativePath] + [name] (or with [id]), packed for the vault, or
+     * null if it has none. The caller encrypts it, then calls [forget] with the returned id.
+     */
+    fun pack(context: Context, id: Long?, relativePath: String, name: String): Pair<Long, Packed>? {
+        val folder = folder(context)
+        val found = id?.takeIf { original(folder, it) != null } ?: findByPlace(folder, relativePath, name) ?: return null
+        val original = original(folder, found) ?: return null
+        val details = details(folder, found) ?: Properties()
+        val header = org.json.JSONObject().apply {
+            put("id", found)
+            put("extension", original.name.substringAfter("$found."))
+            put("details", org.json.JSONObject().apply { for (key in details.stringPropertyNames()) put(key, details.getProperty(key)) })
+            File(folder, "$found.recipe").takeIf { it.isFile }?.let { put("recipe", it.readText()) }
+        }.toString()
+        return found to Packed(header, original)
+    }
+
+    /**
+     * An original back from the vault ([header] from [pack], the original's bytes in [original],
+     * moved here), recorded at [relativePath] + [name], where its photo was restored. It's filed
+     * under its old id until the next library load finds the photo there and files it under its
+     * new one (see [prune]).
+     */
+    fun unpack(context: Context, header: String, original: File, relativePath: String, name: String) {
+        val folder = folder(context).apply { mkdirs() }
+        val json = org.json.JSONObject(header)
+        var id = json.getLong("id")
+        // Its old id taken meanwhile: a free one below zero (MediaStore ids are positive).
+        while (original(folder, id) != null || File(folder, "$id.properties").exists()) id = -(System.nanoTime() and 0x3FFFFFFFFFFFFFFFL) - 1
+        val extension = json.optString("extension", "bin")
+        val details = Properties()
+        json.optJSONObject("details")?.let { d -> for (key in d.keys()) details.setProperty(key, d.getString(key)) }
+        details.setProperty(KeyRelativePath, relativePath)
+        details.setProperty(KeyName, name)
+        details.remove(KeyMissingSince)
+        FileOutputStream(File(folder, "$id.properties")).use { out ->
+            details.store(out, null)
+            out.fd.sync()
+        }
+        json.optString("recipe").takeIf { it.isNotEmpty() }?.let { File(folder, "$id.recipe").writeText(it) }
+        val target = File(folder, "$id.$extension")
+        if (!original.renameTo(target)) {
+            original.copyTo(target, overwrite = true)
+            original.delete()
+        }
+    }
+
+    /** The id whose original records the photo at [relativePath] + [name] (or its dot-file name). */
+    internal fun findByPlace(folder: File, relativePath: String, name: String): Long? {
+        val visible = name.removePrefix(".")
+        return folder.listFiles { file -> file.name.endsWith(".properties") }?.firstNotNullOfOrNull { file ->
+            val properties = runCatching { file.inputStream().use { Properties().apply { load(it) } } }.getOrNull() ?: return@firstNotNullOfOrNull null
+            val matches = properties.getProperty(KeyRelativePath) == relativePath && properties.getProperty(KeyName)?.removePrefix(".") == visible
+            if (matches) file.name.removeSuffix(".properties").toLongOrNull() else null
+        }
+    }
+
     private const val KeyMissingSince = "missingSince"
+    private const val KeyHidden = "hidden"
+    private const val KeyRelativePath = "relativePath"
+    private const val KeyName = "name"
     internal const val MissingDays = 7
 
     /** The space kept originals take, in bytes. */

@@ -15,6 +15,7 @@ import android.net.Uri
 import android.os.Environment
 import android.provider.MediaStore
 import androidx.exifinterface.media.ExifInterface
+import com.subhashh.lumen.data.edit.EditOriginals
 import com.subhashh.lumen.data.edit.SafeOverwrite
 import java.io.File
 import java.nio.ByteBuffer
@@ -84,7 +85,7 @@ object MediaFiles {
                         // MediaStore moves the file itself when its folder changes.
                         val values = ContentValues().apply { put(MediaStore.MediaColumns.RELATIVE_PATH, relativePath) }
                         context.contentResolver.update(item.uri, values, null, null) > 0
-                    }.getOrDefault(false)
+                    }.getOrDefault(false).also { if (it) EditOriginals.moved(context, item.id, relativePath, item.name) }
                     else -> {
                         needsAccess = true
                         false
@@ -101,13 +102,15 @@ object MediaFiles {
             val source = filePath(context, item)?.let(::File) ?: return@withContext false
             val target = File(source.parentFile, newName)
             if (target.exists() || !source.renameTo(target)) return@withContext false
+            // Its kept original (Revert) follows it to the new name and, after the scan, the new id.
+            EditOriginals.moved(context, item.id, item.relativePath, newName)
             scan(context, source, target)
             true
         } else {
             runCatching {
                 val values = ContentValues().apply { put(MediaStore.MediaColumns.DISPLAY_NAME, newName) }
                 context.contentResolver.update(item.uri, values, null, null) > 0
-            }.getOrDefault(false)
+            }.getOrDefault(false).also { if (it) EditOriginals.moved(context, item.id, item.relativePath, newName) }
         }
     }
 
@@ -253,6 +256,8 @@ object MediaFiles {
         val dir = File(Environment.getExternalStorageDirectory(), relativePath)
         if (!dir.exists() && !dir.mkdirs()) return false
         val target = uniqueFile(dir, source.name)
+        // Its kept original (Revert) follows it; the next library load files it under the new id.
+        EditOriginals.moved(context, item.id, relativePath, target.name)
         if (!source.renameTo(target)) {
             // Different volume (SD card): copy, then remove the original.
             val copied = runCatching { source.copyTo(target); target.setLastModified(source.lastModified()) }.isSuccess
@@ -375,6 +380,7 @@ object MediaFiles {
                 val from = File(root, oldPath)
                 val to = File(root, newPath)
                 if (!to.exists() && from.renameTo(to)) {
+                    for (item in items) EditOriginals.moved(context, item.id, newPath, item.name)
                     val files = items.flatMap { listOf(File(from, it.name), File(to, it.name)) }
                     if (files.isNotEmpty()) scan(context, *files.toTypedArray())
                     return@withContext FileResult(done = items.size, failed = 0, needsAllFilesAccess = false)
