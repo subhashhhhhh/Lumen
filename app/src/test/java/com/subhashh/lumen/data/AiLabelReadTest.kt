@@ -43,7 +43,10 @@ class AiLabelReadTest {
     fun aLabelAcrossWhereTheStartEnds() {
         // A 2.5 MB file is read whole, in two parts that meet at 2 MB: a label lying across that
         // point must still be found. (In bigger files the middle isn't read at all, by design.)
-        assertEquals(AiLabel.Made, AiLabel.read(context, file(2 * mb + 500_000, made, 2 * mb - 20)))
+        // The word itself ("trainedAlgorithmicMedia", 47 bytes into the address) starts 10 bytes before 2 MB.
+        val prefix = made.size - "trainedAlgorithmicMedia".length
+        assertEquals(AiLabel.Made, AiLabel.read(context, file(2 * mb + 500_000, made, 2 * mb - 10 - prefix)))
+        assertEquals(AiLabel.Edited, AiLabel.read(context, file(2 * mb + 500_000, edited, 2 * mb - 10 - (edited.size - "compositeWithTrainedAlgorithmicMedia".length))))
     }
 
     @Test
