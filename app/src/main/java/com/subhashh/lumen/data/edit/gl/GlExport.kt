@@ -19,6 +19,7 @@ import com.subhashh.lumen.data.edit.EditColor
 import com.subhashh.lumen.data.edit.PhotoEdit
 import com.subhashh.lumen.data.edit.PhotoEditRenderer
 import com.subhashh.lumen.data.edit.PhotoEditSaver
+import com.subhashh.lumen.data.edit.RawDecoder
 import java.io.Closeable
 import kotlin.math.max
 import kotlin.math.min
@@ -169,7 +170,7 @@ internal class EditSource private constructor(
             if (sample > 1) Bitmap.createScaledBitmap(part, max(1, box.width / sample), max(1, box.height / sample), true).also { if (it !== part) part.recycle() }
             else part
         }
-        return srgb8888(decoded)
+        return uploadable(decoded)
     }
 
     /** The photo's gain map, cropped and turned like the picture, for a [width]×[height] result. */
@@ -209,6 +210,7 @@ internal class EditSource private constructor(
     companion object {
         private val RegionTypes = setOf("image/jpeg", "image/png", "image/webp", "image/heic", "image/heif")
         private const val FallbackMaxSide = 8192
+        private const val RawMaxSide = 16384
         private const val GainmapBasePixels = 16_000_000L
 
         suspend fun open(context: Context, item: MediaItem): EditSource {
@@ -229,14 +231,21 @@ internal class EditSource private constructor(
                 opened.exceptionOrNull()?.let { Log.w("GlExport", "No region decoder for ${item.name}; decoding it whole", it) }
                 opened.getOrNull()?.let { return it }
             }
-            val whole = PhotoEditSaver.decode(context, item, FallbackMaxSide) ?: error("Couldn't read ${item.name}")
-            return EditSource(context, item, whole.width, whole.height, 1, null, srgb8888(whole))
+            // RAW developed at 16 bits, as large as memory allows (RawDecoder picks half size if not).
+            val whole = (if (RawDecoder.isRaw(item)) RawDecoder.decode(context, item, RawMaxSide) else null)
+                ?: PhotoEditSaver.decode(context, item, FallbackMaxSide)
+                ?: error("Couldn't read ${item.name}")
+            return EditSource(context, item, whole.width, whole.height, 1, null, uploadable(whole))
         }
 
-        /** [bitmap] as sRGB ARGB_8888 (what the GPU path uploads), converting if it isn't. */
-        private fun srgb8888(bitmap: Bitmap): Bitmap {
+        /**
+         * [bitmap] as the GPU path uploads it: sRGB ARGB_8888, or linear RGBA_F16 (a developed RAW)
+         * as it is; anything else is converted to the first.
+         */
+        private fun uploadable(bitmap: Bitmap): Bitmap {
             val srgb = ColorSpace.get(ColorSpace.Named.SRGB)
             if (bitmap.config == Bitmap.Config.ARGB_8888 && (bitmap.colorSpace == null || bitmap.colorSpace == srgb)) return bitmap
+            if (EditProgram.isLinearHalf(bitmap)) return bitmap
             val out = Bitmap.createBitmap(bitmap.width, bitmap.height, Bitmap.Config.ARGB_8888, true, srgb)
             Canvas(out).drawBitmap(bitmap, 0f, 0f, null)
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE && bitmap.hasGainmap()) out.gainmap = bitmap.gainmap

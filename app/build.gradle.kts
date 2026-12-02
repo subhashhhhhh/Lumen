@@ -1,3 +1,4 @@
+import java.security.MessageDigest
 import javax.inject.Inject
 import org.gradle.process.ExecOperations
 
@@ -20,9 +21,46 @@ val releaseKeyPassword: String? = providers.environmentVariable("LUMEN_KEY_PASSW
 val releaseKeyStore: File = providers.environmentVariable("LUMEN_KEYSTORE").orNull?.let(::File)
     ?: File(System.getProperty("user.home"), ".lumen-signing/lumen-release.jks")
 
+/**
+ * RAW photos (src/main/cpp: LibRaw as libraw.so, and Lumen's wrapper liblumen_raw.so). Where
+ * there's no NDK (the Linux ARM build server), they're taken ready-made: `-Plumen.nativeLibs=<folder>`
+ * holding `<abi>/libraw.so`, `<abi>/liblumen_raw.so` and `SOURCE_HASH`, as tools/native/package-native.sh
+ * writes them on a machine with the NDK. The hash is of src/main/cpp, so a build whose native
+ * sources have changed since stops instead of shipping the old libraries.
+ */
+val prebuiltNative: File? = providers.gradleProperty("lumen.nativeLibs").orNull?.let(::File)
+if (prebuiltNative != null) {
+    val sources = file("src/main/cpp")
+    val sha = { bytes: ByteArray -> MessageDigest.getInstance("SHA-256").digest(bytes).joinToString("") { "%02x".format(it) } }
+    // The same lines `shasum -a 256` prints for the sorted files, hashed again (see the script).
+    val listing = sources.walkTopDown().filter { it.isFile }
+        .map { "./" + it.relativeTo(sources).invariantSeparatorsPath to it }
+        .sortedBy { it.first }
+        .joinToString("") { (path, source) -> "${sha(source.readBytes())}  $path\n" }
+    val built = prebuiltNative.resolve("SOURCE_HASH").takeIf { it.isFile }?.readText()?.trim()
+    if (built != sha(listing.toByteArray())) {
+        throw GradleException(
+            "The ready-made RAW libraries in $prebuiltNative are missing or were built from other sources than app/src/main/cpp. " +
+                "Run tools/native/package-native.sh on a machine with the NDK and copy its output there.",
+        )
+    }
+}
+
 android {
     namespace = "com.subhashh.lumen"
     compileSdk = 37
+
+    if (prebuiltNative == null) {
+        ndkVersion = "30.0.16248370"
+        externalNativeBuild {
+            cmake {
+                path = file("src/main/cpp/CMakeLists.txt")
+                version = "4.1.2"
+            }
+        }
+    } else {
+        sourceSets.getByName("main").jniLibs.directories.add(prebuiltNative.path)
+    }
 
     defaultConfig {
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
@@ -32,6 +70,15 @@ android {
         targetSdk = 37
         versionCode = 16
         versionName = "0.6.0-beta1"
+        if (prebuiltNative == null) {
+            externalNativeBuild {
+                cmake {
+                    // The ABIs Lumen ships; elsewhere RAW falls back to Android's own decoder.
+                    abiFilters += listOf("arm64-v8a", "x86_64")
+                    arguments += listOf("-DANDROID_STL=c++_static", "-DANDROID_PLATFORM=android-30")
+                }
+            }
+        }
     }
 
     signingConfigs {
