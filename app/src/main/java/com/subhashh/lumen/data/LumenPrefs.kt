@@ -90,6 +90,11 @@ class LumenPrefs(context: Context) {
         get() = prefs.getBoolean(KeyModelMirror, false)
         set(value) = prefs.edit { putBoolean(KeyModelMirror, value) }
 
+    /** When Smart Auto's download was last turned down (Not Now), in ms; 0 = never. Asked again a week later. */
+    var smartAutoDeclinedAt: Long
+        get() = prefs.getLong(KeySmartAutoDeclined, 0L)
+        set(value) = prefs.edit { putLong(KeySmartAutoDeclined, value) }
+
     /** Subfolders of excluded folders that Lumen shows anyway (#45). */
     var shownFolders: Set<String>
         get() = prefs.getStringSet(KeyShownFolders, emptySet()).orEmpty().toSet()
@@ -467,6 +472,7 @@ class LumenPrefs(context: Context) {
         const val KeyIndexOnBattery = "index_on_battery"
         const val KeyShownFolders = "shown_folders"
         const val KeyModelMirror = "model_mirror"
+        const val KeySmartAutoDeclined = "smart_auto_declined"
         const val KeyDiscordAsked = "discord_asked"
         const val KeyPendingFavorites = "pending_favorites"
         const val KeyIndexSearch = "index_search"

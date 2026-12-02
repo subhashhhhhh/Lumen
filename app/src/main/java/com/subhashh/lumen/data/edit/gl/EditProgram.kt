@@ -49,6 +49,16 @@ class EditProgram {
     private val uGrain = uniform("uGrain")
     private var curveTexture = 0
     private var curveTables: Array<FloatArray>? = null
+    private val uAuto = uniform("uAuto")
+    private val uToGrid = uniform("uToGrid")
+    private val uCcm = uniform("uCcm")
+    private val uCcmBias = uniform("uCcmBias")
+    private val uShift = uniform("uShift")
+    private val uSlope = uniform("uSlope")
+    private val uMix = uniform("uMix")
+    private val uGrids = intArrayOf(uniform("uGrid0"), uniform("uGrid1"), uniform("uGrid2"))
+    private var gridTextures: IntArray? = null
+    private var gridValues: FloatArray? = null
 
     /** A picture in GPU memory. [release] it when done. */
     class Texture(val id: Int, val width: Int, val height: Int) {
@@ -72,10 +82,15 @@ class EditProgram {
         val imageDiag: Float,
         /** Where the source texture starts in the whole picture, in its pixels (tiles of an export). */
         val texOrigin: FloatArray = floatArrayOf(0f, 0f),
+        /** Smart Auto, when it's on. */
+        val auto: AutoLayer? = null,
     ) {
         companion object {
             /** [edit]'s frame; [finished] adds the vignette (the crop view shows more than the picture). */
-            fun of(edit: PhotoEdit, colors: EditColor.Params, targetToSource: Affine, box: FloatArray, imageDiag: Float, finished: Boolean, texOrigin: FloatArray = floatArrayOf(0f, 0f)) = Frame(
+            fun of(
+                edit: PhotoEdit, colors: EditColor.Params, targetToSource: Affine, box: FloatArray, imageDiag: Float, finished: Boolean,
+                texOrigin: FloatArray = floatArrayOf(0f, 0f), auto: AutoLayer? = null,
+            ) = Frame(
                 targetToSource = targetToSource,
                 box = box,
                 colors = colors,
@@ -87,6 +102,7 @@ class EditProgram {
                 grain = floatArrayOf(edit.level(Adjustment.Grain), edit.level(Adjustment.GrainSize)),
                 imageDiag = imageDiag,
                 texOrigin = texOrigin,
+                auto = auto?.takeIf { it.amount > 0f },
             )
 
             /** How far the local effects reach, as a share of the picture's diagonal: tiles need this much margin. */
@@ -105,6 +121,13 @@ class EditProgram {
             const val SharpenReach = 0.0006f
         }
     }
+
+    /**
+     * Smart Auto on a picture: its [grid] of colour formulas and the network's guide ([weights]),
+     * blended in by [amount]. [toGrid] takes a pixel of the whole picture, as the source textures
+     * count them (texture pixel + texOrigin), to its place in the upright photo, 0 to 1.
+     */
+    class AutoLayer(val grid: com.subhashh.lumen.data.edit.SmartAuto.Grid, val weights: com.subhashh.lumen.data.edit.SmartAuto.Weights, val amount: Float, val toGrid: Affine)
 
     /**
      * Uploads [bitmap] as a texture the shader reads in linear light: ARGB_8888 sRGB as an sRGB
@@ -178,6 +201,24 @@ class EditProgram {
         GLES30.glUniform2f(uTexOrigin, frame.texOrigin[0], frame.texOrigin[1])
         GLES30.glUniform2f(uGrain, frame.grain[0], frame.grain[1])
         GLES30.glUniform1f(uUseCurves, if (tables != null) 1f else 0f)
+        val auto = frame.auto
+        GLES30.glUniform1f(uAuto, auto?.amount ?: 0f)
+        if (auto != null) {
+            val textures = bindGrid(auto.grid)
+            for (k in 0 until 3) {
+                GLES30.glActiveTexture(GLES30.GL_TEXTURE2 + k)
+                GLES30.glBindTexture(GLES30.GL_TEXTURE_3D, textures[k])
+                GLES30.glUniform1i(uGrids[k], 2 + k)
+            }
+            GLES30.glActiveTexture(GLES30.GL_TEXTURE0)
+            GLES30.glUniformMatrix3fv(uToGrid, 1, true, auto.toGrid.toMat3(), 0)
+            // TensorFlow multiplies the colour as a row by the matrix; GLSL's M * v does that with M uploaded as is.
+            GLES30.glUniformMatrix3fv(uCcm, 1, false, auto.weights.ccm, 0)
+            GLES30.glUniform3fv(uCcmBias, 1, auto.weights.ccmBias, 0)
+            GLES30.glUniform1fv(uShift, 48, auto.weights.shifts, 0)
+            GLES30.glUniform1fv(uSlope, 48, auto.weights.slopes, 0)
+            GLES30.glUniform4f(uMix, auto.weights.mix[0], auto.weights.mix[1], auto.weights.mix[2], auto.weights.mixBias)
+        }
         val matrix = colors.matrix
         if (matrix != null) {
             val rows = FloatArray(16) { i -> matrix[(i / 4) * 5 + i % 4] }
@@ -255,6 +296,42 @@ class EditProgram {
         checkGl("curves")
     }
 
+    /**
+     * Uploads Smart Auto's grid as three 16×16×8 half-float 3D textures, one row of the 3×4
+     * formula each (RGB = the colour's weights, A = the offset), unless already there. Linear
+     * filtering with clamped edges is exactly HDRNet's interpolation between cells.
+     */
+    private fun bindGrid(grid: com.subhashh.lumen.data.edit.SmartAuto.Grid): IntArray {
+        val existing = gridTextures
+        if (existing != null && gridValues === grid.values) return existing
+        val textures = existing ?: IntArray(3).also { GLES30.glGenTextures(3, it, 0) }
+        val w = com.subhashh.lumen.data.edit.SmartAuto.Grid.Width
+        val h = com.subhashh.lumen.data.edit.SmartAuto.Grid.Height
+        val d = com.subhashh.lumen.data.edit.SmartAuto.Grid.Depth
+        for (o in 0 until 3) {
+            val buffer = ByteBuffer.allocateDirect(w * h * d * 8).order(ByteOrder.nativeOrder())
+            for (z in 0 until d) for (gy in 0 until h) for (gx in 0 until w) {
+                val base = (((gy * w + gx) * d + z) * 3 + o) * 4
+                for (i in 0 until 4) buffer.putShort(android.util.Half.toHalf(grid.values[base + i]))
+            }
+            buffer.position(0)
+            GLES30.glActiveTexture(GLES30.GL_TEXTURE2 + o)
+            GLES30.glBindTexture(GLES30.GL_TEXTURE_3D, textures[o])
+            GLES30.glPixelStorei(GLES30.GL_UNPACK_ALIGNMENT, 4)
+            GLES30.glTexImage3D(GLES30.GL_TEXTURE_3D, 0, GLES30.GL_RGBA16F, w, h, d, 0, GLES30.GL_RGBA, GLES30.GL_HALF_FLOAT, buffer)
+            GLES30.glTexParameteri(GLES30.GL_TEXTURE_3D, GLES30.GL_TEXTURE_MIN_FILTER, GLES30.GL_LINEAR)
+            GLES30.glTexParameteri(GLES30.GL_TEXTURE_3D, GLES30.GL_TEXTURE_MAG_FILTER, GLES30.GL_LINEAR)
+            GLES30.glTexParameteri(GLES30.GL_TEXTURE_3D, GLES30.GL_TEXTURE_WRAP_S, GLES30.GL_CLAMP_TO_EDGE)
+            GLES30.glTexParameteri(GLES30.GL_TEXTURE_3D, GLES30.GL_TEXTURE_WRAP_T, GLES30.GL_CLAMP_TO_EDGE)
+            GLES30.glTexParameteri(GLES30.GL_TEXTURE_3D, GLES30.GL_TEXTURE_WRAP_R, GLES30.GL_CLAMP_TO_EDGE)
+        }
+        GLES30.glActiveTexture(GLES30.GL_TEXTURE0)
+        gridTextures = textures
+        gridValues = grid.values
+        checkGl("grid")
+        return textures
+    }
+
     /** Whether this GPU can make mipmaps of half-float textures. */
     private val halfFloatMipmaps: Boolean by lazy {
         val extensions = GLES30.glGetString(GLES30.GL_EXTENSIONS).orEmpty()
@@ -264,6 +341,7 @@ class EditProgram {
     fun release() {
         GLES30.glDeleteProgram(program)
         if (curveTexture != 0) GLES30.glDeleteTextures(1, intArrayOf(curveTexture), 0)
+        gridTextures?.let { GLES30.glDeleteTextures(3, it, 0) }
     }
 
     private fun uniform(name: String) = GLES30.glGetUniformLocation(program, name)
@@ -344,6 +422,16 @@ uniform vec4 uDetail;           // clarity, texture, sharpen, noise reduction
 uniform float uImageDiag;       // the whole picture's diagonal, in source pixels
 uniform vec2 uTexOrigin;        // the source texture's place in the whole picture
 uniform vec2 uGrain;            // amount, size
+uniform float uAuto;            // Smart Auto's amount, 0 = off
+uniform mat3 uToGrid;           // whole-picture source pixel to the upright photo, 0 to 1
+uniform mat3 uCcm;              // HDRNet's guide: colour matrix, bias, curves, channel mix
+uniform vec3 uCcmBias;
+uniform float uShift[48];
+uniform float uSlope[48];
+uniform vec4 uMix;
+uniform highp sampler3D uGrid0; // HDRNet's colour formulas, one output channel each
+uniform highp sampler3D uGrid1;
+uniform highp sampler3D uGrid2;
 out vec4 fragColor;
 
 const vec3 Rec709 = vec3(0.2126, 0.7152, 0.0722);
@@ -356,6 +444,10 @@ vec3 toSrgb(vec3 c) {
 float toSrgb1(float c) { return c <= 0.0031308 ? c * 12.92 : 1.055 * pow(c, 1.0 / 2.4) - 0.055; }
 float toLinear1(float c) { return c <= 0.04045 ? c / 12.92 : pow((c + 0.055) / 1.055, 2.4); }
 float lum(vec3 c) { return dot(c, Rec709); }
+vec3 toLinear(vec3 c) {
+    vec3 high = pow((c + 0.055) / 1.055, vec3(2.4));
+    return mix(high, c / 12.92, vec3(lessThanEqual(c, vec3(0.04045))));
+}
 
 vec4 unpremultiplied(vec4 c) { return c.a > 0.0 ? vec4(c.rgb / c.a, c.a) : vec4(0.0); }
 
@@ -465,6 +557,26 @@ void main() {
             c = mix(c, cb / (lum(cb) + 1e-4) * l, uDetail.w);
         }
         c *= target / l;
+    }
+
+    // Smart Auto (HDRNet): this pixel's brightness level from the learned guide, then the colour
+    // formula for its place and level, interpolated between cells; blended in by the amount.
+    if (uAuto > 0.0) {
+        vec3 s0 = toSrgb(clamp(c, 0.0, 1.0));
+        vec3 gIn = uCcm * s0 + uCcmBias;
+        float level = uMix.w;
+        for (int ch = 0; ch < 3; ch++) {
+            float acc = 0.0;
+            for (int k = 0; k < 16; k++) acc += uSlope[ch * 16 + k] * max(gIn[ch] - uShift[ch * 16 + k], 0.0);
+            level += uMix[ch] * acc;
+        }
+        vec2 place = clamp((uToGrid * vec3(src + uTexOrigin, 1.0)).xy, 0.0, 1.0);
+        vec3 at = vec3(place, clamp(level, 0.0, 1.0));
+        vec4 r0 = texture(uGrid0, at);
+        vec4 r1 = texture(uGrid1, at);
+        vec4 r2 = texture(uGrid2, at);
+        vec3 retouched = vec3(dot(r0.rgb, s0) + r0.a, dot(r1.rgb, s0) + r1.a, dot(r2.rgb, s0) + r2.a);
+        c = toLinear(mix(s0, clamp(retouched, 0.0, 1.0), uAuto));
     }
 
     c *= uGain;
