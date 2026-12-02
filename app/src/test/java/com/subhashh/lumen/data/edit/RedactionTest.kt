@@ -156,4 +156,24 @@ class RedactionTest {
             assertTrue(!whole.contentEquals(inBands(before, face, 37, null)))
         }
     }
+
+    @Test
+    fun upiIdsAndEmailsAreFoundWhole() {
+        fun found(text: String) = com.subhashh.lumen.ui.editor.RedactFound.sensitiveSpans(text).map { text.substring(it) }
+        assertEquals(listOf("sam.taylor@example.com"), found("mail sam.taylor@example.com now"))
+        assertEquals(listOf("ravi.k@okaxis"), found("Pay to ravi.k@okaxis"))
+        assertEquals(listOf("9876543210@ybl"), found("UPI 9876543210@ybl"))
+        // A mention alone isn't private; a short price isn't either.
+        assertEquals(emptyList<String>(), found("thanks @sam, it was 450"))
+    }
+
+    @Test
+    fun redactedCopiesLeavePersonalTagsBehind() {
+        val personal = com.subhashh.lumen.data.ImageExport.CopiedTags.filter(com.subhashh.lumen.data.ImageExport::isPersonalTag).toSet()
+        for (tag in listOf("GPSLatitude", "GPSLongitude", "Artist", "CameraOwnerName", "BodySerialNumber", "LensSerialNumber", "ImageDescription", "UserComment")) {
+            assertTrue(tag, tag in personal)
+        }
+        // The camera, the exposure and the date still go with it.
+        for (tag in listOf("Make", "Model", "DateTimeOriginal", "FNumber", "ExposureTime")) assertTrue(tag, tag !in personal)
+    }
 }

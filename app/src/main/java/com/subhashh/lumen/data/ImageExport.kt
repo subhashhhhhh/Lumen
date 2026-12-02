@@ -190,8 +190,17 @@ object ImageExport {
      * orientation and sizes (the copy's pixels are new), thumbnails, the original's unique id and
      * software, and maker notes (camera-specific, often tied to the original's layout).
      */
-    /** Whether [tag] says where the photo was taken (left out of redacted copies). */
-    internal fun isPlaceTag(tag: String): Boolean = tag.startsWith("GPS")
+    /**
+     * Whether [tag] says where the photo was taken, who took or owns it, which camera or lens took
+     * it (serial numbers), or carries someone's caption: left out of redacted copies, made to share.
+     */
+    internal fun isPersonalTag(tag: String): Boolean = tag.startsWith("GPS") || tag in PersonalTags
+
+    private val PersonalTags = setOf(
+        ExifInterface.TAG_ARTIST, ExifInterface.TAG_CAMERA_OWNER_NAME,
+        ExifInterface.TAG_BODY_SERIAL_NUMBER, ExifInterface.TAG_LENS_SERIAL_NUMBER,
+        ExifInterface.TAG_IMAGE_DESCRIPTION, ExifInterface.TAG_USER_COMMENT,
+    )
 
     internal val CopiedTags = listOf(
         // When
