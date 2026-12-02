@@ -21,7 +21,7 @@ class EditExifTest {
     val temp = TemporaryFolder()
 
     private fun jpeg() = java.io.File.createTempFile("photo", ".jpg", temp.root).apply {
-        writeBytes(javaClass.getResourceAsStream("/edit/tiny.jpg")!!.use { it.readBytes() })
+        writeBytes(EditExifTest::class.java.getResourceAsStream("/edit/tiny.jpg")!!.use { it.readBytes() })
     }
 
     @Test
