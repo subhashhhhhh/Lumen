@@ -136,15 +136,15 @@ internal object ContentCredentials {
                 if (en == instance) {
                     val start = i + 12
                     val end = i + 2 + length
-                    // Every segment after the first repeats the box's 8-byte header.
-                    parts[z] = if (parts.isEmpty()) b.copyOfRange(start, end) else b.copyOfRange(start + 8, end)
+                    parts[z] = b.copyOfRange(start, end)
                 }
             }
             i += 2 + length
         }
         if (parts.isEmpty()) return null
         val out = java.io.ByteArrayOutputStream()
-        for (p in parts.values) out.write(p)
+        // Every part after the lowest z repeats the box's 8-byte header (segments may come in any order).
+        parts.values.forEachIndexed { k, p -> if (k == 0) out.write(p) else if (p.size > 8) out.write(p, 8, p.size - 8) }
         return out.toByteArray()
     }
 
