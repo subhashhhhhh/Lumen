@@ -326,7 +326,7 @@ object LumenBackup {
             val foldersOff = foldersOff(context)
             val photos = if (Item.Photos in items) library.filterNot { exclusions.covers(it) || it.relativePath in foldersOff } else emptyList()
             val vaultFiles = if (Item.Hidden in items) vaultFiles() else emptyList()
-            val editOriginals = if (Item.Edits in items) com.subhashh.lumen.data.edit.EditOriginals.keptOriginals(context) else emptyList()
+            val editOriginals = if (Item.Edits in items) com.subhashh.lumen.data.edit.EditOriginals.keptOriginals(context).let { files -> val ids = library.mapTo(HashSet()) { it.id }; files.filter { editIncluded(it, items, ids) } } else emptyList()
             val total = sources.sumOf { it.second.length() } + photos.sumOf { it.size } + vaultFiles.sumOf { it.length() } + editOriginals.sumOf { it.length() }
             val done = java.util.concurrent.atomic.AtomicLong()
             val uploaded = java.util.concurrent.atomic.AtomicLong()
@@ -653,11 +653,23 @@ object LumenBackup {
         if (Item.Edits in items) {
             // The kept originals' details and recipes (small); the originals go one by one.
             val originals = com.subhashh.lumen.data.edit.EditOriginals.folder(context)
-            out += "edit-details.pack" to pack(originals, File(work, "edit-details.pack")) { !com.subhashh.lumen.data.edit.EditOriginals.isOriginal(it) }
+            val ids = library.mapTo(HashSet()) { it.id }
+            out += "edit-details.pack" to pack(originals, File(work, "edit-details.pack")) { !com.subhashh.lumen.data.edit.EditOriginals.isOriginal(it) && editIncluded(it, items, ids) }
             out += "edit-recipes.pack" to pack(com.subhashh.lumen.data.edit.EditRecipes.copiesFolder(context), File(work, "edit-recipes.pack"))
             com.subhashh.lumen.data.edit.EditRecipes.presetsFile(context).takeIf { it.isFile }?.let { out += "edit-presets.txt" to it.copyTo(File(work, "edit-presets.txt"), overwrite = true) }
         }
         return out
+    }
+
+    /**
+     * Whether a kept original's file (or its details) goes in: only for photos in the library, so
+     * hidden photos' originals (out of the library while hidden) go only with Encrypted Hidden
+     * chosen too (owner, 2 Dec): a backup may be unencrypted.
+     */
+    internal fun editIncluded(file: File, items: Set<Item>, library: Set<Long>): Boolean {
+        if (Item.Hidden in items) return true
+        val id = file.name.substringBefore('.').toLongOrNull() ?: return false
+        return id in library
     }
 
     /**
