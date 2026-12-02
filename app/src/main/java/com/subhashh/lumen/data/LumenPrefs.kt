@@ -295,9 +295,12 @@ class LumenPrefs(context: Context) {
         get() = if (prefs.contains(KeyOnboardingDone)) prefs.getBoolean(KeyOnboardingDone, false) else null
         set(value) = prefs.edit { if (value == null) remove(KeyOnboardingDone) else putBoolean(KeyOnboardingDone, value) }
 
-    /** Before Lumen AI kept it: which way videos' text was read. Only read once, to hand over. */
-    val legacyTextVideoVersion: Int
-        get() = prefs.getInt(KeyTextVideoVersion, 1)
+    /**
+     * Before Lumen AI kept it: which way videos' text was read; null if never recorded (a fresh
+     * install). Only read once, to hand over.
+     */
+    val legacyTextVideoVersion: Int?
+        get() = if (prefs.contains(KeyTextVideoVersion)) prefs.getInt(KeyTextVideoVersion, 1) else null
 
     /** About → Software Update → Check Automatically: once a day, on launch. */
     var autoUpdateCheck: Boolean
