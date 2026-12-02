@@ -25,6 +25,8 @@ object SafeOverwrite {
     /** Where a file being written over is read and written. */
     interface Target {
         val name: String
+        /** The storage volume holding it ("external_primary", an SD card's id), if known. */
+        val volume: String? get() = null
         fun read(): InputStream
         /** Replaces the whole contents with [from], synced; returns the length now stored. */
         fun write(from: File): Long
@@ -33,6 +35,14 @@ object SafeOverwrite {
     /** A MediaStore (or other content) file. */
     class ContentTarget(private val resolver: ContentResolver, val uri: Uri) : Target {
         override val name: String get() = uri.toString()
+
+        // Lumen's URIs name the "external" collection, not the volume; MediaStore knows which.
+        override val volume: String? by lazy {
+            runCatching {
+                resolver.query(uri, arrayOf(MediaStore.MediaColumns.VOLUME_NAME), null, null, null)
+                    ?.use { if (it.moveToFirst()) it.getString(0) else null }
+            }.getOrNull()
+        }
 
         override fun read(): InputStream = checkNotNull(resolver.openInputStream(uri)) { "Couldn't read $uri" }
 
@@ -71,7 +81,7 @@ object SafeOverwrite {
                 }
             }
             beforeWrite(aside)
-            writeNote(note, target.name)
+            writeNote(note, target.name, target.volume)
         } catch (e: Throwable) {
             aside.delete()
             note.delete()
@@ -111,10 +121,8 @@ object SafeOverwrite {
             folder(context), System.currentTimeMillis(),
             // An SD card that's out also gives FileNotFoundException: only a mounted volume's
             // missing file is really gone.
-            gone = { name, error ->
-                error is java.io.FileNotFoundException &&
-                    runCatching { MediaStore.getVolumeName(Uri.parse(name)) in mounted }.getOrDefault(false)
-            },
+            // Notes from before the volume was kept say nothing: they wait the full 7 days.
+            gone = { _, volume, error -> error is java.io.FileNotFoundException && volume != null && volume in mounted },
         ) { name -> ContentTarget(resolver, Uri.parse(name)) }
     }
 
@@ -122,14 +130,15 @@ object SafeOverwrite {
     internal fun recover(
         folder: File,
         startedAt: Long,
-        /** Whether a failed write back means the file no longer exists. */
-        gone: (name: String, error: Throwable) -> Boolean = { _, error -> error is java.io.FileNotFoundException },
+        /** Whether a failed write back means the file no longer exists; [volume] is from the note. */
+        gone: (name: String, volume: String?, error: Throwable) -> Boolean = { _, _, error -> error is java.io.FileNotFoundException },
         targetFor: (String) -> Target,
     ) {
         val notes = folder.listFiles { file -> file.name.endsWith(".note") && file.lastModified() < startedAt } ?: return
         for (note in notes) {
             val aside = File(folder, note.name.removeSuffix(".note") + ".bak")
-            val name = runCatching { readNote(note) }.getOrNull()
+            val details = runCatching { readNote(note) }.getOrNull()
+            val name = details?.getProperty("target")
             if (name == null || !aside.exists()) {
                 // Written before the copy was complete: nothing was overwritten yet.
                 note.delete()
@@ -140,7 +149,7 @@ object SafeOverwrite {
                 val stored = targetFor(name).write(aside)
                 check(stored == aside.length())
             }
-            val deleted = ok.exceptionOrNull()?.let { gone(name, it) } == true
+            val deleted = ok.exceptionOrNull()?.let { gone(name, details?.getProperty("volume"), it) } == true
             val stale = startedAt - note.lastModified() > GiveUpDays * 86_400_000L
             when {
                 ok.isSuccess -> {
@@ -168,16 +177,19 @@ object SafeOverwrite {
 
     private fun folder(context: Context) = File(context.noBackupFilesDir, "overwrite")
 
-    private fun writeNote(note: File, name: String) {
+    private fun writeNote(note: File, name: String, volume: String?) {
         FileOutputStream(note).use { out ->
-            Properties().apply { setProperty("target", name) }.store(out, null)
+            Properties().apply {
+                setProperty("target", name)
+                if (volume != null) setProperty("volume", volume)
+            }.store(out, null)
             out.flush()
             out.fd.sync()
         }
     }
 
-    private fun readNote(note: File): String? =
-        note.inputStream().use { input -> Properties().apply { load(input) }.getProperty("target") }
+    private fun readNote(note: File): Properties =
+        note.inputStream().use { input -> Properties().apply { load(input) } }
 
     private const val Tag = "SafeOverwrite"
     internal const val GiveUpDays = 7
