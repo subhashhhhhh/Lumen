@@ -122,14 +122,14 @@ class RedactionStrictTest {
     }
 
     /** [r] applied to [bmp] split into vertical tiles at [cuts], each tile on its own (as the GPU save does). */
-    private fun inTiles(bmp: Bitmap, rs: List<Redaction>, cuts: List<Int>): IntArray {
+    private fun inTiles(bmp: Bitmap, rs: List<Redaction>, cuts: List<Int>, covers: List<Redactor.Cover?>? = null): IntArray {
         val w = bmp.width; val h = bmp.height
         val out = IntArray(w * h)
         val edges = listOf(0) + cuts + w
         for (k in 0 until edges.size - 1) {
             val left = edges[k]; val tw = edges[k + 1] - left
             val tile = Bitmap.createBitmap(bmp, left, 0, tw, h).copy(Bitmap.Config.ARGB_8888, true)
-            Redactor.apply(tile, rs, Affine(c = left.toDouble()).then(toPhoto(w, h)))
+            Redactor.apply(tile, rs, Affine(c = left.toDouble()).then(toPhoto(w, h)), covers)
             val px = IntArray(tw * h).also { tile.getPixels(it, 0, tw, 0, 0, tw, h) }
             for (y in 0 until h) System.arraycopy(px, y * tw, out, y * w + left, tw)
         }
@@ -145,7 +145,9 @@ class RedactionStrictTest {
             val r = Redaction.box(Redaction.Target.Face, 0.3f, 0.2f, 0.7f, 0.8f, oval = fill != Redaction.Fill.Solid, fill = fill)
             val whole = noise(w, h, 4).also { Redactor.apply(it, listOf(r), toPhoto(w, h)) }
             val wholePx = IntArray(w * h).also { whole.getPixels(it, 0, w, 0, 0, w, h) }
-            val tiled = inTiles(noise(w, h, 4), listOf(r), listOf(101, 130))
+            // Covers worked out once from the whole photo (b354272), as GlExport does.
+            val covers = Redactor.covers(noise(w, h, 4), listOf(r), toPhoto(w, h))
+            val tiled = inTiles(noise(w, h, 4), listOf(r), listOf(101, 130), covers)
             var differ = 0
             for (i in wholePx.indices) {
                 val a = wholePx[i]; val b = tiled[i]
@@ -253,5 +255,37 @@ class RedactionStrictTest {
         Redactor.apply(bmp, lines, toPhoto(w, h))
         val ms = (System.nanoTime() - start) / 1_000_000
         assertTrue("$ms ms", ms < 15_000)
+    }
+
+    @Test
+    fun coversFromASmallerReferenceStillHideTheFaceInEveryTile() {
+        // GlExport works the covers out from a 2048 px decode and paints them into full-size tiles.
+        // Here: reference at half size, tiles at full size. Seam-free, and still nothing fine shows.
+        val w = 400; val h = 240
+        val full = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
+        for (y in 0 until h) for (x in 0 until w) full.setPixel(x, y, if ((x / 2 + y / 2) % 2 == 0) Color.WHITE else Color.BLACK)
+        val reference = Bitmap.createScaledBitmap(full, w / 2, h / 2, true)
+        for (fill in listOf(Redaction.Fill.Pixelate, Redaction.Fill.Blur)) {
+            val r = Redaction.box(Redaction.Target.Face, 0.3f, 0.2f, 0.7f, 0.8f, fill = fill)
+            val covers = Redactor.covers(reference, listOf(r), toPhoto(w / 2, h / 2))
+            val tiled = inTiles(full.copy(Bitmap.Config.ARGB_8888, true), listOf(r), listOf(150, 201, 260), covers)
+            // Across each tile edge inside the face: neighbours agree (no seam).
+            for (cut in listOf(150, 201, 260)) for (y in 60 until 180) {
+                val a = tiled[y * w + cut - 1]; val b = tiled[y * w + cut]
+                val step = listOf(16, 8, 0).maxOf { s -> kotlin.math.abs(((a shr s) and 0xFF) - ((b shr s) and 0xFF)) }
+                if (fill == Redaction.Fill.Blur) assertTrue("$fill seam at x=$cut y=$y: $step", step <= 8)
+            }
+            // The 2 px checkerboard is gone inside.
+            var min = 255; var max = 0
+            for (y in 80 until 160) for (x in 150 until 250) { val g = Color.green(tiled[y * w + x]); min = minOf(min, g); max = maxOf(max, g) }
+            if (fill == Redaction.Fill.Blur) assertTrue("$fill left $min..$max", max - min <= 8)
+            else {
+                // Pixelate: at most 7 blocks across the face's shorter side, so few distinct colours along a row.
+                val row = (125 until 275).map { tiled[120 * w + it] }
+                var changes = 0
+                for (i in 1 until row.size) if (row[i] != row[i - 1]) changes++
+                assertTrue("$fill row changes $changes", changes <= 10)
+            }
+        }
     }
 }
