@@ -105,4 +105,17 @@ class TextOverlayStrictTest {
             TextOverlays.typeface(context, font)
         }
     }
+
+    @Test
+    fun textPartlyOffThePictureIsClippedNotMoved() {
+        // Dragged so its centre sits on the right edge: the left half shows, in the same place.
+        val o = TextOverlay("EDGE", x = 1.0f, y = 0.5f, size = 0.1f)
+        val box = drawnBox(o, 1000, 800)
+        assertEquals(1f, box[2], 0.002f)
+        val whole = drawnBox(o.copy(x = 0.5f), 1000, 800)
+        assertEquals(0.5f - (whole[2] - whole[0]) / 2 + 0.5f, box[0], 0.01f)
+        // Fully off: nothing drawn, no crash.
+        val bmp = Bitmap.createBitmap(100, 100, Bitmap.Config.ARGB_8888)
+        TextOverlays.draw(context, Canvas(bmp), listOf(TextOverlay("gone", x = 1.5f, y = -0.5f)), 100, 100)
+    }
 }
