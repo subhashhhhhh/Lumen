@@ -228,4 +228,33 @@ class SafeOverwriteTest {
         assertTrue("a note younger than a week was dropped", File(folder, "young.note").exists())
         assertArrayEquals(old, File(folder, "young.bak").readBytes())
     }
+
+    @Test
+    fun aMissingFileOnAVolumeThatIsOutIsKept() {
+        // 8404887: an SD card that's out also gives FileNotFoundException. Kept until it's back, or a week.
+        val folder = temp.newFolder("overwrite")
+        val now = System.currentTimeMillis()
+        leftover(folder, "w1", "content://a/1", old, now - 60_000)
+        var asked: Pair<String, Throwable>? = null
+        SafeOverwrite.recover(folder, now, gone = { name, error -> asked = name to error; false }) { failing(java.io.FileNotFoundException("card out")) }
+        assertEquals("content://a/1", asked!!.first)
+        assertTrue(asked!!.second is java.io.FileNotFoundException)
+        assertTrue(File(folder, "w1.note").exists())
+        assertArrayEquals(old, File(folder, "w1.bak").readBytes())
+        // Still out after a week: given up.
+        leftover(folder, "w2", "content://a/2", old, now - SafeOverwrite.GiveUpDays * 86_400_000L - 60_000)
+        SafeOverwrite.recover(folder, now, gone = { _, _ -> false }) { failing(java.io.FileNotFoundException("card out")) }
+        assertFalse(File(folder, "w2.bak").exists())
+        assertTrue(File(folder, "w1.bak").exists())
+    }
+
+    @Test
+    fun aWriteBackThatWorksNeverAsksWhetherTheFileIsGone() {
+        val folder = temp.newFolder("overwrite")
+        val now = System.currentTimeMillis()
+        leftover(folder, "w1", "content://a/1", old, now - 60_000)
+        val photo = Photo(new)
+        SafeOverwrite.recover(folder, now, gone = { _, _ -> fail("asked"); true }) { photo }
+        assertArrayEquals(old, photo.bytes)
+    }
 }
