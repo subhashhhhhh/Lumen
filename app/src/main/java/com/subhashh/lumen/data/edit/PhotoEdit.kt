@@ -39,6 +39,8 @@ data class PhotoEdit(
     val masks: List<EditMask> = emptyList(),
     /** Faces, text and areas covered for sharing, at most [Redaction.Max]; saved as a copy only. */
     val redactions: List<Redaction> = emptyList(),
+    /** Text over the finished picture, at most [TextOverlay.Max]. */
+    val texts: List<TextOverlay> = emptyList(),
 ) {
     val isRedacted: Boolean get() = redactions.isNotEmpty()
 
@@ -134,7 +136,7 @@ data class PhotoEdit(
      * switched, font size changed). [decode] reads it back.
      */
     fun encode(): String = listOf(
-        "6",
+        "7",
         quarterTurns.toString(),
         if (flipped) "1" else "0",
         straighten.toString(),
@@ -147,6 +149,7 @@ data class PhotoEdit(
         padding?.encode().orEmpty(),
         masks.joinToString("/") { it.encode() },
         redactions.joinToString("/") { it.encode() },
+        texts.joinToString("/") { it.encode() },
     ).joinToString("|")
 
     companion object {
@@ -155,7 +158,7 @@ data class PhotoEdit(
         /** An edit from [encode] (this version or the first); null if [text] isn't one. */
         fun decode(text: String): PhotoEdit? = runCatching {
             val parts = text.split("|")
-            val known = (parts.size == 7 && parts[0] == "1") || (parts.size == 9 && parts[0] == "2") || (parts.size == 10 && parts[0] == "3") || (parts.size == 11 && parts[0] == "4") || (parts.size == 12 && parts[0] == "5") || (parts.size == 13 && parts[0] == "6")
+            val known = (parts.size == 7 && parts[0] == "1") || (parts.size == 9 && parts[0] == "2") || (parts.size == 10 && parts[0] == "3") || (parts.size == 11 && parts[0] == "4") || (parts.size == 12 && parts[0] == "5") || (parts.size == 13 && parts[0] == "6") || (parts.size == 14 && parts[0] == "7")
             if (!known) return null
             val crop = parts[4].split(",").map { it.toFloat() }
             PhotoEdit(
@@ -173,6 +176,7 @@ data class PhotoEdit(
                 padding = if (parts.size >= 11 && parts[10].isNotEmpty()) Padding.decode(parts[10]) else null,
                 masks = if (parts.size >= 12 && parts[11].isNotEmpty()) parts[11].split("/").mapNotNull(EditMask::decode).take(EditMask.Max) else emptyList(),
                 redactions = if (parts.size >= 13 && parts[12].isNotEmpty()) parts[12].split("/").mapNotNull(Redaction::decode).take(Redaction.Max) else emptyList(),
+                texts = if (parts.size >= 14 && parts[13].isNotEmpty()) parts[13].split("/").mapNotNull(TextOverlay::decode).take(TextOverlay.Max) else emptyList(),
                 mixer = if (parts.size < 9 || parts[7].isEmpty()) emptyMap() else parts[7].split(",").associate { entry ->
                     val (name, value) = entry.split("=")
                     val (band, channel) = name.split(".")

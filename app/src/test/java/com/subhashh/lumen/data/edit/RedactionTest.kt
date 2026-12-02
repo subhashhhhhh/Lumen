@@ -110,7 +110,7 @@ class RedactionTest {
 
     @Test
     fun olderRecipesOpenWithoutRedactions() {
-        val v5 = PhotoEdit(adjustments = mapOf(Adjustment.Exposure to 0.5f)).encode().split("|").dropLast(1).toMutableList().also { it[0] = "5" }.joinToString("|")
+        val v5 = PhotoEdit(adjustments = mapOf(Adjustment.Exposure to 0.5f)).encode().split("|").dropLast(2).toMutableList().also { it[0] = "5" }.joinToString("|")
         assertEquals(PhotoEdit(adjustments = mapOf(Adjustment.Exposure to 0.5f)), PhotoEdit.decode(v5))
     }
 
