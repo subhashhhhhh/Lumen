@@ -190,6 +190,9 @@ object ImageExport {
      * orientation and sizes (the copy's pixels are new), thumbnails, the original's unique id and
      * software, and maker notes (camera-specific, often tied to the original's layout).
      */
+    /** Whether [tag] says where the photo was taken (left out of redacted copies). */
+    internal fun isPlaceTag(tag: String): Boolean = tag.startsWith("GPS")
+
     internal val CopiedTags = listOf(
         // When
         ExifInterface.TAG_DATETIME_ORIGINAL, ExifInterface.TAG_DATETIME_DIGITIZED, ExifInterface.TAG_DATETIME,

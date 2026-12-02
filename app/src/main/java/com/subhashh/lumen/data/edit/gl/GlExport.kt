@@ -22,6 +22,7 @@ import com.subhashh.lumen.data.edit.MaskUniforms
 import com.subhashh.lumen.data.edit.Padding
 import com.subhashh.lumen.data.edit.PaddingBackdrop
 import com.subhashh.lumen.data.edit.PhotoEdit
+import com.subhashh.lumen.data.edit.Redactor
 import com.subhashh.lumen.data.edit.PhotoEditRenderer
 import com.subhashh.lumen.data.edit.PhotoEditSaver
 import com.subhashh.lumen.data.edit.RawDecoder
@@ -56,7 +57,8 @@ object GlExport {
             try {
                 val out = gl.run { renderTiles(source, edit, budget, backdrop, masks) }
                 // Not with Fit: the fill around the photo has no HDR brightness to carry.
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE && edit.padding == null) {
+                // Nor with redactions: the gain map is a picture of the photo too.
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE && edit.padding == null && !edit.isRedacted) {
                     runCatching { source.gainmap(edit, out.width, out.height) }
                         .onFailure { Log.w(Tag, "Gain map not carried over", it) }
                         .getOrNull()?.let { out.gainmap = it }
@@ -113,9 +115,18 @@ object GlExport {
                 // up with the whole picture's, so tiles join without seams.
                 val align = MipAlign * sample
                 region = PixelBox((region.left / align) * align, (region.top / align) * align, region.right, region.bottom)
-                val decoded = source.decode(region, sample)
-                val texture = program.upload(decoded)
+                var decoded = source.decode(region, sample)
                 val decodedToRaw = Affine(a = region.width.toDouble() / decoded.width, c = region.left.toDouble(), e = region.height.toDouble() / decoded.height, f = region.top.toDouble())
+                if (edit.isRedacted) {
+                    // Covered as read, before the GPU sees the tile.
+                    if (!decoded.isMutable || decoded.config != Bitmap.Config.ARGB_8888) {
+                        val copy = decoded.copy(Bitmap.Config.ARGB_8888, true)
+                        decoded.recycle()
+                        decoded = copy
+                    }
+                    Redactor.apply(decoded, edit.redactions, decodedToRaw.then(rawToPhoto))
+                }
+                val texture = program.upload(decoded)
                 decoded.recycle()
                 try {
                     val tileToTexture = Affine(c = tile.left.toDouble(), f = tile.top.toDouble())

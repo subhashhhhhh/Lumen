@@ -130,9 +130,29 @@ object PhotoEditRenderer {
      * gain map is cropped and turned the same way, so the saved JPEG stays Ultra HDR.
      */
     fun render(source: Bitmap, edit: PhotoEdit, ai: AiMasks? = null): Bitmap {
+        if (edit.isRedacted) {
+            // Covered first, on a copy, so no later step (Fit's backdrop included) sees what's under them.
+            val covered = redacted(source, edit.redactions)
+            try {
+                return render(covered, edit.copy(redactions = emptyList()), ai)
+            } finally {
+                covered.recycle()
+            }
+        }
         val padding = edit.padding ?: return renderPhoto(source, edit, ai)
         val backdrop = PaddingBackdrop.of(source, edit) ?: return renderPhoto(source, edit, ai)
         return padded(renderPhoto(source, edit, ai), padding, backdrop)
+    }
+
+    /**
+     * A copy of [source] (upright, any size) with [redactions] covered, without its HDR gain map:
+     * the gain map is a picture of the photo too, so a redacted photo is saved without one.
+     */
+    fun redacted(source: Bitmap, redactions: List<Redaction>): Bitmap {
+        val copy = source.copy(Bitmap.Config.ARGB_8888, true)
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE && copy.hasGainmap()) copy.gainmap = null
+        Redactor.apply(copy, redactions, com.subhashh.lumen.data.edit.gl.Affine(a = 1.0 / source.width, e = 1.0 / source.height))
+        return copy
     }
 
     /** An edit's masks on the CPU: output pixel to upright photo fractions, and the photo's shape. */
@@ -376,7 +396,9 @@ object PhotoEditSaver {
         opening: EditOriginals.Opening = EditOriginals.Opening(item, PhotoEdit(), hasOriginal = false),
         ai: AiMasks? = null,
     ): Boolean = withContext(Dispatchers.IO + NonCancellable) {
-        if (!canReplace(item)) return@withContext false
+        // Redacted photos are saved as copies only: Replace keeps the original (for Revert, and
+        // Photo Edits backups), so what was covered would still be on the phone and in backups.
+        if (!canReplace(item) || edit.isRedacted) return@withContext false
         // From the original when the edit was made from it: saving again never loses quality.
         val file = encode(context, opening.source, edit, output(context, item), ai) ?: return@withContext false
         try {
@@ -428,7 +450,7 @@ object PhotoEditSaver {
             val ultraHdr = Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE && edited.hasGainmap() &&
                 output.format == Bitmap.CompressFormat.JPEG
             edited.recycle()
-            copyExif(context, item, file, width, height, keepXmp = !ultraHdr)
+            copyExif(context, item, file, width, height, keepXmp = !ultraHdr && !edit.isRedacted, keepPlace = !edit.isRedacted)
         }.isSuccess
         if (!ok) {
             edited.recycle()
@@ -456,12 +478,14 @@ object PhotoEditSaver {
      * [keepXmp] is false for an Ultra HDR JPEG, whose own XMP describes its gain map. The pixels
      * are upright now, so the orientation resets.
      */
-    private fun copyExif(context: Context, item: MediaItem, file: File, width: Int, height: Int, keepXmp: Boolean) {
+    private fun copyExif(context: Context, item: MediaItem, file: File, width: Int, height: Int, keepXmp: Boolean, keepPlace: Boolean = true) {
         runCatching {
             val source = context.contentResolver.openInputStream(item.uri)?.use { ExifInterface(it) }
             val exif = ExifInterface(file)
             if (source != null) {
-                for (tag in ImageExport.CopiedTags) source.getAttribute(tag)?.let { exif.setAttribute(tag, it) }
+                // A redacted copy is for sharing: where it was taken stays behind with the original.
+                val tags = if (keepPlace) ImageExport.CopiedTags else ImageExport.CopiedTags.filterNot(ImageExport::isPlaceTag)
+                for (tag in tags) source.getAttribute(tag)?.let { exif.setAttribute(tag, it) }
                 if (keepXmp) {
                     source.getAttribute(ExifInterface.TAG_XMP)?.takeIf(EditFormats::xmpCanCarryOver)
                         ?.let { exif.setAttribute(ExifInterface.TAG_XMP, it) }
