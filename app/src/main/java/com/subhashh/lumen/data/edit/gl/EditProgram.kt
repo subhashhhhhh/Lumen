@@ -3,7 +3,9 @@ package com.subhashh.lumen.data.edit.gl
 import android.graphics.Bitmap
 import android.opengl.GLES30
 import com.subhashh.lumen.data.edit.Adjustment
+import com.subhashh.lumen.data.edit.AiMasks
 import com.subhashh.lumen.data.edit.EditColor
+import com.subhashh.lumen.data.edit.MaskUniforms
 import com.subhashh.lumen.data.edit.PhotoEdit
 import com.subhashh.lumen.data.edit.ToneCurve
 import java.nio.ShortBuffer
@@ -54,6 +56,18 @@ class EditProgram {
     private val uLookStrength = uniform("uLookStrength")
     private var lookTexture = 0
     private var lookTable: FloatArray? = null
+    private val uSourceToPhoto = uniform("uSourceToPhoto")
+    private val uPhotoShape = uniform("uPhotoShape")
+    private val uMaskCount = uniform("uMaskCount")
+    private val uMaskKind = uniform("uMaskKind")
+    private val uMaskGeom = uniform("uMaskGeom")
+    private val uMaskStops = uniform("uMaskStops")
+    private val uMaskTone1 = uniform("uMaskTone1")
+    private val uMaskTone2 = uniform("uMaskTone2")
+    private val uMaskDetail = uniform("uMaskDetail")
+    private val uAiMasks = uniform("uAiMasks")
+    private val uShowMask = uniform("uShowMask")
+    private var aiTexture = 0
 
     /** A picture in GPU memory. [release] it when done. */
     class Texture(val id: Int, val width: Int, val height: Int) {
@@ -79,10 +93,24 @@ class EditProgram {
         val texOrigin: FloatArray = floatArrayOf(0f, 0f),
         /** The picture's corner radius in target pixels (Fit's rounded corners); 0 for square. */
         val corner: Float = 0f,
+        /** Source texture pixel to the upright photo's fractions (0 to 1), where masks are placed. */
+        val sourceToPhoto: Affine = Affine.Identity,
+        /** The upright photo's width and height over its longer side. */
+        val photoShape: FloatArray = floatArrayOf(1f, 1f),
+        val masks: MaskUniforms = MaskUniforms.None,
+        /** This mask (an index into [masks]) is shown tinted red; -1 for none. */
+        val showMask: Int = -1,
     ) {
         companion object {
             /** [edit]'s frame; [finished] adds the vignette (the crop view shows more than the picture). */
-            fun of(edit: PhotoEdit, colors: EditColor.Params, targetToSource: Affine, box: FloatArray, imageDiag: Float, finished: Boolean, texOrigin: FloatArray = floatArrayOf(0f, 0f)) = Frame(
+            fun of(
+                edit: PhotoEdit, colors: EditColor.Params, targetToSource: Affine, box: FloatArray, imageDiag: Float, finished: Boolean,
+                texOrigin: FloatArray = floatArrayOf(0f, 0f),
+                sourceToPhoto: Affine = Affine.Identity,
+                photoShape: FloatArray = floatArrayOf(1f, 1f),
+                masks: MaskUniforms = MaskUniforms.of(edit.masks),
+                showMask: Int = -1,
+            ) = Frame(
                 targetToSource = targetToSource,
                 box = box,
                 colors = colors,
@@ -95,18 +123,27 @@ class EditProgram {
                 imageDiag = imageDiag,
                 texOrigin = texOrigin,
                 corner = if (finished) edit.padding?.cornerRadius(box[2], box[3]) ?: 0f else 0f,
+                sourceToPhoto = sourceToPhoto,
+                photoShape = photoShape,
+                masks = masks,
+                showMask = showMask,
             )
 
             /** How far the local effects reach, as a share of the picture's diagonal: tiles need this much margin. */
-            fun reach(edit: PhotoEdit): Float = when {
-                edit.level(Adjustment.Clarity) != 0f -> ClarityReach * 3f
-                edit.level(Adjustment.NoiseReduction) != 0f || edit.level(Adjustment.Texture) != 0f -> ChromaReach * 3f
-                edit.level(Adjustment.Sharpen) != 0f -> SharpenReach * 3f
-                else -> 0f
+            fun reach(edit: PhotoEdit): Float {
+                // A mask's Detail sliders reach as far as the whole photo's.
+                fun moved(adjustment: Adjustment) = edit.level(adjustment) != 0f || edit.masks.any { it.level(adjustment) != 0f }
+                return when {
+                    moved(Adjustment.Clarity) -> ClarityReach * 3f
+                    moved(Adjustment.NoiseReduction) || moved(Adjustment.Texture) -> ChromaReach * 3f
+                    moved(Adjustment.Sharpen) -> SharpenReach * 3f
+                    else -> 0f
+                }
             }
 
             /** In pixels: sharpening's blur is at least this wide on small pictures. */
-            fun minReach(edit: PhotoEdit): Int = if (edit.level(Adjustment.Sharpen) != 0f) 4 else 0
+            fun minReach(edit: PhotoEdit): Int =
+                if (edit.level(Adjustment.Sharpen) != 0f || edit.masks.any { it.level(Adjustment.Sharpen) != 0f }) 4 else 0
 
             const val ClarityReach = 0.012f
             const val ChromaReach = 0.004f
@@ -194,6 +231,24 @@ class EditProgram {
         }
         GLES30.glUniform1f(uUseColor, if (matrix != null) 1f else 0f)
         GLES30.glUniform1f(uVignette, frame.vignette)
+        val masks = frame.masks
+        GLES30.glUniformMatrix3fv(uSourceToPhoto, 1, true, frame.sourceToPhoto.toMat3(), 0)
+        GLES30.glUniform2f(uPhotoShape, frame.photoShape[0], frame.photoShape[1])
+        GLES30.glUniform1i(uMaskCount, masks.count)
+        GLES30.glUniform1i(uShowMask, if (frame.showMask < masks.count) frame.showMask else -1)
+        if (masks.count > 0) {
+            GLES30.glUniform4fv(uMaskKind, MaskSlots, masks.kind, 0)
+            GLES30.glUniform4fv(uMaskGeom, MaskSlots, masks.geometry, 0)
+            GLES30.glUniform3fv(uMaskStops, MaskSlots, masks.stops, 0)
+            GLES30.glUniform4fv(uMaskTone1, MaskSlots, masks.tone1, 0)
+            GLES30.glUniform4fv(uMaskTone2, MaskSlots, masks.tone2, 0)
+            GLES30.glUniform4fv(uMaskDetail, MaskSlots, masks.detail, 0)
+        }
+        // The model masks on unit 3 (a missing one reads as nothing).
+        GLES30.glActiveTexture(GLES30.GL_TEXTURE3)
+        GLES30.glBindTexture(GLES30.GL_TEXTURE_2D, aiTexture)
+        GLES30.glUniform1i(uAiMasks, 3)
+        GLES30.glActiveTexture(GLES30.GL_TEXTURE0)
         GLES30.glUniform1f(uCorner, frame.corner)
         // Always on its own unit: a 3D sampler left on the photo's unit makes every draw fail.
         GLES30.glUniform1i(uLook, 2)
@@ -272,6 +327,32 @@ class EditProgram {
         checkGl("curves")
     }
 
+    /**
+     * The photo's model masks ([AiMasks]: subjects in red, sky in green), kept until replaced;
+     * null clears them. Read by Subject, Background and Sky masks.
+     */
+    fun setAiMasks(masks: AiMasks?) {
+        if (masks == null) {
+            if (aiTexture != 0) GLES30.glDeleteTextures(1, intArrayOf(aiTexture), 0)
+            aiTexture = 0
+            return
+        }
+        if (aiTexture == 0) aiTexture = IntArray(1).also { GLES30.glGenTextures(1, it, 0) }[0]
+        GLES30.glActiveTexture(GLES30.GL_TEXTURE3)
+        GLES30.glBindTexture(GLES30.GL_TEXTURE_2D, aiTexture)
+        val bytes = masks.rgba()
+        val buffer = ByteBuffer.allocateDirect(bytes.size).order(ByteOrder.nativeOrder()).put(bytes)
+        buffer.position(0)
+        GLES30.glPixelStorei(GLES30.GL_UNPACK_ALIGNMENT, 4)
+        GLES30.glTexImage2D(GLES30.GL_TEXTURE_2D, 0, GLES30.GL_RGBA8, masks.side, masks.side, 0, GLES30.GL_RGBA, GLES30.GL_UNSIGNED_BYTE, buffer)
+        GLES30.glTexParameteri(GLES30.GL_TEXTURE_2D, GLES30.GL_TEXTURE_MIN_FILTER, GLES30.GL_LINEAR)
+        GLES30.glTexParameteri(GLES30.GL_TEXTURE_2D, GLES30.GL_TEXTURE_MAG_FILTER, GLES30.GL_LINEAR)
+        GLES30.glTexParameteri(GLES30.GL_TEXTURE_2D, GLES30.GL_TEXTURE_WRAP_S, GLES30.GL_CLAMP_TO_EDGE)
+        GLES30.glTexParameteri(GLES30.GL_TEXTURE_2D, GLES30.GL_TEXTURE_WRAP_T, GLES30.GL_CLAMP_TO_EDGE)
+        GLES30.glActiveTexture(GLES30.GL_TEXTURE0)
+        checkGl("masks")
+    }
+
     /** Whether this GPU can make mipmaps of half-float textures. */
     private val halfFloatMipmaps: Boolean by lazy {
         val extensions = GLES30.glGetString(GLES30.GL_EXTENSIONS).orEmpty()
@@ -282,6 +363,7 @@ class EditProgram {
         GLES30.glDeleteProgram(program)
         if (curveTexture != 0) GLES30.glDeleteTextures(1, intArrayOf(curveTexture), 0)
         if (lookTexture != 0) GLES30.glDeleteTextures(1, intArrayOf(lookTexture), 0)
+        if (aiTexture != 0) GLES30.glDeleteTextures(1, intArrayOf(aiTexture), 0)
     }
 
     /** The filter's table as a half-float 3D texture on unit 2, uploaded once per filter. */
@@ -313,6 +395,8 @@ class EditProgram {
     private fun uniform(name: String) = GLES30.glGetUniformLocation(program, name)
 
     companion object {
+        private const val MaskSlots = com.subhashh.lumen.data.edit.EditMask.Max
+
         /** A developed RAW: half floats in linear light. */
         fun isLinearHalf(bitmap: Bitmap): Boolean =
             bitmap.config == Bitmap.Config.RGBA_F16 &&
@@ -391,6 +475,17 @@ uniform vec2 uTexOrigin;        // the source texture's place in the whole pictu
 uniform vec2 uGrain;            // amount, size
 uniform highp sampler3D uLook;  // the filter's colour table
 uniform float uLookStrength;    // 0 = no filter
+uniform mat3 uSourceToPhoto;    // source pixel to the upright photo's fractions
+uniform vec2 uPhotoShape;       // the upright photo's sides over its longer side
+uniform int uMaskCount;
+uniform vec4 uMaskKind[8];      // kind (1 radial, 2 linear, 3 subjects, 4 sky), inverted, feather, angle
+uniform vec4 uMaskGeom[8];      // radial: centre, half-axes; linear: from, to
+uniform vec3 uMaskStops[8];     // gain in stops
+uniform vec4 uMaskTone1[8];     // highlights, shadows, whites, blacks
+uniform vec4 uMaskTone2[8];     // contrast, brilliance, vibrance, saturation
+uniform vec4 uMaskDetail[8];    // clarity, texture, sharpen, noise reduction
+uniform sampler2D uAiMasks;     // model masks over the upright photo: subjects (r), sky (g)
+uniform int uShowMask;          // this mask tinted red; -1 for none
 out vec4 fragColor;
 
 const vec3 Rec709 = vec3(0.2126, 0.7152, 0.0722);
@@ -422,19 +517,43 @@ vec3 blurred(vec2 uv, float radius) {
     return sum / 16.0;
 }
 
-float tone(float x) {
-    float shadows = uTone1.y + 0.5 * uTone2.y;
-    float highlights = uTone1.x - 0.35 * uTone2.y;
+// How much of mask [i] covers [photo] (the upright photo's fractions). MaskUniforms.weight on the CPU.
+float maskWeight(int i, vec2 photo) {
+    vec4 k = uMaskKind[i];
+    vec4 g = uMaskGeom[i];
+    float w = 0.0;
+    if (k.x < 1.5) {
+        vec2 d = (photo - g.xy) * uPhotoShape;
+        float s = sin(k.w);
+        float c = cos(k.w);
+        vec2 r = vec2(c * d.x + s * d.y, -s * d.x + c * d.y) / max(g.zw, vec2(1e-4));
+        w = 1.0 - smoothstep(1.0 - k.z, 1.0 + 1e-3, length(r));
+    } else if (k.x < 2.5) {
+        vec2 a = g.xy * uPhotoShape;
+        vec2 ab = g.zw * uPhotoShape - a;
+        float t = dot(photo * uPhotoShape - a, ab) / max(dot(ab, ab), 1e-8);
+        w = 1.0 - smoothstep(0.0, 1.0, t);
+    } else if (k.x < 3.5) {
+        w = textureLod(uAiMasks, photo, 0.0).r;
+    } else {
+        w = textureLod(uAiMasks, photo, 0.0).g;
+    }
+    return k.y > 0.5 ? 1.0 - w : w;
+}
+
+float tone(float x, vec4 tone1, vec2 tone2) {
+    float shadows = tone1.y + 0.5 * tone2.y;
+    float highlights = tone1.x - 0.35 * tone2.y;
     float shadowWeight = 1.0 - smoothstep(0.0, 0.6, x);
     float highlightWeight = smoothstep(0.4, 1.0, x);
     x += shadows * 0.3 * shadowWeight * (shadows > 0.0 ? 1.0 - x : x);
     x += highlights * 0.3 * highlightWeight * (highlights > 0.0 ? 1.0 - x : x);
-    x += uTone1.z * 0.12 * x * x * x;
+    x += tone1.z * 0.12 * x * x * x;
     float dark = 1.0 - x;
-    x += uTone1.w * 0.12 * dark * dark * dark;
+    x += tone1.w * 0.12 * dark * dark * dark;
     x = clamp(x, 0.0, 1.0);
-    x = uTone2.x >= 0.0 ? mix(x, x * x * (3.0 - 2.0 * x), uTone2.x * 0.7)
-                       : mix(x, 0.5 + (x - 0.5) * 0.55, -uTone2.x * 0.8);
+    x = tone2.x >= 0.0 ? mix(x, x * x * (3.0 - 2.0 * x), tone2.x * 0.7)
+                      : mix(x, 0.5 + (x - 0.5) * 0.55, -tone2.x * 0.8);
     return clamp(x, 0.0, 1.0);
 }
 
@@ -498,38 +617,55 @@ void main() {
     vec3 c = c4.rgb;
     float a = c4.a;
 
+    // The sliders here: the whole photo's, plus each mask's as much as it covers this pixel.
+    vec3 gain = uGain;
+    vec4 tone1 = uTone1;
+    vec4 tone2 = vec4(uTone2, uVibSat);
+    vec4 detail = uDetail;
+    vec2 photo = (uSourceToPhoto * vec3(src, 1.0)).xy;
+    for (int i = 0; i < uMaskCount; i++) {
+        float w = maskWeight(i, photo);
+        if (w <= 0.0) continue;
+        gain *= exp2(uMaskStops[i] * w);
+        tone1 += uMaskTone1[i] * w;
+        tone2 += uMaskTone2[i] * w;
+        detail += uMaskDetail[i] * w;
+    }
+    tone1 = clamp(tone1, -2.0, 2.0);
+    tone2 = clamp(tone2, -2.0, 2.0);
+
     // Local contrast and noise, on linear luminance against blurred versions of the picture.
-    if (any(notEqual(uDetail, vec4(0.0)))) {
+    if (any(notEqual(detail, vec4(0.0)))) {
         float l = lum(c) + 1e-4;
         float target = l;
-        if (uDetail.x != 0.0) {
+        if (detail.x != 0.0) {
             float b = lum(blurred(uv, 0.012 * uImageDiag)) + 1e-4;
             float x = toSrgb1(min(l, 1.0));
             float mid = 1.0 - pow(abs(x * 2.0 - 1.0), 2.0);
-            target *= pow(l / b, uDetail.x * 0.6 * mid);
+            target *= pow(l / b, detail.x * 0.6 * mid);
         }
-        if (uDetail.y != 0.0) {
+        if (detail.y != 0.0) {
             float b = lum(blurred(uv, 0.003 * uImageDiag)) + 1e-4;
-            target *= pow(l / b, uDetail.y * 0.5);
+            target *= pow(l / b, detail.y * 0.5);
         }
-        if (uDetail.z != 0.0) {
+        if (detail.z != 0.0) {
             float b = lum(blurred(uv, max(1.0, 0.0006 * uImageDiag))) + 1e-4;
-            target *= pow(l / b, uDetail.z * 0.8);
+            target *= pow(l / b, detail.z * 0.8);
         }
-        if (uDetail.w != 0.0) {
+        if (detail.w != 0.0) {
             float b = lum(blurred(uv, max(1.5, 0.001 * uImageDiag))) + 1e-4;
             float flatness = exp(-abs(log(l / b)) * 8.0);
-            target = mix(target, target * b / l, uDetail.w * 0.8 * flatness);
+            target = mix(target, target * b / l, detail.w * 0.8 * flatness);
             vec3 cb = blurred(uv, 0.004 * uImageDiag);
-            c = mix(c, cb / (lum(cb) + 1e-4) * l, uDetail.w);
+            c = mix(c, cb / (lum(cb) + 1e-4) * l, detail.w);
         }
         c *= target / l;
     }
 
-    c *= uGain;
-    if (uUseTone > 0.5) {
+    c *= gain;
+    if (uUseTone > 0.5 || any(notEqual(tone1, vec4(0.0))) || any(notEqual(tone2.xy, vec2(0.0)))) {
         float l = lum(c);
-        float t = toLinear1(tone(toSrgb1(max(l, 0.0))));
+        float t = toLinear1(tone(toSrgb1(max(l, 0.0)), tone1, tone2.xy));
         c = l > 1e-5 ? c * (t / l) : vec3(t);
     }
     vec3 s = toSrgb(clamp(c, 0.0, 1.0));
@@ -540,10 +676,10 @@ void main() {
         s.b = texture(uCurves, vec2((s.b * 255.0 + 0.5) / 256.0, 0.5)).b;
     }
 
-    if (uVibSat.x != 0.0 || uVibSat.y != 0.0) {
+    if (tone2.z != 0.0 || tone2.w != 0.0) {
         float l = lum(s);
         float chroma = max(s.r, max(s.g, s.b)) - min(s.r, min(s.g, s.b));
-        float amount = (1.0 + uVibSat.y) * (1.0 + uVibSat.x * (1.0 - chroma));
+        float amount = (1.0 + tone2.w) * (1.0 + tone2.z * (1.0 - chroma));
         s = clamp(vec3(l) + (s - vec3(l)) * amount, 0.0, 1.0);
     }
 
@@ -590,6 +726,8 @@ void main() {
         float mid = 1.0 - 0.5 * pow(abs(lum(s) * 2.0 - 1.0), 2.0);
         s = clamp(s + n * uGrain.x * 0.2 * mid, 0.0, 1.0);
     }
+    // The mask being placed, tinted red over the photo.
+    if (uShowMask >= 0) s = mix(s, vec3(1.0, 0.18, 0.22), 0.55 * maskWeight(uShowMask, photo));
     a *= cover;
     fragColor = vec4(s * a, a);
 }

@@ -1141,6 +1141,16 @@
     <string name="editor_grain">Grain</string>
     <string name="editor_grain_size">Grain Size</string>
     <string name="editor_auto">Auto</string>
+    <string name="editor_masks">Masks</string>
+    <string name="editor_mask_subject">Subject</string>
+    <string name="editor_mask_background">Background</string>
+    <string name="editor_mask_sky">Sky</string>
+    <string name="editor_mask_radial">Radial</string>
+    <string name="editor_mask_linear">Linear</string>
+    <string name="editor_mask_invert">Invert</string>
+    <string name="editor_mask_delete">Delete</string>
+    <string name="editor_mask_feather">Feather</string>
+    <string name="editor_mask_needs_cutout">To select subjects, download Cutout in Settings → Smart Features</string>
     <string name="editor_fit">Fit</string>
     <string name="editor_fit_none">None</string>
     <string name="editor_fit_blur">Blur</string>

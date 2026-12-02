@@ -96,16 +96,29 @@ object PhotoEditRenderer {
      * [EditColor]'s per-pixel steps over a whole picture, on the CPU. For the fallback save only:
      * slow on big photos, and without the local effects (clarity, sharpening, grain…).
      */
-    private fun applyColors(bitmap: Bitmap, params: EditColor.Params) {
+    private fun applyColors(bitmap: Bitmap, params: EditColor.Params, masks: Masks? = null) {
         val toLinear = FloatArray(256) { EditColor.toLinear(it / 255f) }
         val row = IntArray(bitmap.width)
+        val weights = FloatArray(masks?.list?.size ?: 0)
         for (y in 0 until bitmap.height) {
             bitmap.getPixels(row, 0, bitmap.width, 0, y, bitmap.width, 1)
             for (x in row.indices) {
                 val c = row[x]
                 val a = c ushr 24
                 if (a == 0) continue
-                val out = EditColor.pixel(params, toLinear[(c shr 16) and 0xFF], toLinear[(c shr 8) and 0xFF], toLinear[c and 0xFF])
+                var p = params
+                if (masks != null) {
+                    // Where this pixel is in the upright photo, and the masks there.
+                    val px = masks.toPhoto.mapX(x + 0.5, y + 0.5).toFloat()
+                    val py = masks.toPhoto.mapY(x + 0.5, y + 0.5).toFloat()
+                    var any = false
+                    for (i in weights.indices) {
+                        weights[i] = MaskUniforms.weight(masks.list[i], px, py, masks.shapeX, masks.shapeY, masks.ai)
+                        if (weights[i] > 0f) any = true
+                    }
+                    if (any) p = MaskUniforms.local(params, masks.list, weights)
+                }
+                val out = EditColor.pixel(p, toLinear[(c shr 16) and 0xFF], toLinear[(c shr 8) and 0xFF], toLinear[c and 0xFF])
                 row[x] = (a shl 24) or ((out[0] * 255f + 0.5f).toInt() shl 16) or ((out[1] * 255f + 0.5f).toInt() shl 8) or (out[2] * 255f + 0.5f).toInt()
             }
             bitmap.setPixels(row, 0, bitmap.width, 0, y, bitmap.width, 1)
@@ -116,11 +129,14 @@ object PhotoEditRenderer {
      * [source] with [edit] applied, cropped, at the source's own sharpness. An Ultra HDR photo's
      * gain map is cropped and turned the same way, so the saved JPEG stays Ultra HDR.
      */
-    fun render(source: Bitmap, edit: PhotoEdit): Bitmap {
-        val padding = edit.padding ?: return renderPhoto(source, edit)
-        val backdrop = PaddingBackdrop.of(source, edit) ?: return renderPhoto(source, edit)
-        return padded(renderPhoto(source, edit), padding, backdrop)
+    fun render(source: Bitmap, edit: PhotoEdit, ai: AiMasks? = null): Bitmap {
+        val padding = edit.padding ?: return renderPhoto(source, edit, ai)
+        val backdrop = PaddingBackdrop.of(source, edit) ?: return renderPhoto(source, edit, ai)
+        return padded(renderPhoto(source, edit, ai), padding, backdrop)
     }
+
+    /** An edit's masks on the CPU: output pixel to upright photo fractions, and the photo's shape. */
+    private class Masks(val list: List<EditMask>, val toPhoto: com.subhashh.lumen.data.edit.gl.Affine, val shapeX: Float, val shapeY: Float, val ai: AiMasks?)
 
     /**
      * [photo] (recycled here) on [padding]'s canvas: drawn at its own size, its corners rounded,
@@ -148,14 +164,24 @@ object PhotoEditRenderer {
     }
 
     /** [render] without Fit's canvas: the cropped, edited photo. */
-    private fun renderPhoto(source: Bitmap, edit: PhotoEdit): Bitmap {
+    private fun renderPhoto(source: Bitmap, edit: PhotoEdit, ai: AiMasks? = null): Bitmap {
         val (width, height) = edit.outputSize(source.width, source.height)
         val out = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
         // Geometry first, then the colours pixel by pixel (getPixels gives unpremultiplied
         // colours), then the vignette, as the GPU path does.
         val canvas = Canvas(out)
         draw(canvas, source, edit, edit.crop, width.toFloat(), height.toFloat(), Paint(Paint.FILTER_BITMAP_FLAG or Paint.ANTI_ALIAS_FLAG), finished = false)
-        applyColors(out, EditColor.params(edit))
+        val masks = edit.masks.takeIf { it.isNotEmpty() }?.let { list ->
+            val w = source.width.toDouble()
+            val h = source.height.toDouble()
+            val longest = max(source.width, source.height).toFloat()
+            Masks(
+                list.take(EditMask.Max),
+                com.subhashh.lumen.data.edit.gl.Affine.of(edit, w, h, edit.crop, width.toDouble(), height.toDouble()).inverted().scaled(1.0 / w, 1.0 / h),
+                source.width / longest, source.height / longest, ai,
+            )
+        }
+        applyColors(out, EditColor.params(edit), masks)
         drawVignette(canvas, edit, width.toFloat(), height.toFloat())
         // Not with Fit: the fill around the photo has no HDR brightness to carry.
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE && source.hasGainmap() && edit.padding == null) {
@@ -277,9 +303,9 @@ object PhotoEditSaver {
      * A new photo next to [item] (or in Pictures/Edited), named after it, made from [source] (its
      * kept original, when the edit was made from that). Returns whether it was saved.
      */
-    suspend fun saveCopy(context: Context, item: MediaItem, edit: PhotoEdit, source: MediaItem = item): Boolean = withContext(Dispatchers.IO + NonCancellable) {
+    suspend fun saveCopy(context: Context, item: MediaItem, edit: PhotoEdit, source: MediaItem = item, ai: AiMasks? = null): Boolean = withContext(Dispatchers.IO + NonCancellable) {
         val output = output(context, item)
-        val file = encode(context, source, edit, output) ?: return@withContext false
+        val file = encode(context, source, edit, output, ai) ?: return@withContext false
         try {
             val name = "${item.name.substringBeforeLast('.', item.name)}_edited.${output.extension}"
             val resolver = context.contentResolver
@@ -348,10 +374,11 @@ object PhotoEditSaver {
         item: MediaItem,
         edit: PhotoEdit,
         opening: EditOriginals.Opening = EditOriginals.Opening(item, PhotoEdit(), hasOriginal = false),
+        ai: AiMasks? = null,
     ): Boolean = withContext(Dispatchers.IO + NonCancellable) {
         if (!canReplace(item)) return@withContext false
         // From the original when the edit was made from it: saving again never loses quality.
-        val file = encode(context, opening.source, edit, output(context, item)) ?: return@withContext false
+        val file = encode(context, opening.source, edit, output(context, item), ai) ?: return@withContext false
         try {
             val written = runCatching {
                 SafeOverwrite.replace(context, SafeOverwrite.ContentTarget(context.contentResolver, item.uri), file) { original ->
@@ -391,8 +418,8 @@ object PhotoEditSaver {
     }
 
     /** The edited picture as a finished file in Lumen's cache, EXIF included; null if it couldn't be made. */
-    private suspend fun encode(context: Context, item: MediaItem, edit: PhotoEdit, output: Output): File? {
-        val edited = rendered(context, item, edit) ?: return null
+    private suspend fun encode(context: Context, item: MediaItem, edit: PhotoEdit, output: Output, ai: AiMasks?): File? {
+        val edited = rendered(context, item, edit, ai) ?: return null
         val file = File.createTempFile("edit", ".${output.extension}", context.cacheDir)
         val ok = runCatching {
             file.outputStream().use { check(edited.compress(output.format, output.quality, it)) }
@@ -414,12 +441,13 @@ object PhotoEditSaver {
      * The edited picture: on the GPU at full size ([GlExport]); on the CPU at up to [MaxSide] if
      * the GPU path can't (no OpenGL ES 3, a format it can't read, too little memory).
      */
-    private suspend fun rendered(context: Context, item: MediaItem, edit: PhotoEdit): Bitmap? {
-        runCatching { GlExport.render(context, item, edit) }
+    private suspend fun rendered(context: Context, item: MediaItem, edit: PhotoEdit, ai: AiMasks?): Bitmap? {
+        runCatching { GlExport.render(context, item, edit, ai) }
             .onSuccess { return it }
             .onFailure { android.util.Log.w("PhotoEditSaver", "GPU save failed for ${item.name}; saving on the CPU", it) }
         val source = runCatching { decode(context, item, MaxSide) }.getOrNull() ?: return null
-        return runCatching { PhotoEditRenderer.render(source, edit) }.also { source.recycle() }.getOrNull()
+        val masks = ai ?: runCatching { if (EditAiMasks.needed(edit)) EditAiMasks.of(context, source) else null }.getOrNull()
+        return runCatching { PhotoEditRenderer.render(source, edit, masks) }.also { source.recycle() }.getOrNull()
     }
 
     /**
