@@ -41,7 +41,9 @@ object GlExport {
         val budget = pixelBudget(context)
         val auto = if (edit.level(com.subhashh.lumen.data.edit.Adjustment.Auto) > 0f) {
             com.subhashh.lumen.data.edit.SmartAuto.weights(context)?.let { weights ->
-                com.subhashh.lumen.data.edit.SmartAuto.gridFor(context, item)?.let { it to weights }
+                runCatching { com.subhashh.lumen.data.edit.SmartAuto.gridFor(context, item) }
+                    .onFailure { Log.w(Tag, "Smart Auto left out", it) }
+                    .getOrNull()?.let { it to weights }
             }
         } else null
         EditSource.open(context, item).use { source ->

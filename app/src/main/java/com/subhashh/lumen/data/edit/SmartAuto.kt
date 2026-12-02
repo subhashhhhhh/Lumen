@@ -174,7 +174,8 @@ object SmartAuto {
 
     /** TensorFlow's "SAME" convolution (extra padding on the bottom and right), kernel HWIO. */
     private fun conv(x: Tensor, kernel: FloatArray, bias: FloatArray?, stride: Int, relu: Boolean): Tensor {
-        val outChannels = bias?.size ?: (kernel.size / (x.channels * kernelSide(kernel, x.channels, null)))
+        // The one layer without a bias (local conv2) is a 3×3 kernel.
+        val outChannels = bias?.size ?: (kernel.size / (x.channels * 9))
         val side = kernelSide(kernel, x.channels, outChannels)
         val outH = (x.height + stride - 1) / stride
         val outW = (x.width + stride - 1) / stride
@@ -207,8 +208,7 @@ object SmartAuto {
     }
 
     /** A square kernel's side, from its size (HWIO): 1 or 3 here. */
-    private fun kernelSide(kernel: FloatArray, inC: Int, outC: Int?): Int {
-        if (outC == null) return 3
+    private fun kernelSide(kernel: FloatArray, inC: Int, outC: Int): Int {
         val area = kernel.size / (inC * outC)
         return kotlin.math.sqrt(area.toDouble()).toInt()
     }
