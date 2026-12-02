@@ -97,6 +97,9 @@ internal class EditorUi(
     /** How faces are covered (new ones, and the chips' choice). */
     val faceFill: com.subhashh.lumen.data.edit.Redaction.Fill,
     val onFaceFill: (com.subhashh.lumen.data.edit.Redaction.Fill) -> Unit,
+    /** How strongly pixelation and blur hide (0 to 1; the weakest is still safe). */
+    val redactStrength: Float,
+    val onRedactStrength: (Float) -> Unit,
     /** The text chosen under Text (an index into the edit's texts), or null. */
     val selectedText: Int?,
     val onSelectText: (Int?) -> Unit,

@@ -178,4 +178,22 @@ class RedactionTest {
         // The camera, the exposure and the date still go with it.
         for (tag in listOf("Make", "Model", "DateTimeOriginal", "FNumber", "ExposureTime")) assertTrue(tag, tag !in personal)
     }
+
+    @Test
+    fun strengthSurvivesTheRecipeAndNeverGoesBelowSafe() {
+        val r = Redaction.box(Redaction.Target.Face, 0.1f, 0.1f, 0.4f, 0.5f, oval = true, fill = Redaction.Fill.Blur).copy(strength = 0.8f)
+        assertEquals(r, Redaction.decode(r.encode()))
+        // Recipes from before the slider: the cover they were made with.
+        assertEquals(Redaction.DefaultStrength, Redaction.decode("Face:0,0,1,0,0,1:1:Pixelate:ff000000")!!.strength)
+        assertEquals(Redactor.PixelBlocks.toFloat(), Redactor.blocks(Redaction.DefaultStrength), 1e-4f)
+        assertEquals(Redactor.BlurShare, Redactor.blurShare(Redaction.DefaultStrength), 1e-4f)
+        // A hand-edited strength is held to 0..1, and the weakest is still the safe minimum.
+        assertEquals(0f, Redaction.decode("Face:0,0,1,0,0,1:1:Pixelate:ff000000:-5")!!.strength)
+        assertEquals(1f, Redaction.decode("Face:0,0,1,0,0,1:1:Pixelate:ff000000:7")!!.strength)
+        assertNull(Redaction.decode("Face:0,0,1,0,0,1:1:Pixelate:ff000000:NaN"))
+        assertEquals(Redactor.WeakestBlocks, Redactor.blocks(-3f), 1e-4f)
+        assertEquals(Redactor.WeakestBlur, Redactor.blurShare(-3f), 1e-4f)
+        assertTrue(Redactor.blocks(1f) < Redactor.blocks(0f))
+        assertTrue(Redactor.blurShare(1f) > Redactor.blurShare(0f))
+    }
 }

@@ -208,6 +208,7 @@ fun PhotoEditorScreen(
     /** Redact's faces and text, found the first time Redact opens. */
     var redactFound by remember { mutableStateOf<RedactFound?>(null) }
     var faceFill by remember { mutableStateOf(com.subhashh.lumen.data.edit.Redaction.Fill.Pixelate) }
+    var redactStrength by remember { mutableStateOf(com.subhashh.lumen.data.edit.Redaction.DefaultStrength) }
     LaunchedEffect(tool == EditorTool.Redact, opening) {
         val start = opening ?: return@LaunchedEffect
         if (tool != EditorTool.Redact || redactFound != null) return@LaunchedEffect
@@ -413,6 +414,8 @@ fun PhotoEditorScreen(
             redactFound = redactFound,
             faceFill = faceFill,
             onFaceFill = { faceFill = it },
+            redactStrength = redactStrength,
+            onRedactStrength = { redactStrength = it },
             selectedText = selectedText,
             onSelectText = { selectedText = it },
             onAddText = { font: com.subhashh.lumen.data.edit.TextFont? ->
@@ -563,9 +566,9 @@ fun PhotoEditorScreen(
                 redactFound = if (tool == EditorTool.Redact) redactFound ?: RedactFound.None else null,
                 onRedactTap = { x, y ->
                     val found = redactFound ?: RedactFound.None
-                    redactionAt(edit, found, x, y)?.let { change(toggled(edit, it, faceFill), false) }
+                    redactionAt(edit, found, x, y)?.let { change(toggled(edit, it, faceFill, redactStrength), false) }
                 },
-                onRedactBox = { box -> change(edit.copy(redactions = (edit.redactions + box.copy(fill = faceFill)).take(com.subhashh.lumen.data.edit.Redaction.Max)), false) },
+                onRedactBox = { box -> change(edit.copy(redactions = (edit.redactions + box.copy(fill = faceFill, strength = redactStrength)).take(com.subhashh.lumen.data.edit.Redaction.Max)), false) },
                 textTool = tool == EditorTool.Text,
                 selectedText = if (tool == EditorTool.Text) selectedText else null,
                 hiddenText = typing?.index,

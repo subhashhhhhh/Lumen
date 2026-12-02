@@ -1186,6 +1186,7 @@
     <string name="editor_redact_pixelate">Pixelate</string>
     <string name="editor_redact_blur">Blur</string>
     <string name="editor_redact_box">Box</string>
+    <string name="editor_redact_strength">Strength</string>
     <string name="editor_sky_download">Download Sky (88 MB)</string>
     <string name="editor_sky_downloading">Downloading Sky…</string>
     <string name="editor_sky_failed">Couldn\'t download Sky</string>
