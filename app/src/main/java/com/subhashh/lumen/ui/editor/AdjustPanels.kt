@@ -51,114 +51,8 @@ import kotlin.math.abs
 import kotlin.math.roundToInt
 import kotlin.math.sqrt
 
-/** The Adjust tab's groups: the sliders by kind, the Colour Mixer and Curves. */
-internal enum class EditorGroup(@StringRes val label: Int, val sliders: AdjustGroup?) {
-    Light(R.string.editor_group_light, AdjustGroup.Light),
-    Colour(R.string.editor_group_colour, AdjustGroup.Colour),
-    Mixer(R.string.editor_group_mixer, null),
-    Curves(R.string.editor_group_curves, null),
-    Detail(R.string.editor_group_detail, AdjustGroup.Detail),
-    Effects(R.string.editor_group_effects, AdjustGroup.Effects),
-}
-
-/**
- * The Adjust tab: the group chips, then the group's controls. [onEdit]'s second value: the change
- * is part of a drag (one undo step for the whole drag).
- */
 @Composable
-internal fun AdjustPanel(
-    edit: PhotoEdit,
-    group: EditorGroup,
-    onGroup: (EditorGroup) -> Unit,
-    adjusting: Adjustment,
-    onPick: (Adjustment) -> Unit,
-    band: ColorBand,
-    onBand: (ColorBand) -> Unit,
-    mixerChannel: MixerChannel,
-    onMixerChannel: (MixerChannel) -> Unit,
-    curveChannel: CurveChannel,
-    onCurveChannel: (CurveChannel) -> Unit,
-    histogram: IntArray?,
-    onAuto: (() -> Unit)?,
-    onEdit: (PhotoEdit, Boolean) -> Unit,
-) {
-    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        ChipRow {
-            for (g in EditorGroup.entries) EditorChip(stringResource(g.label), selected = g == group, onClick = { onGroup(g) })
-        }
-        val sliders = group.sliders
-        when {
-            sliders != null -> {
-                ChipRow {
-                    if (group == EditorGroup.Light && onAuto != null) EditorChip(stringResource(R.string.editor_auto), selected = false, onClick = onAuto)
-                    for (adjustment in sliders.adjustments) {
-                        val amount = (edit.level(adjustment) * 100).roundToInt()
-                        EditorChip(
-                            stringResource(adjustmentLabel(adjustment)),
-                            selected = adjustment == adjusting,
-                            onClick = { onPick(adjustment) },
-                            detail = amountText(amount),
-                        )
-                    }
-                }
-                EditorSlider(
-                    value = edit.level(adjusting),
-                    onValueChange = { onEdit(edit.with(adjusting, it), true) },
-                    min = adjusting.min,
-                    modifier = Modifier.padding(horizontal = 20.dp),
-                )
-            }
-            group == EditorGroup.Mixer -> {
-                Row(
-                    Modifier.fillMaxWidth().padding(horizontal = 20.dp),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                ) {
-                    for (b in ColorBand.entries) {
-                        val label = stringResource(bandLabel(b))
-                        Box(
-                            Modifier
-                                .size(30.dp)
-                                .then(if (b == band) Modifier.border(2.dp, Color.White, CircleShape).padding(4.dp) else Modifier.padding(2.dp))
-                                .clip(CircleShape)
-                                .background(bandColor(b))
-                                .pressable({ onBand(b) }, shape = CircleShape)
-                                .semantics { contentDescription = label },
-                        )
-                    }
-                }
-                ChipRow {
-                    for (channel in MixerChannel.entries) {
-                        val amount = (edit.level(MixerKey(band, channel)) * 100).roundToInt()
-                        EditorChip(stringResource(mixerLabel(channel)), selected = channel == mixerChannel, onClick = { onMixerChannel(channel) }, detail = amountText(amount))
-                    }
-                }
-                val key = MixerKey(band, mixerChannel)
-                EditorSlider(
-                    value = edit.level(key),
-                    onValueChange = { onEdit(edit.with(key, it), true) },
-                    modifier = Modifier.padding(horizontal = 20.dp),
-                )
-            }
-            group == EditorGroup.Curves -> {
-                ChipRow {
-                    for (channel in CurveChannel.entries) {
-                        EditorChip(stringResource(curveLabel(channel)), selected = channel == curveChannel, onClick = { onCurveChannel(channel) })
-                    }
-                }
-                CurveEditor(
-                    points = edit.curve(curveChannel),
-                    color = curveColor(curveChannel),
-                    histogram = histogram,
-                    onChange = { points, continuous -> onEdit(edit.with(curveChannel, points), continuous) },
-                    modifier = Modifier.fillMaxWidth().height(CurveHeight).padding(horizontal = 20.dp),
-                )
-            }
-        }
-    }
-}
-
-@Composable
-private fun ChipRow(content: @Composable () -> Unit) {
+internal fun ChipRow(content: @Composable () -> Unit) {
     Row(
         Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp),
         horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -166,7 +60,7 @@ private fun ChipRow(content: @Composable () -> Unit) {
     ) { content() }
 }
 
-private fun amountText(amount: Int): String? = if (amount != 0) (if (amount > 0) "+$amount" else "$amount") else null
+internal fun amountText(amount: Int): String? = if (amount != 0) (if (amount > 0) "+$amount" else "$amount") else null
 
 /**
  * A point curve over the photo's histogram. Press anywhere and drag: the nearest point moves,
@@ -175,7 +69,7 @@ private fun amountText(amount: Int): String? = if (amount != 0) (if (amount > 0)
  * bottom goes away.
  */
 @Composable
-private fun CurveEditor(
+internal fun CurveEditor(
     points: List<CurvePoint>,
     color: Color,
     histogram: IntArray?,
@@ -303,14 +197,14 @@ internal fun adjustmentLabel(adjustment: Adjustment): Int = when (adjustment) {
 }
 
 @StringRes
-private fun mixerLabel(channel: MixerChannel): Int = when (channel) {
+internal fun mixerLabel(channel: MixerChannel): Int = when (channel) {
     MixerChannel.Hue -> R.string.editor_hue
     MixerChannel.Saturation -> R.string.editor_saturation
     MixerChannel.Luminance -> R.string.editor_luminance
 }
 
 @StringRes
-private fun curveLabel(channel: CurveChannel): Int = when (channel) {
+internal fun curveLabel(channel: CurveChannel): Int = when (channel) {
     CurveChannel.Rgb -> R.string.editor_curve_rgb
     CurveChannel.Red -> R.string.editor_band_red
     CurveChannel.Green -> R.string.editor_band_green
@@ -318,7 +212,7 @@ private fun curveLabel(channel: CurveChannel): Int = when (channel) {
 }
 
 @StringRes
-private fun bandLabel(band: ColorBand): Int = when (band) {
+internal fun bandLabel(band: ColorBand): Int = when (band) {
     ColorBand.Red -> R.string.editor_band_red
     ColorBand.Orange -> R.string.editor_band_orange
     ColorBand.Yellow -> R.string.editor_band_yellow
@@ -329,7 +223,7 @@ private fun bandLabel(band: ColorBand): Int = when (band) {
     ColorBand.Magenta -> R.string.editor_band_magenta
 }
 
-private fun bandColor(band: ColorBand): Color = when (band) {
+internal fun bandColor(band: ColorBand): Color = when (band) {
     ColorBand.Red -> Color(0xFFE5484D)
     ColorBand.Orange -> Color(0xFFF2913D)
     ColorBand.Yellow -> Color(0xFFE9C53A)
@@ -340,7 +234,7 @@ private fun bandColor(band: ColorBand): Color = when (band) {
     ColorBand.Magenta -> Color(0xFFD6409F)
 }
 
-private fun curveColor(channel: CurveChannel): Color = when (channel) {
+internal fun curveColor(channel: CurveChannel): Color = when (channel) {
     CurveChannel.Rgb -> Color.White
     CurveChannel.Red -> Color(0xFFFF6B6B)
     CurveChannel.Green -> Color(0xFF5FD38D)

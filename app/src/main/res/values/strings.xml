@@ -1146,6 +1146,7 @@
     <string name="editor_group_curves">Curves</string>
     <string name="editor_group_detail">Detail</string>
     <string name="editor_group_effects">Effects</string>
+    <string name="editor_looks">Looks</string>
     <string name="editor_hue">Hue</string>
     <string name="editor_luminance">Luminance</string>
     <string name="editor_curve_rgb">RGB</string>
