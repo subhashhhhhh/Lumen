@@ -1176,10 +1176,8 @@
     <string name="editor_font_serif">Serif</string>
     <string name="editor_font_bubbly">Bubbly</string>
     <string name="editor_font_marker">Marker</string>
-    <string name="editor_redact_finding">Finding faces and text…</string>
     <string name="editor_redact_all_faces">Faces</string>
     <string name="editor_redact_all_text">Text</string>
-    <string name="editor_redact_numbers">Numbers and Emails</string>
     <string name="editor_redact_clear">Clear</string>
     <string name="editor_redact_finding_short">Finding…</string>
     <string name="editor_redact_numbers_short">Numbers</string>
