@@ -158,9 +158,10 @@ class PhotoEditTest {
 
     @Test
     fun monoRemovesAllColour() {
-        val out = apply(PhotoEdit(filter = PhotoFilter.Mono).colorMatrix()!!, 200f, 40f, 90f)
-        assertEquals(out[0], out[1], 0.01f)
-        assertEquals(out[1], out[2], 0.01f)
+        // A colour table since d5a3be4.
+        val out = FloatArray(3).also { Looks.sample(Looks.table(PhotoFilter.Mono)!!, 200 / 255f, 40 / 255f, 90 / 255f, it) }
+        assertEquals(out[0], out[1], 1e-4f)
+        assertEquals(out[1], out[2], 1e-4f)
     }
 
     @Test

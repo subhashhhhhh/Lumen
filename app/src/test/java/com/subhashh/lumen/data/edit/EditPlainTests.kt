@@ -84,9 +84,11 @@ class EditPlainTests {
 
     @Test
     fun aPhotoEditThatIsntOneDecodesToNothing() {
-        for (text in listOf("", "garbage", "2|0|0|0|0,0,1,1|None|", "1|0|0|0|0,0,1|None|", "1|x|0|0|0,0,1,1|None|", "1|0|0|0|0,0,1,1|NoSuchFilter|", "1|0|0|0|0,0,1,1|None|Nope=1")) {
+        for (text in listOf("", "garbage", "2|0|0|0|0,0,1,1|None|", "1|0|0|0|0,0,1|None|", "1|x|0|0|0,0,1,1|None|", "1|0|0|0|0,0,1,1|None|Nope=1")) {
             assertNull("\"$text\" decoded", PhotoEdit.decode(text))
         }
+        // An unknown filter name (d5a3be4) opens the edit without a filter rather than losing it.
+        assertEquals(PhotoFilter.None, PhotoEdit.decode("1|0|0|0|0,0,1,1|NoSuchFilter|")!!.filter)
     }
 
     @Test

@@ -46,14 +46,14 @@ class PhotoEditV2Test {
 
     @Test
     fun aFullEditComesBackWhole() {
-        var edit = PhotoEdit(quarterTurns = 1, flipped = true, straighten = -3.25f, crop = CropRect(0.1f, 0.2f, 0.9f, 0.95f), filter = PhotoFilter.Fade)
+        var edit = PhotoEdit(quarterTurns = 1, flipped = true, straighten = -3.25f, crop = CropRect(0.1f, 0.2f, 0.9f, 0.95f), filter = PhotoFilter.Fade, filterStrength = 0.45f)
         for (a in Adjustment.entries) edit = edit.with(a, if (a.min < 0f) -0.37f else 0.61f)
         for (band in ColorBand.entries) for (ch in MixerChannel.entries) edit = edit.with(MixerKey(band, ch), (band.ordinal - 3.5f) / 4f + ch.ordinal * 0.01f)
         edit = edit.with(redHue, 1e-5f) // written as 1.0E-5
         edit = edit.with(CurveChannel.Rgb, listOf(CurvePoint(0f, 0.05f), CurvePoint(0.25f, 0.2f), CurvePoint(0.75f, 0.85f), CurvePoint(1f, 0.97f)))
         edit = edit.with(CurveChannel.Blue, listOf(CurvePoint(0f, 0f), CurvePoint(0.5f, 0.45f), CurvePoint(1f, 1f)))
         val text = edit.encode()
-        assertTrue(text.startsWith("2|"))
+        assertTrue(text.startsWith("3|"))
         assertEquals(edit, PhotoEdit.decode(text))
         assertEquals(PhotoEdit(), PhotoEdit.decode(PhotoEdit().encode()))
         val mixerOnly = PhotoEdit().with(redHue, -0.5f)
@@ -85,7 +85,8 @@ class PhotoEditV2Test {
             good.replace("0.0,0.2", "0.0;0.2"),
             good.substringBeforeLast("|"),
             "$good|extra",
-            "3" + good.drop(1),
+            "2" + good.drop(1), // a version 3 body labelled 2
+            "3" + good.substringBeforeLast("|").drop(1), // a version 2 body labelled 3
             "2|0|0|0|0,0,1,1|None|",
         )) assertNull("\"$text\" decoded", PhotoEdit.decode(text))
     }
