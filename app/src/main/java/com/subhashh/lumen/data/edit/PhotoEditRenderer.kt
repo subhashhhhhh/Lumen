@@ -450,7 +450,7 @@ object PhotoEditSaver {
             val ultraHdr = Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE && edited.hasGainmap() &&
                 output.format == Bitmap.CompressFormat.JPEG
             edited.recycle()
-            copyExif(context, item, file, width, height, keepXmp = !ultraHdr && !edit.isRedacted, keepPlace = !edit.isRedacted)
+            copyExif(context, item, file, width, height, keepXmp = !ultraHdr && !edit.isRedacted, keepPersonal = !edit.isRedacted)
         }.isSuccess
         if (!ok) {
             edited.recycle()
@@ -478,13 +478,13 @@ object PhotoEditSaver {
      * [keepXmp] is false for an Ultra HDR JPEG, whose own XMP describes its gain map. The pixels
      * are upright now, so the orientation resets.
      */
-    private fun copyExif(context: Context, item: MediaItem, file: File, width: Int, height: Int, keepXmp: Boolean, keepPlace: Boolean = true) {
+    private fun copyExif(context: Context, item: MediaItem, file: File, width: Int, height: Int, keepXmp: Boolean, keepPersonal: Boolean = true) {
         runCatching {
             val source = context.contentResolver.openInputStream(item.uri)?.use { ExifInterface(it) }
             val exif = ExifInterface(file)
             if (source != null) {
-                // A redacted copy is for sharing: where it was taken stays behind with the original.
-                val tags = if (keepPlace) ImageExport.CopiedTags else ImageExport.CopiedTags.filterNot(ImageExport::isPlaceTag)
+                // A redacted copy is for sharing: where it was taken, and who took it with which camera, stay behind.
+                val tags = if (keepPersonal) ImageExport.CopiedTags else ImageExport.CopiedTags.filterNot(ImageExport::isPersonalTag)
                 for (tag in tags) source.getAttribute(tag)?.let { exif.setAttribute(tag, it) }
                 if (keepXmp) {
                     source.getAttribute(ExifInterface.TAG_XMP)?.takeIf(EditFormats::xmpCanCarryOver)

@@ -69,7 +69,8 @@ internal class RedactFound(val faces: List<Redaction>, val lines: List<Redaction
         /** How much bigger than the face detector's box a covered face is, each side. */
         private const val FaceGrow = 0.12f
 
-        private val Email = Regex("""[\w.+-]+@[\w-]+(\.[\w-]+)+""")
+        /** Email addresses, and UPI IDs (name@okaxis, 98xxxxxx@ybl), which have no dot after the @. */
+        private val Email = Regex("""[\w.+-]+@[A-Za-z][\w-]+(\.[\w-]+)*""")
         /** A run of digits with the separators numbers are written with: phones, cards, accounts. */
         private val Digits = Regex("""\+?\d[\d \-.()/]*\d""")
 
