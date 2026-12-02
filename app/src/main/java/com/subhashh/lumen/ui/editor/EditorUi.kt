@@ -16,6 +16,7 @@ import com.subhashh.lumen.data.edit.PhotoEdit
 /** The photo editor's tools, in the order the tool bars show them. */
 internal enum class EditorTool(@StringRes val label: Int, val adjustments: List<Adjustment>) {
     Crop(R.string.editor_crop, emptyList()),
+    Fit(R.string.editor_fit, emptyList()),
     Light(R.string.editor_group_light, AdjustGroup.Light.adjustments),
     Colour(R.string.editor_group_colour, AdjustGroup.Colour.adjustments),
     Curves(R.string.editor_group_curves, emptyList()),
@@ -26,6 +27,7 @@ internal enum class EditorTool(@StringRes val label: Int, val adjustments: List<
     val icon: ImageVector
         get() = when (this) {
             Crop -> EditorIcons.Crop
+            Fit -> EditorIcons.Fit
             Light -> EditorIcons.Light
             Colour -> EditorIcons.Colour
             Curves -> EditorIcons.Curves

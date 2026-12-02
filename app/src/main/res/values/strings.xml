@@ -1141,6 +1141,14 @@
     <string name="editor_grain">Grain</string>
     <string name="editor_grain_size">Grain Size</string>
     <string name="editor_auto">Auto</string>
+    <string name="editor_fit">Fit</string>
+    <string name="editor_fit_none">None</string>
+    <string name="editor_fit_blur">Blur</string>
+    <string name="editor_fit_edge">Edge Colour</string>
+    <string name="editor_fit_white">White</string>
+    <string name="editor_fit_black">Black</string>
+    <string name="editor_fit_margin">Margin</string>
+    <string name="editor_fit_corners">Corners</string>
     <string name="editor_smart_auto_download">Download Smart Auto (2 MB)</string>
     <string name="editor_smart_auto_downloading">Downloading Smart Auto…</string>
     <string name="editor_smart_auto_failed">Couldn\'t download Smart Auto</string>

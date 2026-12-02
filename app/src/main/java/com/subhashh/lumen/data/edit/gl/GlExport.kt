@@ -16,6 +16,8 @@ import androidx.annotation.RequiresApi
 import androidx.exifinterface.media.ExifInterface
 import com.subhashh.lumen.data.MediaItem
 import com.subhashh.lumen.data.edit.EditColor
+import com.subhashh.lumen.data.edit.Padding
+import com.subhashh.lumen.data.edit.PaddingBackdrop
 import com.subhashh.lumen.data.edit.PhotoEdit
 import com.subhashh.lumen.data.edit.PhotoEditRenderer
 import com.subhashh.lumen.data.edit.PhotoEditSaver
@@ -39,11 +41,17 @@ object GlExport {
      */
     suspend fun render(context: Context, item: MediaItem, edit: PhotoEdit): Bitmap {
         val budget = pixelBudget(context)
+        // Fit's fill, from a small copy drawn on the CPU, as the preview makes it.
+        val backdrop = if (edit.padding == null) null else {
+            val small = PhotoEditSaver.decode(context, item, PaddingBackdrop.SourceSide)
+            small?.let { kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) { PaddingBackdrop.of(it, edit) }.also { _ -> it.recycle() } }
+        }
         EditSource.open(context, item).use { source ->
             val gl = GlThread.open("LumenEditExport")
             try {
-                val out = gl.run { renderTiles(source, edit, budget) }
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+                val out = gl.run { renderTiles(source, edit, budget, backdrop) }
+                // Not with Fit: the fill around the photo has no HDR brightness to carry.
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE && edit.padding == null) {
                     runCatching { source.gainmap(edit, out.width, out.height) }
                         .onFailure { Log.w(Tag, "Gain map not carried over", it) }
                         .getOrNull()?.let { out.gainmap = it }
@@ -55,7 +63,7 @@ object GlExport {
         }
     }
 
-    private fun renderTiles(source: EditSource, edit: PhotoEdit, budget: Long): Bitmap {
+    private fun renderTiles(source: EditSource, edit: PhotoEdit, budget: Long, backdrop: PaddingBackdrop?): Bitmap {
         val program = EditProgram()
         try {
             val maxTexture = EditProgram.maxTextureSize()
@@ -63,8 +71,11 @@ object GlExport {
             val uprightWidth = source.uprightWidth.toDouble()
             val uprightHeight = source.uprightHeight.toDouble()
             var (width, height) = edit.outputSize(source.uprightWidth, source.uprightHeight)
-            if (width.toLong() * height > budget) {
-                val shrink = sqrt(budget.toDouble() / (width.toLong() * height))
+            val padding = edit.padding?.takeIf { backdrop != null }
+            // The whole canvas counts against memory: Fit makes it bigger than the photo.
+            val canvasPixels = padding?.layout(width, height)?.let { it.width.toLong() * it.height } ?: (width.toLong() * height)
+            if (canvasPixels > budget) {
+                val shrink = sqrt(budget.toDouble() / canvasPixels)
                 width = max(1, (width * shrink).roundToInt())
                 height = max(1, (height * shrink).roundToInt())
                 Log.i(Tag, "Saving at ${width}×$height to fit in memory")
@@ -78,7 +89,8 @@ object GlExport {
             // Clarity and noise reduction read neighbours this far away (stored pixels).
             val reach = max(kotlin.math.ceil(EditProgram.Frame.reach(edit) * diagonal).toInt(), EditProgram.Frame.minReach(edit))
 
-            val out = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
+            val layout = padding?.layout(width, height) ?: Padding.Layout(width, height, 0, 0)
+            val out = Bitmap.createBitmap(layout.width, layout.height, Bitmap.Config.ARGB_8888)
             val canvas = Canvas(out)
             for (tile in Tiles.of(width, height, tileSize)) {
                 // The stored pixels this tile needs, with a margin for filtering.
@@ -108,12 +120,13 @@ object GlExport {
                         texOrigin = floatArrayOf(region.left.toFloat() / sample, region.top.toFloat() / sample),
                     )
                     val drawn = program.drawToBitmap(texture, frame, tile.width, tile.height)
-                    canvas.drawBitmap(drawn, tile.left.toFloat(), tile.top.toFloat(), null)
+                    canvas.drawBitmap(drawn, (layout.left + tile.left).toFloat(), (layout.top + tile.top).toFloat(), null)
                     drawn.recycle()
                 } finally {
                     texture.release()
                 }
             }
+            backdrop?.takeIf { padding != null }?.paint(canvas, out.width.toFloat(), out.height.toFloat(), behind = true)
             return out
         } finally {
             program.release()
