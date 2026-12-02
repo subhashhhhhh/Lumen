@@ -343,6 +343,12 @@ object MediaFiles {
         return candidate
     }
 
+    /** [item]'s modified time (seconds, as in MediaItem.modified) and size, as MediaStore has them now. */
+    fun stat(context: Context, item: MediaItem): Pair<Long, Long>? = runCatching {
+        context.contentResolver.query(item.uri, arrayOf(MediaStore.MediaColumns.DATE_MODIFIED, MediaStore.MediaColumns.SIZE), null, null, null)
+            ?.use { if (it.moveToFirst()) it.getLong(0) to it.getLong(1) else null }
+    }.getOrNull()
+
     /** Has MediaStore read [item]'s file again, after its contents changed (an edit saved over it). */
     suspend fun rescan(context: Context, item: MediaItem) {
         filePath(context, item)?.let { scan(context, File(it)) }

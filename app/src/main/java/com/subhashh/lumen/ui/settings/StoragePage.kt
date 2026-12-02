@@ -96,6 +96,28 @@ internal fun StoragePage(highlight: String?, onConfirm: (Confirmation) -> Unit) 
                 )
             },
         )
+        if (u.editOriginals > 0) add(
+            Recommendation(
+                LumenIcons.Restore, Gray,
+                context.getString(R.string.storage_edit_originals),
+                context.getString(R.string.storage_edit_originals_about, size(u.editOriginals)),
+                context.getString(R.string.common_remove),
+            ) {
+                onConfirm(
+                    Confirmation(
+                        title = context.getString(R.string.storage_edit_originals),
+                        message = context.getString(R.string.storage_edit_originals_about, size(u.editOriginals)),
+                        confirm = context.getString(R.string.common_remove),
+                        destructive = true,
+                    ) {
+                        scope.launch {
+                            withContext(Dispatchers.IO) { com.subhashh.lumen.data.edit.EditOriginals.removeAll(context) }
+                            version++
+                        }
+                    },
+                )
+            },
+        )
         if (u.thumbnails > 50L * 1024 * 1024) add(
             Recommendation(
                 LumenIcons.Image, Orange,

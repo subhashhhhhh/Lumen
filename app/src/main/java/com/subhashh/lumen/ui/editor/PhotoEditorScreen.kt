@@ -7,6 +7,12 @@ import androidx.annotation.StringRes
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectDragGestures
+import com.subhashh.lumen.data.edit.EditOriginals
+import com.subhashh.lumen.data.edit.EditHistory
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.foundation.gestures.waitForUpOrCancellation
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -86,7 +92,9 @@ private enum class PhotoTab(@StringRes val label: Int) {
 /**
  * The photo editor: crop, turn, flip and straighten; exposure, colour and vignette sliders; and
  * one-tap filters. Nothing is written until Save, which makes a new photo beside the original or,
- * for JPEG, PNG and WebP, replaces it.
+ * for JPEG, PNG and WebP, replaces it. A photo saved over before opens from its kept original
+ * with the edit as it was left, and can go back to the original (Revert). Undo and redo step
+ * through the changes; holding the photo shows the original.
  */
 @Composable
 fun PhotoEditorScreen(
@@ -100,20 +108,48 @@ fun PhotoEditorScreen(
     val scope = rememberCoroutineScope()
     // Kept when Android recreates the screen (dark mode switched, font size or language changed).
     var edit by rememberSaveable(stateSaver = PhotoEditStateSaver) { mutableStateOf(PhotoEdit()) }
+    // Set once the photo's saved edit (if any) was taken up; a recreated screen keeps its own.
+    var started by rememberSaveable { mutableStateOf(false) }
+    var history by remember { mutableStateOf(EditHistory.start(edit)) }
     var tab by rememberSaveable { mutableStateOf(PhotoTab.Crop) }
     var shape by rememberSaveable { mutableStateOf(CropShape.Free) }
     var adjusting by rememberSaveable { mutableStateOf(Adjustment.Exposure) }
     var choices by remember { mutableStateOf<List<EditorChoice>?>(null) }
     var saving by remember { mutableStateOf(false) }
 
+    /** Where editing starts: the kept original and its saved edit, or the photo as it is. */
+    val opening by produceState<EditOriginals.Opening?>(null, item) {
+        value = withContext(Dispatchers.IO) {
+            runCatching { EditOriginals.opening(context, item) }.getOrNull()
+                ?: EditOriginals.Opening(item, PhotoEdit(), hasOriginal = false)
+        }
+    }
+    LaunchedEffect(opening) {
+        val start = opening ?: return@LaunchedEffect
+        if (!started) {
+            edit = start.edit
+            started = true
+        }
+        history = EditHistory.start(edit)
+    }
+    /** The edit as opened: nothing to save until it changes. */
+    val baseline = opening?.edit ?: PhotoEdit()
+    val changed = edit != baseline
+    /** Every change goes through here, for undo; [continuous]: part of a drag. */
+    val change = { next: PhotoEdit, continuous: Boolean ->
+        history = history.record(next, android.os.SystemClock.uptimeMillis(), continuous)
+        edit = next
+    }
+
     /** Null while loading; a failed load closes the editor. */
-    val preview by produceState<Bitmap?>(null, item) {
-        value = runCatching { PhotoEditSaver.decode(context, item, PreviewSide) }.getOrNull()
+    val preview by produceState<Bitmap?>(null, opening?.source) {
+        val source = opening?.source ?: return@produceState
+        value = runCatching { PhotoEditSaver.decode(context, source, PreviewSide) }.getOrNull()
         if (value == null) onDone(context.getString(R.string.editor_open_failed))
     }
 
     val leave = {
-        if (edit.isUnchanged) {
+        if (!changed) {
             onCancel()
         } else {
             choices = listOf(
@@ -134,7 +170,8 @@ fun PhotoEditorScreen(
         choices = null
         saving = true
         scope.launch {
-            val ok = if (replace) PhotoEditSaver.replace(context, item, edit) else PhotoEditSaver.saveCopy(context, item, edit)
+            val start = opening ?: EditOriginals.Opening(item, PhotoEdit(), hasOriginal = false)
+            val ok = if (replace) PhotoEditSaver.replace(context, item, edit, start) else PhotoEditSaver.saveCopy(context, item, edit, start.source)
             saving = false
             if (ok) {
                 onDone(context.getString(if (replace) R.string.editor_saved else R.string.editor_saved_copy))
@@ -144,6 +181,23 @@ fun PhotoEditorScreen(
             }
         }
         Unit
+    }
+    val revert = {
+        choices = listOf(
+            EditorChoice(context.getString(R.string.editor_revert_to_original), Color(0xFFFF453A)) {
+                choices = null
+                withWriteAccess(listOf(item)) {
+                    saving = true
+                    scope.launch {
+                        val ok = PhotoEditSaver.revert(context, item)
+                        saving = false
+                        if (ok) onDone(context.getString(R.string.editor_reverted))
+                        else android.widget.Toast.makeText(context, R.string.editor_revert_failed, android.widget.Toast.LENGTH_SHORT).show()
+                    }
+                }
+            },
+            EditorChoice(context.getString(R.string.common_cancel), Color.White.copy(alpha = 0.7f)) { choices = null },
+        )
     }
     val askSave = {
         if (PhotoEditSaver.canReplace(item)) {
@@ -162,7 +216,7 @@ fun PhotoEditorScreen(
 
     Box(Modifier.fillMaxSize().background(Color.Black)) {
         val bitmap = preview
-        if (bitmap == null) {
+        if (bitmap == null || opening == null) {
             Spinner(Modifier.align(Alignment.Center), color = Color.White)
             return@Box
         }
@@ -170,21 +224,38 @@ fun PhotoEditorScreen(
         val aspect = shape.aspect(frame.first, frame.second)
 
         Column(Modifier.fillMaxSize().navigationBarsPadding()) {
+            val hasOriginal = opening?.hasOriginal == true
             EditorTopBar(
-                changed = !edit.isUnchanged,
+                changed = changed,
                 onCancel = leave,
-                onReset = {
-                    edit = PhotoEdit()
-                    shape = CropShape.Free
+                // A photo with a kept original offers Revert (saved at once, after asking); others
+                // Reset, which only clears the sliders.
+                onReset = if (hasOriginal) revert else {
+                    {
+                        change(PhotoEdit(), false)
+                        shape = CropShape.Free
+                    }
                 },
                 onSave = askSave,
+                resetLabel = stringResource(if (hasOriginal) R.string.editor_revert else R.string.editor_reset),
+                showReset = hasOriginal || !edit.isUnchanged,
+                onUndo = {
+                    history = history.undo()
+                    edit = history.current
+                },
+                onRedo = {
+                    history = history.redo()
+                    edit = history.current
+                },
+                canUndo = history.canUndo,
+                canRedo = history.canRedo,
             )
             EditPreview(
                 bitmap = bitmap,
                 edit = edit,
                 cropping = tab == PhotoTab.Crop,
                 aspect = aspect,
-                onCrop = { edit = edit.copy(crop = it) },
+                onCrop = { change(edit.copy(crop = it), true) },
                 modifier = Modifier.weight(1f).fillMaxWidth(),
             )
             Box(Modifier.fillMaxWidth().height(PanelHeight), contentAlignment = Alignment.Center) {
@@ -193,14 +264,15 @@ fun PhotoEditorScreen(
                         edit = edit,
                         shape = shape,
                         tall = frame.second > frame.first,
-                        onEdit = { edit = it },
+                        onEdit = { change(it, false) },
+                        onSlide = { change(it, true) },
                         onShape = { picked ->
                             shape = picked
-                            picked.aspect(frame.first, frame.second)?.let { edit = edit.copy(crop = CropRect.centered(it)) }
+                            picked.aspect(frame.first, frame.second)?.let { change(edit.copy(crop = CropRect.centered(it)), false) }
                         },
                     )
-                    PhotoTab.Adjust -> AdjustPanel(edit, adjusting, onPick = { adjusting = it }, onEdit = { edit = it })
-                    PhotoTab.Filters -> FilterPanel(bitmap, edit, onEdit = { edit = it })
+                    PhotoTab.Adjust -> AdjustPanel(edit, adjusting, onPick = { adjusting = it }, onEdit = { change(it, true) })
+                    PhotoTab.Filters -> FilterPanel(bitmap, edit, onEdit = { change(it, false) })
                 }
             }
             EditorTabs(
@@ -235,8 +307,12 @@ private fun EditPreview(
     onCrop: (CropRect) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val paint = remember(edit.adjustments, edit.filter) { PhotoEditRenderer.paint(edit) }
-    val colorMatrix = remember(edit.adjustments, edit.filter) { edit.colorMatrix() }
+    // Holding the photo (outside Crop) shows the original until the finger lifts.
+    var comparing by remember { mutableStateOf(false) }
+    if (cropping && comparing) comparing = false
+    val shown = if (comparing) PhotoEdit() else edit
+    val paint = remember(shown.adjustments, shown.filter) { PhotoEditRenderer.paint(shown) }
+    val colorMatrix = remember(shown.adjustments, shown.filter) { shown.colorMatrix() }
     // The photo is drawn on the GPU behind the crop box; on the CPU if that can't start.
     val gpu = remember(bitmap) { GlPreview(bitmap) }
     DisposableEffect(gpu) { onDispose { gpu.release() } }
@@ -286,7 +362,17 @@ private fun EditPreview(
             )
         }
         Canvas(
-            Modifier.fillMaxSize().onGloballyPositioned { placed = it.boundsInRoot() }.pointerInput(bitmap, cropping) {
+            Modifier.fillMaxSize().onGloballyPositioned { placed = it.boundsInRoot() }
+                .pointerInput(cropping) {
+                    if (cropping) return@pointerInput
+                    awaitEachGesture {
+                        awaitFirstDown(requireUnconsumed = false)
+                        comparing = true
+                        waitForUpOrCancellation()
+                        comparing = false
+                    }
+                }
+                .pointerInput(bitmap, cropping) {
                 if (!cropping) return@pointerInput
                 var handle: CropHandle? = null
                 detectDragGestures(
@@ -305,29 +391,41 @@ private fun EditPreview(
                 }
             },
         ) {
-            val region = if (cropping) CropRect.Full else edit.crop
-            val box = frameBox(size, bitmap, edit, region, PreviewPadding.toPx())
+            val region = if (cropping) CropRect.Full else shown.crop
+            val box = frameBox(size, bitmap, shown, region, PreviewPadding.toPx())
             if (gpuFailed) {
                 drawIntoCanvas { canvas ->
                     val native = canvas.nativeCanvas
                     native.save()
                     native.translate(box.left, box.top)
-                    PhotoEditRenderer.draw(native, bitmap, edit, region, box.width, box.height, paint, finished = !cropping)
+                    PhotoEditRenderer.draw(native, bitmap, shown, region, box.width, box.height, paint, finished = !cropping)
                     native.restore()
                 }
             } else {
                 gpu.show(
                     EditProgram.Frame(
-                        targetToSource = Affine.of(edit, bitmap.width.toDouble(), bitmap.height.toDouble(), region, box.width.toDouble(), box.height.toDouble())
+                        targetToSource = Affine.of(shown, bitmap.width.toDouble(), bitmap.height.toDouble(), region, box.width.toDouble(), box.height.toDouble())
                             .translated(box.left.toDouble(), box.top.toDouble())
                             .inverted(),
                         box = floatArrayOf(box.left, box.top, box.width, box.height),
                         colorMatrix = colorMatrix,
-                        vignette = if (cropping) 0f else edit.level(Adjustment.Vignette),
+                        vignette = if (cropping) 0f else shown.level(Adjustment.Vignette),
                     ),
                 )
             }
             if (cropping) drawCropBox(box, cropBox(box, edit.crop), grid = dragging)
+        }
+        if (comparing) {
+            Text(
+                stringResource(R.string.editor_compare_original),
+                color = Color.White,
+                fontSize = 13.sp,
+                modifier = Modifier
+                    .align(Alignment.TopCenter)
+                    .padding(top = 12.dp)
+                    .background(Color.Black.copy(alpha = 0.55f), RoundedCornerShape(50))
+                    .padding(horizontal = 12.dp, vertical = 5.dp),
+            )
         }
     }
 }
@@ -407,6 +505,8 @@ private fun CropPanel(
     shape: CropShape,
     tall: Boolean,
     onEdit: (PhotoEdit) -> Unit,
+    /** The straighten slider: many small changes in a row. */
+    onSlide: (PhotoEdit) -> Unit,
     onShape: (CropShape) -> Unit,
 ) {
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -425,7 +525,7 @@ private fun CropPanel(
         Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp), verticalAlignment = Alignment.CenterVertically) {
             EditorSlider(
                 value = edit.straighten,
-                onValueChange = { onEdit(edit.copy(straighten = it)) },
+                onValueChange = { onSlide(edit.copy(straighten = it)) },
                 min = -PhotoEdit.MaxStraighten,
                 max = PhotoEdit.MaxStraighten,
                 modifier = Modifier.weight(1f),

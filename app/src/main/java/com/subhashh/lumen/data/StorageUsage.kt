@@ -22,6 +22,8 @@ data class StorageUsage(
     /** A search index (and its model, if left behind) from a search model no longer in use. */
     val oldSearch: Long,
     val thumbnails: Long,
+    /** Originals kept for Revert (photos saved over with an edit). */
+    val editOriginals: Long,
     /** Photos and videos in Recently Deleted: the phone's storage, not Lumen's. */
     val trash: Long,
     /** Encrypted Hidden (the vault, /sdcard/.LumenVault): the person's own files, not Lumen's data. */
@@ -88,7 +90,8 @@ data class StorageUsage(
                 Part(R.string.storage_part_other_cache, size(context.cacheDir) - thumbnails),
             )
 
-            val known = modelParts.sumOf { it.bytes } + indexParts.sumOf { it.bytes } + cacheParts.sumOf { it.bytes }
+            val editOriginals = size(com.subhashh.lumen.data.edit.EditOriginals.folder(context))
+            val known = editOriginals + modelParts.sumOf { it.bytes } + indexParts.sumOf { it.bytes } + cacheParts.sumOf { it.bytes }
             // Everything Lumen keeps, measured: its own folder (files, caches, no-backup) and its folder
             // on shared storage (Android/data/…). Android's own count includes only part of the latter.
             val data = size(context.dataDir) + size(context.getExternalFilesDir(null)?.parentFile)
@@ -102,10 +105,11 @@ data class StorageUsage(
                     Kind(Type.Models, modelParts.sumOf { it.bytes }, modelParts.filter { it.bytes > 0 }),
                     Kind(Type.Indexes, indexParts.sumOf { it.bytes }, indexParts.filter { it.bytes > 0 }),
                     Kind(Type.Caches, cacheParts.sumOf { it.bytes }, cacheParts.filter { it.bytes > 0 }),
-                    Kind(Type.Other, other, emptyList()),
+                    Kind(Type.Other, other + editOriginals, listOf(Part(R.string.storage_part_edit_originals, editOriginals)).filter { it.bytes > 0 }),
                 ),
                 oldSearch = oldSearch,
                 thumbnails = thumbnails,
+                editOriginals = editOriginals,
                 trash = trash,
                 vaultFiles = vaultFiles,
                 vault = vault,

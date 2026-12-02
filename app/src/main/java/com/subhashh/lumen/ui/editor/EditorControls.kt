@@ -1,5 +1,9 @@
 package com.subhashh.lumen.ui.editor
 
+import com.subhashh.lumen.ui.icons.LumenIcons
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.Role
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.graphicsLayer
@@ -82,19 +86,49 @@ internal fun EditorTopBar(
     onReset: () -> Unit,
     onSave: () -> Unit,
     modifier: Modifier = Modifier,
+    /** The middle button's word: Reset, or Revert for a photo with a kept original. */
+    resetLabel: String = stringResource(R.string.editor_reset),
+    showReset: Boolean = changed,
+    /** Undo and redo, shown before Save when given. */
+    onUndo: (() -> Unit)? = null,
+    onRedo: (() -> Unit)? = null,
+    canUndo: Boolean = false,
+    canRedo: Boolean = false,
 ) {
     Box(modifier.fillMaxWidth().statusBarsPadding().height(56.dp).padding(horizontal = 8.dp)) {
         EditorTextButton(stringResource(R.string.common_cancel), Color.White, onCancel, Modifier.align(Alignment.CenterStart))
-        if (changed) {
-            EditorTextButton(stringResource(R.string.editor_reset), Color.White.copy(alpha = 0.7f), onReset, Modifier.align(Alignment.Center))
+        if (showReset) {
+            EditorTextButton(resetLabel, Color.White.copy(alpha = 0.7f), onReset, Modifier.align(Alignment.Center))
         }
-        EditorTextButton(
-            stringResource(R.string.common_save),
-            if (changed) EditorAccent else Color.White.copy(alpha = 0.3f),
-            onSave,
-            Modifier.align(Alignment.CenterEnd),
-            enabled = changed,
-            bold = true,
+        Row(Modifier.align(Alignment.CenterEnd), verticalAlignment = Alignment.CenterVertically) {
+            if (onUndo != null) EditorHistoryButton(stringResource(R.string.editor_undo), canUndo, onUndo, mirrored = false)
+            if (onRedo != null) EditorHistoryButton(stringResource(R.string.editor_redo), canRedo, onRedo, mirrored = true)
+            EditorTextButton(
+                stringResource(R.string.common_save),
+                if (changed) EditorAccent else Color.White.copy(alpha = 0.3f),
+                onSave,
+                enabled = changed,
+                bold = true,
+            )
+        }
+    }
+}
+
+/** Undo (or, [mirrored], redo): the undo arrow, dim while there's nothing to step to. */
+@Composable
+private fun EditorHistoryButton(label: String, enabled: Boolean, onClick: () -> Unit, mirrored: Boolean) {
+    Box(
+        Modifier
+            .size(44.dp)
+            .pressable(onClick, enabled = enabled, shape = CircleShape)
+            .semantics { role = Role.Button },
+        contentAlignment = Alignment.Center,
+    ) {
+        Icon(
+            LumenIcons.Restore,
+            label,
+            tint = if (enabled) Color.White else Color.White.copy(alpha = 0.3f),
+            modifier = Modifier.size(22.dp).graphicsLayer { if (mirrored) scaleX = -1f },
         )
     }
 }
