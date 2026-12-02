@@ -59,6 +59,14 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.foundation.focusable
+import androidx.compose.foundation.gestures.waitForUpOrCancellation
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.isShiftPressed
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onKeyEvent
+import androidx.compose.ui.input.key.type
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -337,14 +345,46 @@ internal fun EditorSlider(
     zero: Float = 0f,
 ) {
     val current by rememberUpdatedState(onValueChange)
+    val shown by rememberUpdatedState(value)
     val material = Lumen.material
     val scheme = MaterialTheme.colorScheme
+    val focus = remember { androidx.compose.ui.focus.FocusRequester() }
+    // A mouse wheel or the arrow keys (once clicked) move it by one, as the amount is shown
+    // (Shift: by ten).
+    fun nudge(units: Float) {
+        current((shown + units * SliderUnit).coerceIn(min, max))
+    }
     Canvas(
         modifier
             .fillMaxWidth()
             .height(if (material) 44.dp else 40.dp)
             // Material's track has a gap cut out around the handle: that needs its own layer.
             .then(if (material) Modifier.graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen } else Modifier)
+            .focusRequester(focus)
+            .onKeyEvent { event ->
+                if (event.type != androidx.compose.ui.input.key.KeyEventType.KeyDown) return@onKeyEvent false
+                val by = if (event.isShiftPressed) 10f else 1f
+                when (event.key) {
+                    Key.DirectionRight, Key.DirectionUp -> { nudge(by); true }
+                    Key.DirectionLeft, Key.DirectionDown -> { nudge(-by); true }
+                    else -> false
+                }
+            }
+            .focusable()
+            .pointerInput(min, max) {
+                awaitPointerEventScope {
+                    while (true) {
+                        val event = awaitPointerEvent()
+                        if (event.type != androidx.compose.ui.input.pointer.PointerEventType.Scroll) continue
+                        val change = event.changes.firstOrNull() ?: continue
+                        val delta = change.scrollDelta
+                        // Up or right is more.
+                        val units = delta.x - delta.y
+                        if (units != 0f) nudge(units)
+                        change.consume()
+                    }
+                }
+            }
             .pointerInput(min, max, zero) {
                 val inset = ThumbRadius.toPx()
                 fun set(x: Float) {
@@ -352,13 +392,25 @@ internal fun EditorSlider(
                     val raw = min + fraction * (max - min)
                     current(if (abs(raw - zero) < (max - min) * 0.02f) zero else raw)
                 }
+                var lastUp = 0L
                 awaitEachGesture {
                     val down = awaitFirstDown()
+                    if (down.type == androidx.compose.ui.input.pointer.PointerType.Mouse) runCatching { focus.requestFocus() }
+                    // A double click or double tap puts it back.
+                    if (down.uptimeMillis - lastUp < android.view.ViewConfiguration.getDoubleTapTimeout()) {
+                        current(zero)
+                        lastUp = 0L
+                        waitForUpOrCancellation()
+                        return@awaitEachGesture
+                    }
                     set(down.position.x)
+                    var moved = false
                     drag(down.id) { change ->
+                        moved = true
                         set(change.position.x)
                         change.consume()
                     }
+                    lastUp = if (moved) 0L else android.os.SystemClock.uptimeMillis()
                 }
             },
     ) {
@@ -397,6 +449,9 @@ internal fun EditorSlider(
 }
 
 private val ThumbRadius = 11.dp
+
+/** One step of a slider, as its amount is shown (-100 to 100). */
+private const val SliderUnit = 0.01f
 
 /** One row of a [EditorChoices] sheet. */
 internal class EditorChoice(val label: String, val color: Color = Color.White, val onClick: () -> Unit) {
