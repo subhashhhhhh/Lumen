@@ -53,7 +53,7 @@ class PhotoEditV2Test {
         edit = edit.with(CurveChannel.Rgb, listOf(CurvePoint(0f, 0.05f), CurvePoint(0.25f, 0.2f), CurvePoint(0.75f, 0.85f), CurvePoint(1f, 0.97f)))
         edit = edit.with(CurveChannel.Blue, listOf(CurvePoint(0f, 0f), CurvePoint(0.5f, 0.45f), CurvePoint(1f, 1f)))
         val text = edit.encode()
-        assertTrue(text.startsWith("6|"))
+        assertTrue(text.startsWith("7|"))
         assertEquals(edit, PhotoEdit.decode(text))
         assertEquals(PhotoEdit(), PhotoEdit.decode(PhotoEdit().encode()))
         val mixerOnly = PhotoEdit().with(redHue, -0.5f)
@@ -90,11 +90,11 @@ class PhotoEditV2Test {
     }
 
     /**
-     * Every body length a recipe has had (version 1: 7 parts … version 6: 13), each labelled with
+     * Every body length a recipe has had (version 1: 7 parts … version 7: 14), each labelled with
      * every other version: none of them may decode.
      */
     private fun wrongLabels(good: String): List<String> {
-        val sizes = mapOf("1" to 7, "2" to 9, "3" to 10, "4" to 11, "5" to 12, "6" to 13)
+        val sizes = mapOf("1" to 7, "2" to 9, "3" to 10, "4" to 11, "5" to 12, "6" to 13, "7" to 14)
         val parts = good.split("|")
         assertEquals(sizes.getValue(parts[0]), parts.size)
         return sizes.flatMap { (_, n) ->
