@@ -20,8 +20,8 @@ class EditExifTest {
     @get:Rule
     val temp = TemporaryFolder()
 
-    private fun jpeg() = temp.newFile("p.jpg").apply {
-        writeBytes(javaClass.classLoader!!.getResourceAsStream("edit/tiny.jpg")!!.readBytes())
+    private fun jpeg() = java.io.File.createTempFile("p", ".jpg", temp.root).apply {
+        writeBytes(javaClass.getResourceAsStream("/edit/tiny.jpg")!!.use { it.readBytes() })
     }
 
     @Test
@@ -44,7 +44,7 @@ class EditExifTest {
         for (tag in values.keys) assertTrue("$tag isn't copied", tag in ImageExport.CopiedTags)
 
         val source = ExifInterface(original)
-        val copy = temp.newFile("copy.jpg").apply { writeBytes(jpeg().readBytes()) }
+        val copy = jpeg()
         val out = ExifInterface(copy)
         for (tag in ImageExport.CopiedTags) source.getAttribute(tag)?.let { out.setAttribute(tag, it) }
         out.saveAttributes()
