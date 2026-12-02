@@ -78,7 +78,6 @@ import com.subhashh.lumen.data.edit.EditColor
 import com.subhashh.lumen.data.edit.CurveChannel
 import com.subhashh.lumen.data.edit.ColorBand
 import com.subhashh.lumen.data.edit.AutoLight
-import androidx.compose.runtime.mutableIntStateOf
 import com.subhashh.lumen.data.edit.SmartAuto
 import com.subhashh.lumen.data.LumenPrefs
 import com.subhashh.lumen.data.edit.AdjustGroup
@@ -133,8 +132,6 @@ fun PhotoEditorScreen(
     var saving by remember { mutableStateOf(false) }
     /** Smart Auto's download, 0 to 1, while it runs. */
     var autoDownload by remember { mutableStateOf<Float?>(null) }
-    /** Bumped when Smart Auto's model arrives, to read it. */
-    var autoModel by remember { mutableIntStateOf(0) }
 
     /** Where editing starts: the kept original and its saved edit, or the photo as it is. */
     val opening by produceState<EditOriginals.Opening?>(null, item) {
@@ -177,25 +174,9 @@ fun PhotoEditorScreen(
         }
     }
 
-    /** Smart Auto's model, once downloaded. */
-    val autoWeights by produceState<SmartAuto.Weights?>(null, autoModel) {
-        value = withContext(Dispatchers.IO) { SmartAuto.weights(context) }
-    }
-    val autoOn = edit.level(Adjustment.Auto) > 0f
-    /** The photo's Smart Auto grid: made when Auto is first turned on, then kept. */
-    var autoGrid by remember { mutableStateOf<SmartAuto.Grid?>(null) }
-    LaunchedEffect(preview, autoWeights, autoOn) {
-        val bitmap = preview ?: return@LaunchedEffect
-        val weights = autoWeights ?: return@LaunchedEffect
-        if (!autoOn || autoGrid != null) return@LaunchedEffect
-        autoGrid = withContext(Dispatchers.Default) {
-            val started = android.os.SystemClock.elapsedRealtime()
-            runCatching { SmartAuto.grid(weights, bitmap) }
-                .onSuccess { android.util.Log.i("SmartAuto", "Grid in ${android.os.SystemClock.elapsedRealtime() - started} ms, values ${it.values.min()}..${it.values.max()}") }
-                .onFailure { android.util.Log.w("SmartAuto", "No grid", it) }
-                .getOrNull()
-        }
-    }
+    /** Smart Auto's slider values for this photo: worked out on the first tap, then kept. */
+    var autoSliders by remember { mutableStateOf<Map<Adjustment, Float>?>(null) }
+    var autoWorking by remember { mutableStateOf(false) }
 
     val leave = {
         if (!changed) {
@@ -324,11 +305,27 @@ fun PhotoEditorScreen(
                         for (adjustment in AdjustGroup.Light.adjustments) next = next.with(adjustment, auto[adjustment] ?: 0f)
                         change(next, false)
                     }
-                    // With it: Smart Auto at full strength, its amount on the ruler.
-                    val smart = {
-                        adjusting = Adjustment.Auto
-                        mixing = false
-                        if (edit.level(Adjustment.Auto) == 0f) change(edit.with(Adjustment.Auto, 1f), false)
+                    // With it: HDRNet retouches the photo, and the Light and Colour sliders are
+                    // set to come as close to that as they can, for the person to adjust.
+                    val smart: () -> Unit = smart@{
+                        if (autoWorking) return@smart
+                        val bitmap = preview ?: return@smart
+                        autoWorking = true
+                        scope.launch {
+                            val sliders = autoSliders ?: withContext(Dispatchers.Default) {
+                                val weights = SmartAuto.weights(context)
+                                weights?.let { w -> runCatching { SmartAuto.sliders(w, bitmap) }.onFailure { android.util.Log.w("SmartAuto", "No sliders", it) }.getOrNull() }
+                            }
+                            autoWorking = false
+                            if (sliders == null) {
+                                byRules()
+                            } else {
+                                autoSliders = sliders
+                                var next = edit
+                                for (adjustment in SmartAuto.Sliders) next = next.with(adjustment, sliders[adjustment] ?: 0f)
+                                change(next, false)
+                            }
+                        }
                     }
                     val prefs = LumenPrefs(context)
                     when {
@@ -344,7 +341,6 @@ fun PhotoEditorScreen(
                                     got.exceptionOrNull()?.let { android.util.Log.w("SmartAuto", "Download failed", it) }
                                     autoDownload = null
                                     if (got.isSuccess) {
-                                        autoModel++
                                         smart()
                                     } else {
                                         android.widget.Toast.makeText(context, R.string.editor_smart_auto_failed, android.widget.Toast.LENGTH_SHORT).show()
@@ -387,7 +383,6 @@ fun PhotoEditorScreen(
                 aspect = ui.aspect,
                 onCrop = ui.onCrop,
                 forceOriginal = comparing,
-                auto = autoGrid?.let { grid -> autoWeights?.let { grid to it } },
                 modifier = modifier,
             )
         }
@@ -416,8 +411,6 @@ private fun EditPreview(
     onCrop: (CropRect) -> Unit,
     /** A compare button is held: show the original. */
     forceOriginal: Boolean = false,
-    /** Smart Auto's grid for this photo and the model, when there is one. */
-    auto: Pair<SmartAuto.Grid, SmartAuto.Weights>? = null,
     modifier: Modifier = Modifier,
 ) {
     // Holding the photo (outside Crop) shows the original until the finger lifts.
@@ -525,9 +518,6 @@ private fun EditPreview(
                         box = floatArrayOf(box.left, box.top, box.width, box.height),
                         imageDiag = kotlin.math.hypot(bitmap.width.toFloat(), bitmap.height.toFloat()),
                         finished = !cropping,
-                        auto = auto?.let { (grid, weights) ->
-                            EditProgram.AutoLayer(grid, weights, shown.level(Adjustment.Auto), Affine(a = 1.0 / bitmap.width, e = 1.0 / bitmap.height))
-                        },
                     ),
                 )
             }
@@ -760,8 +750,7 @@ internal fun FilterPanel(bitmap: Bitmap, edit: PhotoEdit, onEdit: (PhotoEdit) ->
 private val PhotoEditStateSaver = Saver<PhotoEdit, String>(save = { it.encode() }, restore = { PhotoEdit.decode(it) })
 
 /** The preview's longest side: sharp on any phone screen, small enough to redraw on every drag. */
-/** Smart Auto's grid is made from this picture, and saving makes it again the same way. */
-private const val PreviewSide = SmartAuto.PhotoSide
+private const val PreviewSide = 2048
 /** Turning Smart Auto's download down holds for a week; then Auto asks again. */
 private const val AskAgainMs = 7L * 24 * 60 * 60 * 1000
 private const val FilterSide = 256
