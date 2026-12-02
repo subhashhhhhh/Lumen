@@ -200,6 +200,14 @@ fun PhotoEditorScreen(
     DisposableEffect(Unit) {
         onDispose { kotlinx.coroutines.CoroutineScope(Dispatchers.Default).launch { com.subhashh.lumen.data.edit.SkyModel.release() } }
     }
+    /** Redact's faces and text, found the first time Redact opens. */
+    var redactFound by remember { mutableStateOf<RedactFound?>(null) }
+    var faceFill by remember { mutableStateOf(com.subhashh.lumen.data.edit.Redaction.Fill.Pixelate) }
+    LaunchedEffect(tool == EditorTool.Redact, opening) {
+        val start = opening ?: return@LaunchedEffect
+        if (tool != EditorTool.Redact || redactFound != null) return@LaunchedEffect
+        redactFound = runCatching { RedactFound.of(context, item, start.source, start.hasOriginal) }.getOrDefault(RedactFound.None)
+    }
 
     /** The photo's brightness, for Auto and behind the curves. */
     val histogram by produceState<IntArray?>(null, preview) {
@@ -294,7 +302,8 @@ fun PhotoEditorScreen(
         )
     }
     val askSave = {
-        if (PhotoEditSaver.canReplace(item)) {
+        // Redacted photos are saved as copies only (Replace would keep the original for Revert).
+        if (PhotoEditSaver.canReplace(item) && !edit.isRedacted) {
             choices = listOf(
                 EditorChoice(context.getString(R.string.editor_save_copy)) { save(false) },
                 EditorChoice(context.getString(R.string.editor_replace_original)) {
@@ -396,6 +405,9 @@ fun PhotoEditorScreen(
                 if (adjusting !in com.subhashh.lumen.data.edit.MaskAdjustments) adjusting = Adjustment.Exposure
                 maskFlash++
             },
+            redactFound = redactFound,
+            faceFill = faceFill,
+            onFaceFill = { faceFill = it },
             change = change,
             onTool = { picked ->
                 tool = picked
@@ -534,6 +546,12 @@ fun PhotoEditorScreen(
                         change(edit.copy(masks = edit.masks.toMutableList().also { it[index] = m.copy(area = area) }), true)
                     }
                 },
+                redactFound = if (tool == EditorTool.Redact) redactFound ?: RedactFound.None else null,
+                onRedactTap = { x, y ->
+                    val found = redactFound ?: RedactFound.None
+                    redactionAt(edit, found, x, y)?.let { change(toggled(edit, it, faceFill), false) }
+                },
+                onRedactBox = { box -> change(edit.copy(redactions = (edit.redactions + box).take(com.subhashh.lumen.data.edit.Redaction.Max)), false) },
             )
         }
         androidx.compose.runtime.CompositionLocalProvider(LocalEditorLooks provides looks) {
@@ -586,6 +604,11 @@ private fun EditPreview(
     aiMasks: com.subhashh.lumen.data.edit.AiMasks? = null,
     /** A radial or linear mask's handles were dragged: its new area. */
     onMaskArea: (Int, com.subhashh.lumen.data.edit.MaskArea) -> Unit = { _, _ -> },
+    /** Redact is open: what it found (outlined, tappable); a drag draws a box. Null otherwise. */
+    redactFound: RedactFound? = null,
+    /** A tap under Redact, at the upright photo's fractions. */
+    onRedactTap: (Float, Float) -> Unit = { _, _ -> },
+    onRedactBox: (com.subhashh.lumen.data.edit.Redaction) -> Unit = {},
 ) {
     // Holding the photo (outside Crop) shows the original until the finger lifts.
     var comparing by remember { mutableStateOf(false) }
@@ -599,6 +622,21 @@ private fun EditPreview(
     DisposableEffect(gpu) { onDispose { gpu.release() } }
     val gpuFailed by gpu.failed.collectAsState()
     LaunchedEffect(gpu, aiMasks) { gpu.setAiMasks(aiMasks) }
+    // Redactions are covered in the picture itself, as the save does; the original shows when comparing.
+    val redactions = if (showOriginal) emptyList() else edit.redactions
+    var covered by remember(bitmap) { mutableStateOf<Bitmap?>(null) }
+    LaunchedEffect(gpu, redactions) {
+        val next = if (redactions.isEmpty()) null else withContext(Dispatchers.Default) {
+            runCatching { PhotoEditRenderer.redacted(bitmap, redactions) }.getOrNull()
+        }
+        covered = next
+        gpu.setPicture(next)
+    }
+    val currentRedactFound by rememberUpdatedState(redactFound)
+    val currentOnRedactTap by rememberUpdatedState(onRedactTap)
+    val currentOnRedactBox by rememberUpdatedState(onRedactBox)
+    /** A box being drawn under Redact: its corners on the screen. */
+    var drawing by remember { mutableStateOf<Pair<Offset, Offset>?>(null) }
     // The open mask in red: while its handles are dragged, and for a moment after it's opened.
     var placing by remember { mutableStateOf(false) }
     var flashing by remember { mutableStateOf(false) }
@@ -678,6 +716,36 @@ private fun EditPreview(
                     // once zoomed in, and a double tap zooms in or back out.
                     awaitEachGesture {
                         val down = awaitFirstDown(requireUnconsumed = false)
+                        // Redact: a tap covers or uncovers what's under it; a drag draws a box.
+                        val redactToScreen = photoToScreen[0]
+                        if (currentRedactFound != null && redactToScreen != null) {
+                            down.consume()
+                            val toPhoto = redactToScreen.inverted()
+                            var end = down.position
+                            var dragged = false
+                            while (true) {
+                                val event = awaitPointerEvent()
+                                val change = event.changes.firstOrNull { it.id == down.id } ?: break
+                                if (!change.pressed) break
+                                end = change.position
+                                if (!dragged && (end - down.position).getDistance() > viewConfiguration.touchSlop) dragged = true
+                                if (dragged) drawing = down.position to end
+                                change.consume()
+                            }
+                            drawing = null
+                            fun photo(o: Offset) = floatArrayOf(toPhoto.mapX(o.x.toDouble(), o.y.toDouble()).toFloat(), toPhoto.mapY(o.x.toDouble(), o.y.toDouble()).toFloat())
+                            if (dragged) {
+                                val a = photo(Offset(minOf(down.position.x, end.x), minOf(down.position.y, end.y)))
+                                val b = photo(Offset(maxOf(down.position.x, end.x), minOf(down.position.y, end.y)))
+                                val d = photo(Offset(minOf(down.position.x, end.x), maxOf(down.position.y, end.y)))
+                                val big = kotlin.math.abs(end.x - down.position.x) > 8.dp.toPx() && kotlin.math.abs(end.y - down.position.y) > 8.dp.toPx()
+                                if (big) currentOnRedactBox(com.subhashh.lumen.data.edit.Redaction(com.subhashh.lumen.data.edit.Redaction.Target.Area, a[0], a[1], b[0], b[1], d[0], d[1]))
+                            } else {
+                                val p = photo(down.position)
+                                currentOnRedactTap(p[0], p[1])
+                            }
+                            return@awaitEachGesture
+                        }
                         // On a mask's handle: drag it (and show the mask) instead.
                         val index = currentOpenMask
                         val toScreen = photoToScreen[0]
@@ -789,7 +857,7 @@ private fun EditPreview(
                     val native = canvas.nativeCanvas
                     native.save()
                     native.translate(box.left, box.top)
-                    PhotoEditRenderer.draw(native, bitmap, shown, region, box.width, box.height, paint, finished = !cropping)
+                    PhotoEditRenderer.draw(native, covered ?: bitmap, shown, region, box.width, box.height, paint, finished = !cropping)
                     native.restore()
                 }
             } else {
@@ -816,6 +884,11 @@ private fun EditPreview(
             val open = openMask?.takeIf { !cropping && !showOriginal }?.let { edit.masks.getOrNull(it) }
             if (open != null) clipRect(box.left, box.top, box.right, box.bottom) {
                 with(MaskHandles) { drawHandles(open.area, toScreen, bitmap.width, bitmap.height) }
+            }
+            redactFound?.takeIf { !cropping && !showOriginal }?.let { found ->
+                clipRect(box.left, box.top, box.right, box.bottom) {
+                    drawRedactOutlines(found, edit, toScreen, drawing)
+                }
             }
             if (cropping) drawCropBox(box, cropBox(box, edit.crop), grid = dragging)
         }

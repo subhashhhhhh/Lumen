@@ -23,6 +23,7 @@ internal enum class EditorTool(@StringRes val label: Int, val adjustments: List<
     Detail(R.string.editor_group_detail, AdjustGroup.Detail.adjustments),
     Effects(R.string.editor_group_effects, AdjustGroup.Effects.adjustments),
     Masks(R.string.editor_masks, com.subhashh.lumen.data.edit.MaskAdjustments),
+    Redact(R.string.editor_redact, emptyList()),
     Filters(R.string.editor_filters, emptyList());
 
     val icon: ImageVector
@@ -35,6 +36,7 @@ internal enum class EditorTool(@StringRes val label: Int, val adjustments: List<
             Detail -> EditorIcons.Detail
             Effects -> EditorIcons.Effects
             Masks -> EditorIcons.Masks
+            Redact -> EditorIcons.Redact
             Filters -> EditorIcons.Filters
         }
 
@@ -79,6 +81,11 @@ internal class EditorUi(
     val onFeathering: () -> Unit,
     /** Adds a mask over [area] and opens it. */
     val onAddMask: (com.subhashh.lumen.data.edit.MaskArea) -> Unit,
+    /** Redact's faces and text; null while they're being found. */
+    val redactFound: RedactFound?,
+    /** How faces are covered (new ones, and the chips' choice). */
+    val faceFill: com.subhashh.lumen.data.edit.Redaction.Fill,
+    val onFaceFill: (com.subhashh.lumen.data.edit.Redaction.Fill) -> Unit,
     val change: (PhotoEdit, Boolean) -> Unit,
     val onTool: (EditorTool) -> Unit,
     val onAdjusting: (Adjustment) -> Unit,
