@@ -53,7 +53,7 @@ class PhotoEditV2Test {
         edit = edit.with(CurveChannel.Rgb, listOf(CurvePoint(0f, 0.05f), CurvePoint(0.25f, 0.2f), CurvePoint(0.75f, 0.85f), CurvePoint(1f, 0.97f)))
         edit = edit.with(CurveChannel.Blue, listOf(CurvePoint(0f, 0f), CurvePoint(0.5f, 0.45f), CurvePoint(1f, 1f)))
         val text = edit.encode()
-        assertTrue(text.startsWith("5|"))
+        assertTrue(text.startsWith("6|"))
         assertEquals(edit, PhotoEdit.decode(text))
         assertEquals(PhotoEdit(), PhotoEdit.decode(PhotoEdit().encode()))
         val mixerOnly = PhotoEdit().with(redHue, -0.5f)
@@ -85,14 +85,22 @@ class PhotoEditV2Test {
             good.replace("0.0,0.2", "0.0;0.2"),
             good.substringBeforeLast("|"),
             "$good|extra",
-            "2" + good.drop(1), // a version 4 body labelled 2
-            "3" + good.drop(1), // a version 4 body labelled 3
-            "4" + good.drop(1), // a version 5 body labelled 4
-            "5" + good.substringBeforeLast("|").drop(1), // a version 4 body labelled 5
-            "4" + good.substringBeforeLast("|").substringBeforeLast("|").drop(1), // a version 3 body labelled 4
-            "3" + good.substringBeforeLast("|").substringBeforeLast("|").substringBeforeLast("|").drop(1), // a version 2 body labelled 3
             "2|0|0|0|0,0,1,1|None|",
-        )) assertNull("\"$text\" decoded", PhotoEdit.decode(text))
+        ) + wrongLabels(good)) assertNull("\"$text\" decoded", PhotoEdit.decode(text))
+    }
+
+    /**
+     * Every body length a recipe has had (version 1: 7 parts … version 6: 13), each labelled with
+     * every other version: none of them may decode.
+     */
+    private fun wrongLabels(good: String): List<String> {
+        val sizes = mapOf("1" to 7, "2" to 9, "3" to 10, "4" to 11, "5" to 12, "6" to 13)
+        val parts = good.split("|")
+        assertEquals(sizes.getValue(parts[0]), parts.size)
+        return sizes.flatMap { (_, n) ->
+            val body = parts.drop(1).take(n - 1).let { it + List(maxOf(0, n - 1 - it.size)) { "" } }
+            sizes.keys.filter { sizes[it] != n }.map { label -> (listOf(label) + body).joinToString("|") }
+        }
     }
 
     @Test
