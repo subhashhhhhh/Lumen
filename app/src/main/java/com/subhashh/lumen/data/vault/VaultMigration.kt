@@ -30,6 +30,7 @@ object VaultMigration {
             val file = HiddenMedia.file(item)
             progress(Progress(i, items.size, bytesDone, bytesTotal, file?.name?.trimStart('.') ?: item.name))
             val ok = file != null && Vault.add(context, file, Vault.Details.of(item, file, visible = false))
+                ?.also { vaultFile -> carryOriginal(context, null, item, vaultFile) } != null
             if (ok) moved++ else failed++
             bytesDone += sizes[i]
         }
@@ -57,9 +58,25 @@ object VaultMigration {
     suspend fun hideIntoVault(context: Context, items: List<MediaItem>, path: (MediaItem) -> String?): Int =
         items.count { item ->
             val file = path(item)?.let { File(it) } ?: return@count false
-            Vault.add(context, file, Vault.Details.of(item, file, visible = true)).also { added ->
-                // A plain copy of an encrypted photo mustn't stay behind for Revert.
-                if (added) com.subhashh.lumen.data.edit.EditOriginals.forget(context, item.id)
-            }
+            val vaultFile = Vault.add(context, file, Vault.Details.of(item, file, visible = true)) ?: return@count false
+            carryOriginal(context, item.id, item, vaultFile)
+            true
         }
+
+    /**
+     * The photo's kept original (Revert's, see EditOriginals), found by [id] or by the photo's
+     * place, goes into the vault with it, encrypted beside [vaultFile]; only once that worked is the
+     * plain copy deleted. If it can't be encrypted, it stays where it was: Revert is never lost.
+     */
+    private suspend fun carryOriginal(context: Context, id: Long?, item: MediaItem, vaultFile: java.io.File) {
+        // By id (a visible photo), else by place, only if it's the same file (size and modified time).
+        val (found, packed) = com.subhashh.lumen.data.edit.EditOriginals.pack(
+            context, id, item.relativePath, item.name, size = item.size, modified = item.modified,
+        ) ?: return
+        if (Vault.addOriginal(vaultFile, packed.header, packed.file)) {
+            com.subhashh.lumen.data.edit.EditOriginals.forget(context, found)
+        } else {
+            android.util.Log.w("VaultMigration", "Kept original of ${item.name} stays outside the vault: it couldn't be encrypted")
+        }
+    }
 }

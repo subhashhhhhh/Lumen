@@ -88,15 +88,13 @@ class LibraryViewModel(application: Application) : AndroidViewModel(application)
             val trash = async { repository.loadTrash() }
             _allItems.value = library.await()
             _trash.value = trash.await()
-            // Kept originals of photos that are gone (see EditOriginals.prune); only with the whole
-            // library in view, never with "Select photos" access.
+            // Kept originals follow photos that got a new id (shown again after hiding, moved) and
+            // let go of those that are gone (see EditOriginals.prune); only with the whole library
+            // in view, never with "Select photos" access.
             val all = _allItems.value.orEmpty()
             if (all.isNotEmpty() && seesWholeLibrary()) {
-                val present = HashSet<Long>(all.size + _trash.value.size).apply {
-                    all.mapTo(this) { it.id }
-                    _trash.value.mapTo(this) { it.id }
-                }
-                withContext(Dispatchers.IO) { runCatching { EditOriginals.prune(getApplication(), present) } }
+                val trashed = _trash.value.mapTo(HashSet()) { it.id }
+                withContext(Dispatchers.IO) { runCatching { EditOriginals.prune(getApplication(), all, trashed) } }
             }
         }
     }
