@@ -306,6 +306,10 @@ fun DetailsSheet(
             Spacer(Modifier.height(10.dp))
         }
         Group(colors) { if (item.isVideo) VideoGroup(item, d, colors) else ImageGroup(item, d, colors) }
+        d.ai?.let { ai ->
+            Spacer(Modifier.height(10.dp))
+            Group(colors) { AiGroup(ai, colors) }
+        }
 
         when {
             d.location != null -> {
@@ -772,7 +776,6 @@ private fun ImageGroup(item: MediaItem, d: MediaDetails, colors: SheetColors) {
         d.bitDepth?.let { stringResource(R.string.viewer_bit_depth, it) },
         stringResource(R.string.viewer_motion_photo).takeIf { d.motionPhoto },
         "RAW".takeIf { item.isRaw },
-        d.ai?.let { stringResource(aiLabel(it)) },
     )
     if (chips.isNotEmpty()) {
         Spacer(Modifier.height(10.dp))
@@ -1066,9 +1069,19 @@ private fun MaterialDetails(
                     d.bitDepth?.let { stringResource(R.string.viewer_bit_depth, it) },
                     stringResource(R.string.viewer_motion_photo).takeIf { d.motionPhoto },
                     "RAW".takeIf { item.isRaw },
-                    d.ai?.let { stringResource(aiLabel(it)) },
                 ),
             )
+        }
+
+        // How it was made (AI), right under the file's kind, as Google Photos shows it.
+        d.ai?.let { ai ->
+            DetailRow(
+                com.subhashh.lumen.ui.editor.EditorIcons.Auto, stringResource(R.string.viewer_how_made), colors,
+                supporting = listOfNotNull(stringResource(R.string.viewer_content_credentials).takeIf { ai.credentials }),
+            )
+            for (row in aiRows(ai)) {
+                DetailRow(row.icon, stringResource(row.title), colors, supporting = listOfNotNull(row.signer?.let { stringResource(R.string.viewer_info_by, it) }))
+            }
         }
 
         // The camera, which of the phone's lenses, and how the shot was exposed.
@@ -1123,7 +1136,26 @@ private fun MaterialDetails(
     }
 }
 
-private fun aiLabel(label: com.subhashh.lumen.data.AiLabel): Int = when (label) {
-    com.subhashh.lumen.data.AiLabel.Made -> R.string.viewer_made_with_ai
-    com.subhashh.lumen.data.AiLabel.Edited -> R.string.viewer_edited_with_ai
+/** One line of "How this was made". */
+private class AiRow(val icon: ImageVector, @androidx.annotation.StringRes val title: Int, val signer: String?)
+
+private fun aiRows(ai: com.subhashh.lumen.data.AiInfo): List<AiRow> = listOfNotNull(
+    ai.made?.let { AiRow(com.subhashh.lumen.ui.editor.EditorIcons.Auto, R.string.viewer_ai_made, it.signer) },
+    ai.editedWithAi?.let { AiRow(com.subhashh.lumen.ui.editor.EditorIcons.Auto, R.string.viewer_ai_edited, it.signer) },
+    ai.editedOther?.let { AiRow(LumenIcons.Edit, R.string.viewer_ai_other_edits, it.signer) },
+)
+
+/** Lumen style: "How this was made", then a line for each kind of change and who said so. */
+@Composable
+private fun AiGroup(ai: com.subhashh.lumen.data.AiInfo, colors: SheetColors) {
+    Title(com.subhashh.lumen.ui.editor.EditorIcons.Auto, stringResource(R.string.viewer_how_made), colors)
+    if (ai.credentials) {
+        Spacer(Modifier.height(2.dp))
+        Line(stringResource(R.string.viewer_content_credentials), colors, secondary = true)
+    }
+    for (row in aiRows(ai)) {
+        Spacer(Modifier.height(10.dp))
+        Line(stringResource(row.title), colors)
+        row.signer?.let { Line(stringResource(R.string.viewer_info_by, it), colors, secondary = true) }
+    }
 }

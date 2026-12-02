@@ -1311,8 +1311,14 @@
     <string name="viewer_megapixels">%1$d MP</string>
     <string name="viewer_bit_depth">%1$d-bit</string>
     <string name="viewer_motion_photo">Motion Photo</string>
-    <string name="viewer_made_with_ai">Made with AI</string>
-    <string name="viewer_edited_with_ai">Edited with AI</string>
+    <string name="viewer_how_made">How this was made</string>
+    <string name="viewer_content_credentials">Content Credentials</string>
+    <string name="viewer_ai_made">Made with AI</string>
+    <string name="viewer_ai_edited">Edited with AI tools</string>
+    <string name="viewer_ai_other_edits">Edited with non-AI tools</string>
+    <string name="viewer_info_by">Info by %1$s</string>
+    <string name="viewer_ai_generated">AI generated</string>
+    <string name="viewer_ai_edited_short">Edited with AI</string>
     <string name="viewer_slow_motion">Slow motion · %1$d fps</string>
     <string name="viewer_audio">Audio: %1$s</string>
     <string name="viewer_audio_mono">Mono</string>

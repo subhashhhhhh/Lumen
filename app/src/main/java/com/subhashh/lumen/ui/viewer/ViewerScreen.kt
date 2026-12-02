@@ -774,6 +774,8 @@ fun ViewerScreen(
                         },
                         modifier = Modifier.align(Alignment.TopCenter),
                     )
+                    // "AI generated" under the date when the file says AI made or changed it; opens Details.
+                    AiPill(current, backdrop, onClick = motion::openInfo, modifier = Modifier.align(Alignment.TopCenter))
                     // Wide windows: the actions stand in a column on the right edge, not across the bottom.
                     val wideViewer = com.subhashh.lumen.ui.components.isWideWindow()
                     // Material 3 Expressive: one floating toolbar of plain icon buttons, not a row of circles.
@@ -1579,4 +1581,47 @@ private fun formatTakenAt(context: Context, millis: Long): Pair<String, String> 
 private fun formatClock(ms: Long): String {
     val total = ms.coerceAtLeast(0) / 1000
     return "%d:%02d".format(total / 60, total % 60)
+}
+
+/** The AI info of [item]'s file, read once per file while the app runs (a few MB at most). */
+private object AiInfoCache {
+    private val cache = android.util.LruCache<String, Any>(256)
+    private val None = Any()
+
+    suspend fun get(context: android.content.Context, item: MediaItem): com.subhashh.lumen.data.AiInfo? {
+        val key = "${item.uri}|${item.modified}|${item.size}"
+        cache.get(key)?.let { return it as? com.subhashh.lumen.data.AiInfo }
+        val info = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { com.subhashh.lumen.data.AiInfo.read(context, item.uri) }
+        cache.put(key, info ?: None)
+        return info
+    }
+}
+
+/** A small capsule under the top bar: "AI generated" or "Edited with AI", like Google Photos' AI info. */
+@Composable
+private fun AiPill(item: MediaItem, backdrop: Backdrop, onClick: () -> Unit, modifier: Modifier = Modifier) {
+    val context = LocalContext.current
+    val info by androidx.compose.runtime.produceState<com.subhashh.lumen.data.AiInfo?>(null, item.id, item.modified) {
+        value = AiInfoCache.get(context, item)
+    }
+    val ai = info ?: return
+    val label = stringResource(if (ai.made != null) R.string.viewer_ai_generated else R.string.viewer_ai_edited_short)
+    val colors = LocalGlassColors.current
+    val shape = RoundedCornerShape(50)
+    Row(
+        modifier
+            .statusBarsPadding()
+            .padding(top = 72.dp)
+            .then(
+                if (Lumen.material) Modifier.clip(shape).background(MaterialTheme.colorScheme.surfaceContainerHigh)
+                else Modifier.glass(backdrop, shape),
+            )
+            .pressable(onClick, shape = shape)
+            .padding(horizontal = 14.dp, vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
+    ) {
+        Icon(com.subhashh.lumen.ui.editor.EditorIcons.Auto, null, tint = colors.content, modifier = Modifier.size(18.dp))
+        Text(label, color = colors.content, fontSize = 14.sp, fontWeight = FontWeight.Medium)
+    }
 }
