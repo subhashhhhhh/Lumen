@@ -1161,8 +1161,14 @@
     <string name="editor_band_magenta">Magenta</string>
     <string name="editor_filter_none">Original</string>
     <string name="editor_filter_vivid">Vivid</string>
-    <string name="editor_filter_warm">Warm</string>
-    <string name="editor_filter_cool">Cool</string>
+    <string name="editor_filter_vivid_warm">Vivid Warm</string>
+    <string name="editor_filter_vivid_cool">Vivid Cool</string>
+    <string name="editor_filter_dramatic">Dramatic</string>
+    <string name="editor_filter_film">Film</string>
+    <string name="editor_filter_portrait">Portrait</string>
+    <string name="editor_filter_cinema">Cinema</string>
+    <string name="editor_filter_golden">Golden</string>
+    <string name="editor_filter_strength">Strength</string>
     <string name="editor_filter_fade">Fade</string>
     <string name="editor_filter_mono">Mono</string>
     <string name="editor_filter_noir">Noir</string>

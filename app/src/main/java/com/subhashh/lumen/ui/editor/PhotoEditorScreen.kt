@@ -83,6 +83,8 @@ import com.subhashh.lumen.data.edit.CurveChannel
 import com.subhashh.lumen.data.edit.ColorBand
 import com.subhashh.lumen.data.edit.AutoLight
 import com.subhashh.lumen.data.edit.SmartAuto
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.ImageBitmap
 import com.subhashh.lumen.data.edit.EditHistogram
 import androidx.compose.runtime.snapshotFlow
 import kotlinx.coroutines.flow.conflate
@@ -743,69 +745,103 @@ private fun shapeLabel(shape: CropShape, tall: Boolean): String = when (shape) {
 private fun filterLabel(filter: PhotoFilter): Int = when (filter) {
     PhotoFilter.None -> R.string.editor_filter_none
     PhotoFilter.Vivid -> R.string.editor_filter_vivid
-    PhotoFilter.Warm -> R.string.editor_filter_warm
-    PhotoFilter.Cool -> R.string.editor_filter_cool
+    PhotoFilter.VividWarm -> R.string.editor_filter_vivid_warm
+    PhotoFilter.VividCool -> R.string.editor_filter_vivid_cool
+    PhotoFilter.Dramatic -> R.string.editor_filter_dramatic
+    PhotoFilter.Film -> R.string.editor_filter_film
+    PhotoFilter.Portrait -> R.string.editor_filter_portrait
+    PhotoFilter.Cinema -> R.string.editor_filter_cinema
     PhotoFilter.Fade -> R.string.editor_filter_fade
+    PhotoFilter.Golden -> R.string.editor_filter_golden
     PhotoFilter.Mono -> R.string.editor_filter_mono
     PhotoFilter.Noir -> R.string.editor_filter_noir
     PhotoFilter.Sepia -> R.string.editor_filter_sepia
 }
 
-/** Every filter as a small copy of the photo itself, crop and adjustments included. */
+/**
+ * Every filter as a small copy of the photo itself, crop and adjustments included, and the chosen
+ * one's Strength. [onEdit]'s second value: part of a drag.
+ */
 @Composable
-internal fun FilterPanel(bitmap: Bitmap, edit: PhotoEdit, onEdit: (PhotoEdit) -> Unit) {
-    // A small copy: eight of these are drawn at once.
-    val small by produceState<Bitmap?>(null, bitmap) {
-        value = withContext(Dispatchers.Default) {
-            val scale = FilterSide.toFloat() / maxOf(bitmap.width, bitmap.height)
-            if (scale >= 1f) bitmap
-            else Bitmap.createScaledBitmap(bitmap, (bitmap.width * scale).roundToInt().coerceAtLeast(1), (bitmap.height * scale).roundToInt().coerceAtLeast(1), true)
-        }
+internal fun FilterPanel(bitmap: Bitmap, edit: PhotoEdit, onEdit: (PhotoEdit, Boolean) -> Unit) {
+    // The edit without its filter: the thumbnails are remade only when that changes.
+    val base = remember(edit) { edit.copy(filter = PhotoFilter.None, filterStrength = 1f) }
+    val thumbnails by produceState<Map<PhotoFilter, ImageBitmap>?>(null, bitmap, base) {
+        value = withContext(Dispatchers.Default) { filterThumbnails(bitmap, base) }
     }
-    Row(
-        Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp),
-        horizontalArrangement = Arrangement.spacedBy(10.dp),
-    ) {
-        for (filter in PhotoFilter.entries) {
-            val selected = filter == edit.filter
-            Column(
-                Modifier.pressable({ onEdit(edit.copy(filter = filter)) }, pressedScale = 0.94f),
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(6.dp),
-            ) {
-                val look = remember(edit, filter) { edit.copy(filter = filter) }
-                val paint = remember(look.adjustments, filter) { PhotoEditRenderer.paint(look) }
-                val accent = EditorAccent
-                // Liquid Glass: each look in a glass frame.
-                val glassFrame = LocalEditorBackdrop.current?.takeIf { !Lumen.material }
-                Canvas(
-                    Modifier
-                        .then(if (glassFrame != null) Modifier.glass(glassFrame, RoundedCornerShape(14.dp)).padding(4.dp) else Modifier)
-                        .size(68.dp)
-                        .clip(RoundedCornerShape(10.dp))
-                        .background(Color(0xFF1C1C1E)),
+    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Row(
+            Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp),
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            for (filter in PhotoFilter.entries) {
+                val selected = filter == edit.filter
+                Column(
+                    Modifier.pressable({ onEdit(edit.copy(filter = filter, filterStrength = if (selected) edit.filterStrength else 1f), false) }, pressedScale = 0.94f),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(6.dp),
                 ) {
-                    val source = small ?: return@Canvas
-                    // The middle square of the cropped picture.
-                    val (width, height) = look.outputSize(source.width, source.height)
-                    val side = min(width, height).toFloat()
-                    val crop = look.crop
-                    val square = CropRect(
-                        crop.left + crop.width * (1f - side / width) / 2f,
-                        crop.top + crop.height * (1f - side / height) / 2f,
-                        crop.right - crop.width * (1f - side / width) / 2f,
-                        crop.bottom - crop.height * (1f - side / height) / 2f,
+                    val accent = EditorAccent
+                    // Liquid Glass: each look in a glass frame.
+                    val glassFrame = LocalEditorBackdrop.current?.takeIf { !Lumen.material }
+                    Canvas(
+                        Modifier
+                            .then(if (glassFrame != null) Modifier.glass(glassFrame, RoundedCornerShape(14.dp)).padding(4.dp) else Modifier)
+                            .size(68.dp)
+                            .clip(RoundedCornerShape(10.dp))
+                            .background(Color(0xFF1C1C1E)),
+                    ) {
+                        thumbnails?.get(filter)?.let { drawImage(it, dstSize = androidx.compose.ui.unit.IntSize(size.width.toInt(), size.height.toInt())) }
+                        if (selected) drawRoundRect(accent, style = Stroke(3.dp.toPx()), cornerRadius = androidx.compose.ui.geometry.CornerRadius(10.dp.toPx()))
+                    }
+                    Text(
+                        stringResource(filterLabel(filter)),
+                        color = if (selected) accent else if (Lumen.material) MaterialTheme.colorScheme.onSurfaceVariant else Color.White.copy(alpha = 0.75f),
+                        fontSize = 12.sp,
                     )
-                    drawIntoCanvas { PhotoEditRenderer.draw(it.nativeCanvas, source, look, square, size.width, size.height, paint, finished = false) }
-                    if (selected) drawRoundRect(accent, style = Stroke(3.dp.toPx()), cornerRadius = androidx.compose.ui.geometry.CornerRadius(10.dp.toPx()))
                 }
-                Text(
-                    stringResource(filterLabel(filter)),
-                    color = if (selected) EditorAccent else Color.White.copy(alpha = 0.8f),
-                    fontSize = 12.sp,
-                )
             }
         }
+        if (edit.filter != PhotoFilter.None) {
+            LabeledSlider(
+                stringResource(R.string.editor_filter_strength), edit.filterStrength, 0f,
+                onChange = { onEdit(edit.copy(filterStrength = it), true) },
+                modifier = Modifier.padding(horizontal = 20.dp),
+            )
+        }
+    }
+}
+
+/** The middle square of [edit]'s picture, small, through every filter. */
+private fun filterThumbnails(bitmap: Bitmap, edit: PhotoEdit): Map<PhotoFilter, ImageBitmap> {
+    val scale = FilterSide.toFloat() / maxOf(bitmap.width, bitmap.height)
+    val small = if (scale >= 1f) bitmap
+    else Bitmap.createScaledBitmap(bitmap, (bitmap.width * scale).roundToInt().coerceAtLeast(1), (bitmap.height * scale).roundToInt().coerceAtLeast(1), true)
+    val (width, height) = edit.outputSize(small.width, small.height)
+    val side = min(width, height).toFloat()
+    val crop = edit.crop
+    val square = CropRect(
+        crop.left + crop.width * (1f - side / width) / 2f,
+        crop.top + crop.height * (1f - side / height) / 2f,
+        crop.right - crop.width * (1f - side / width) / 2f,
+        crop.bottom - crop.height * (1f - side / height) / 2f,
+    )
+    val thumbSide = ThumbnailSide
+    val drawn = Bitmap.createBitmap(thumbSide, thumbSide, Bitmap.Config.ARGB_8888)
+    PhotoEditRenderer.draw(android.graphics.Canvas(drawn), small, edit, square, thumbSide.toFloat(), thumbSide.toFloat(), android.graphics.Paint(android.graphics.Paint.FILTER_BITMAP_FLAG), finished = false)
+    if (small !== bitmap) small.recycle()
+    val pixels = IntArray(thumbSide * thumbSide)
+    drawn.getPixels(pixels, 0, thumbSide, 0, 0, thumbSide, thumbSide)
+    drawn.recycle()
+    val linear = EditHistogram.linear(pixels)
+    return PhotoFilter.entries.associateWith { filter ->
+        val params = EditColor.params(edit.copy(filter = filter, filterStrength = 1f))
+        val out = IntArray(pixels.size)
+        for (k in pixels.indices) {
+            val c = EditColor.pixel(params, linear[k * 3], linear[k * 3 + 1], linear[k * 3 + 2])
+            out[k] = (pixels[k] and 0xFF000000.toInt()) or ((c[0] * 255f + 0.5f).toInt() shl 16) or ((c[1] * 255f + 0.5f).toInt() shl 8) or (c[2] * 255f + 0.5f).toInt()
+        }
+        Bitmap.createBitmap(out, thumbSide, thumbSide, Bitmap.Config.ARGB_8888).asImageBitmap()
     }
 }
 
@@ -816,6 +852,8 @@ private const val PreviewSide = 2048
 /** Turning Smart Auto's download down holds for a week; then Auto asks again. */
 private const val AskAgainMs = 7L * 24 * 60 * 60 * 1000
 private const val FilterSide = 256
+/** Filter thumbnails' side, in pixels. */
+private const val ThumbnailSide = 168
 
 private val PreviewPadding = 20.dp
 

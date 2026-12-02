@@ -33,8 +33,12 @@ object EditColor {
         val mixer: FloatArray,
         /** Red, green and blue curve tables ([ToneCurve.tables]), or null. */
         val curves: Array<FloatArray>?,
-        /** The look's 4×5 matrix ([PhotoEdit.colorMatrix]), or null. */
+        /** The older Brightness slider's 4×5 matrix ([PhotoEdit.colorMatrix]), or null. */
         val matrix: FloatArray?,
+        /** The filter's colour table ([Looks.table]), or null. */
+        val look: FloatArray? = null,
+        /** How much of the filter, 0 to 1. */
+        val lookStrength: Float = 1f,
     ) {
         val hasTone get() = highlights != 0f || shadows != 0f || whites != 0f || blacks != 0f || contrast != 0f || brilliance != 0f
         val hasMixer get() = mixer.any { it != 0f }
@@ -68,6 +72,8 @@ object EditColor {
             mixer = mixer,
             curves = ToneCurve.tables(edit),
             matrix = edit.colorMatrix(),
+            look = Looks.table(edit.filter)?.takeIf { edit.filterStrength > 0f },
+            lookStrength = edit.filterStrength,
         )
     }
 
@@ -137,6 +143,14 @@ object EditColor {
             val ng = m[5] * sr + m[6] * sg + m[7] * sb + m[9] / 255f
             val nb = m[10] * sr + m[11] * sg + m[12] * sb + m[14] / 255f
             sr = nr; sg = ng; sb = nb
+        }
+        p.look?.let { table ->
+            val looked = FloatArray(3)
+            Looks.sample(table, clamp(sr), clamp(sg), clamp(sb), looked)
+            val t = p.lookStrength
+            sr = clamp(sr) + (looked[0] - clamp(sr)) * t
+            sg = clamp(sg) + (looked[1] - clamp(sg)) * t
+            sb = clamp(sb) + (looked[2] - clamp(sb)) * t
         }
         return floatArrayOf(clamp(sr), clamp(sg), clamp(sb))
     }
