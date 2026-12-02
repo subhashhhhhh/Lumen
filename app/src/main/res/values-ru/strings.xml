@@ -1561,4 +1561,14 @@
     <string name="keys_select_all">Выбрать всё</string>
     <string name="keys_more_columns">Больше столбцов</string>
     <string name="keys_fewer_columns">Меньше столбцов</string>
+    <string name="storage_old_search_about">Сохранена поисковая модель, которую вы использовали ранее, чтобы можно было быстро переключиться обратно на неё. Сейчас она нигде не используется (%1$s).</string>
+    <string name="settings_kw_layout">Планшет, телефон в альбомной ориентации, широкая боковая панель, поворот</string>
+    <string name="settings_layout">Компоновка</string>
+    <string name="settings_layout_auto">Автоматически</string>
+    <string name="settings_layout_phone">Телефон</string>
+    <string name="settings_layout_tablet">Планшет</string>
+    <string name="smart_remove_frees">Освобождает %1$s</string>
+    <string name="smart_search_delete_data">Также удалить индекс</string>
+    <string name="smart_text_delete_data">Также удалить найденный текст</string>
+    <string name="smart_faces_delete_data">Также удалить людей</string>
 </resources>
