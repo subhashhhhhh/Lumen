@@ -649,7 +649,7 @@ internal fun SmartSearchGroup(
 
 /** "1:00 AM" or "01:00", as the phone shows times. */
 /** When a pause ends: its time, with the day too if that isn't today. */
-private fun pauseTime(context: Context, ms: Long): String {
+internal fun pauseTime(context: Context, ms: Long): String {
     val today = android.text.format.DateUtils.isToday(ms)
     val flags = android.text.format.DateUtils.FORMAT_SHOW_TIME or
         (if (today) 0 else android.text.format.DateUtils.FORMAT_SHOW_WEEKDAY or android.text.format.DateUtils.FORMAT_ABBREV_WEEKDAY)

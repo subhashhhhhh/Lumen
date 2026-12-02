@@ -1437,6 +1437,9 @@
     <!-- Indexing status on the Photos page (Material style): a chip, and the panel it opens. -->
     <string name="index_collapse">Hide indexing status</string>
     <string name="index_chip_done">Up to date</string>
+    <string name="index_chip_paused">Paused · %1$d to index</string>
+    <string name="index_title_paused">Indexing paused</string>
+    <string name="index_resume">Resume</string>
     <plurals name="index_chip_left">
         <item quantity="one">%1$,d to index</item>
         <item quantity="other">%1$,d to index</item>

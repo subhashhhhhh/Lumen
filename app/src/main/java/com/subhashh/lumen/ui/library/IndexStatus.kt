@@ -134,6 +134,25 @@ private fun indexPasses(): List<Pass> {
 }
 
 /**
+ * When indexing is paused until (ms), [Long.MAX_VALUE] until turned back on, or 0 when it isn't;
+ * a pause that runs out while shown reads as over then.
+ */
+@Composable
+private fun pausedUntil(): Long {
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val at by remember { SmartIndex.paused(context) }.collectAsState()
+    var now by remember { androidx.compose.runtime.mutableLongStateOf(System.currentTimeMillis()) }
+    androidx.compose.runtime.LaunchedEffect(at) {
+        now = System.currentTimeMillis()
+        if (at > now && at != Long.MAX_VALUE) {
+            kotlinx.coroutines.delay(at - now + 500)
+            now = System.currentTimeMillis()
+        }
+    }
+    return if (at > now) at else 0L
+}
+
+/**
  * The Material style's indexing status, at the top left of Photos where Android galleries show
  * their backup's: a chip saying whether Lumen has caught up. Tapping it opens the status in the
  * page ([IndexShelf]) and leaves a round button here to fold it away again. Nothing at all when
@@ -146,6 +165,7 @@ fun IndexStatus(open: Boolean, onToggle: () -> Unit, modifier: Modifier = Modifi
     val scheme = MaterialTheme.colorScheme
     val left = passes.maxOf { it.left }
     val done = left == 0
+    val paused = pausedUntil() != 0L && !done
     Box(modifier.statusBarsPadding().padding(horizontal = 16.dp, vertical = 8.dp)) {
         if (open) {
             Box(
@@ -170,6 +190,8 @@ fun IndexStatus(open: Boolean, onToggle: () -> Unit, modifier: Modifier = Modifi
             ) {
                 if (done) {
                     Icon(LumenIcons.Selected, null, tint = scheme.primary, modifier = Modifier.size(20.dp))
+                } else if (paused) {
+                    Icon(LumenIcons.Pause, null, tint = scheme.onSurfaceVariant, modifier = Modifier.size(20.dp))
                 } else {
                     val all = passes.sumOf { it.progress.total }.coerceAtLeast(1)
                     val fraction = passes.sumOf { minOf(it.progress.indexed, it.progress.total) }.toFloat() / all
@@ -177,7 +199,11 @@ fun IndexStatus(open: Boolean, onToggle: () -> Unit, modifier: Modifier = Modifi
                 }
                 Spacer(Modifier.width(10.dp))
                 Text(
-                    if (done) stringResource(R.string.index_chip_done) else pluralStringResource(R.plurals.index_chip_left, left, left),
+                    when {
+                        done -> stringResource(R.string.index_chip_done)
+                        paused -> stringResource(R.string.index_chip_paused, left)
+                        else -> pluralStringResource(R.plurals.index_chip_left, left, left)
+                    },
                     color = scheme.onSurface,
                     fontSize = 14.sp,
                     fontWeight = FontWeight.Medium,
@@ -245,6 +271,9 @@ fun IndexShelf(open: Boolean, top: Dp, onClose: () -> Unit, onOpenSettings: () -
             val passes = indexPasses()
             val left = passes.maxOfOrNull { it.left } ?: 0
             val done = left == 0
+            val until = pausedUntil()
+            val paused = until != 0L && !done
+            val context = androidx.compose.ui.platform.LocalContext.current
             Column(
                 Modifier
                     .fillMaxWidth()
@@ -253,7 +282,11 @@ fun IndexShelf(open: Boolean, top: Dp, onClose: () -> Unit, onOpenSettings: () -
                     .padding(top = top, start = 16.dp, end = 16.dp),
             ) {
                 Text(
-                    if (done) stringResource(R.string.index_title_done) else pluralStringResource(R.plurals.index_title_left, left, left),
+                    when {
+                        done -> stringResource(R.string.index_title_done)
+                        paused -> stringResource(R.string.index_title_paused)
+                        else -> pluralStringResource(R.plurals.index_title_left, left, left)
+                    },
                     color = scheme.onSurface,
                     fontSize = 28.sp,
                     lineHeight = 36.sp,
@@ -283,11 +316,22 @@ fun IndexShelf(open: Boolean, top: Dp, onClose: () -> Unit, onOpenSettings: () -
                     }
                     Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(4.dp)).background(page).padding(horizontal = 20.dp, vertical = 18.dp)) {
                         Text(
-                            stringResource(if (done) R.string.index_note_done else R.string.index_note_left),
+                            when {
+                                done -> stringResource(R.string.index_note_done)
+                                !paused -> stringResource(R.string.index_note_left)
+                                until == Long.MAX_VALUE -> stringResource(R.string.smart_pause_until_resumed)
+                                else -> stringResource(R.string.smart_pause_until, com.subhashh.lumen.ui.settings.pauseTime(context, until))
+                            },
                             color = scheme.onSurface,
                             fontSize = 16.sp,
                             lineHeight = 22.sp,
                         )
+                        if (paused) {
+                            androidx.compose.material3.Button(
+                                onClick = { SmartIndex.resume(context) },
+                                modifier = Modifier.fillMaxWidth().padding(top = 14.dp).height(52.dp),
+                            ) { Text(stringResource(R.string.index_resume), fontSize = 16.sp) }
+                        }
                         OutlinedButton(
                             onClick = {
                                 onClose()
