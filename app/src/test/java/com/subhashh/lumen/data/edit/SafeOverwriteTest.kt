@@ -194,4 +194,38 @@ class SafeOverwriteTest {
         SafeOverwrite.recover(File(temp.root, "missing"), System.currentTimeMillis()) { fail(); Photo(new) }
         SafeOverwrite.recover(temp.newFolder("empty"), System.currentTimeMillis()) { fail(); Photo(new) }
     }
+
+    // ---- Giving up (b748a93) ----
+
+    private fun failing(with: Exception) = object : SafeOverwrite.Target {
+        var tried = 0
+        override val name = "content://a/1"
+        override fun read(): InputStream = ByteArrayInputStream(ByteArray(0))
+        override fun write(from: File): Long { tried++; throw with }
+    }
+
+    @Test
+    fun aWriteBackToADeletedFileIsGivenUp() {
+        val folder = temp.newFolder("overwrite")
+        val now = System.currentTimeMillis()
+        leftover(folder, "w1", "content://a/1", old, now - 60_000)
+        val target = failing(java.io.FileNotFoundException("deleted"))
+        SafeOverwrite.recover(folder, now) { target }
+        assertEquals(1, target.tried)
+        assertTrue("left: ${folder.list()?.toList()}", folder.list().isNullOrEmpty())
+    }
+
+    @Test
+    fun aWriteBackThatFailedForAWeekIsGivenUp() {
+        val folder = temp.newFolder("overwrite")
+        val now = System.currentTimeMillis()
+        val week = SafeOverwrite.GiveUpDays * 86_400_000L
+        leftover(folder, "old", "content://a/1", old, now - week - 60_000)
+        leftover(folder, "young", "content://a/2", old, now - week + 60 * 60_000)
+        SafeOverwrite.recover(folder, now) { failing(IOException("no write access")) }
+        assertFalse(File(folder, "old.note").exists())
+        assertFalse(File(folder, "old.bak").exists())
+        assertTrue("a note younger than a week was dropped", File(folder, "young.note").exists())
+        assertArrayEquals(old, File(folder, "young.bak").readBytes())
+    }
 }
