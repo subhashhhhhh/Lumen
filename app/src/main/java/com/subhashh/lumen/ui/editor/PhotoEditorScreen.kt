@@ -188,7 +188,13 @@ fun PhotoEditorScreen(
         val bitmap = preview ?: return@LaunchedEffect
         val weights = autoWeights ?: return@LaunchedEffect
         if (!autoOn || autoGrid != null) return@LaunchedEffect
-        autoGrid = withContext(Dispatchers.Default) { runCatching { SmartAuto.grid(weights, bitmap) }.getOrNull() }
+        autoGrid = withContext(Dispatchers.Default) {
+            val started = android.os.SystemClock.elapsedRealtime()
+            runCatching { SmartAuto.grid(weights, bitmap) }
+                .onSuccess { android.util.Log.i("SmartAuto", "Grid in ${android.os.SystemClock.elapsedRealtime() - started} ms, values ${it.values.min()}..${it.values.max()}") }
+                .onFailure { android.util.Log.w("SmartAuto", "No grid", it) }
+                .getOrNull()
+        }
     }
 
     val leave = {

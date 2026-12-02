@@ -203,12 +203,15 @@ class EditProgram {
         GLES30.glUniform1f(uUseCurves, if (tables != null) 1f else 0f)
         val auto = frame.auto
         GLES30.glUniform1f(uAuto, auto?.amount ?: 0f)
+        if (auto != null && gridValues !== auto.grid.values) android.util.Log.i("SmartAuto", "Drawing with amount ${auto.amount}, uAuto at $uAuto, grids ${uGrids.toList()}")
+        // Always on their own units: samplers of different kinds on one unit (these on 0 with the
+        // photo) make every draw fail, even when Auto is off.
+        for (k in 0 until 3) GLES30.glUniform1i(uGrids[k], 2 + k)
         if (auto != null) {
             val textures = bindGrid(auto.grid)
             for (k in 0 until 3) {
                 GLES30.glActiveTexture(GLES30.GL_TEXTURE2 + k)
                 GLES30.glBindTexture(GLES30.GL_TEXTURE_3D, textures[k])
-                GLES30.glUniform1i(uGrids[k], 2 + k)
             }
             GLES30.glActiveTexture(GLES30.GL_TEXTURE0)
             GLES30.glUniformMatrix3fv(uToGrid, 1, true, auto.toGrid.toMat3(), 0)
@@ -304,6 +307,7 @@ class EditProgram {
     private fun bindGrid(grid: com.subhashh.lumen.data.edit.SmartAuto.Grid): IntArray {
         val existing = gridTextures
         if (existing != null && gridValues === grid.values) return existing
+        android.util.Log.i("SmartAuto", "Grid uploaded to the GPU")
         val textures = existing ?: IntArray(3).also { GLES30.glGenTextures(3, it, 0) }
         val w = com.subhashh.lumen.data.edit.SmartAuto.Grid.Width
         val h = com.subhashh.lumen.data.edit.SmartAuto.Grid.Height
