@@ -115,6 +115,15 @@ private val Credits = listOf(
     // LGPL: Lumen ships it unmodified as its own library (libraw.so); this is its exact source.
     Credit("LibRaw 0.22.3", "LibRaw LLC", "LGPL 2.1 (or CDDL 1.0)", R.string.licenses_used_libraw, "https://github.com/LibRaw/LibRaw/archive/refs/tags/0.22.3.tar.gz"),
     Credit("LiteRT", "Google", "Apache 2.0", R.string.licenses_used_litert, "https://github.com/google-ai-edge/LiteRT"),
+    Credit("U²-Net sky segmentation", "xiongzhu666 (U²-Net: Qin et al.)", "MIT", R.string.licenses_used_sky, "https://github.com/xiongzhu666/Sky-Segmentation-and-Post-processing"),
+    Credit(
+        "Instrument Sans, Bebas Neue, Courier Prime, Pacifico, Caveat, Playfair Display, Fredoka",
+        "Their authors, via Google Fonts",
+        "SIL Open Font License 1.1",
+        R.string.licenses_used_fonts,
+        "https://github.com/google/fonts",
+    ),
+    Credit("Permanent Marker", "Font Diner, via Google Fonts", "Apache 2.0", R.string.licenses_used_fonts, "https://github.com/google/fonts/tree/main/apache/permanentmarker"),
     Credit("Recognize Anything", "The Recognize Anything authors", "Apache 2.0", R.string.licenses_used_ram, "https://github.com/xinyu1205/recognize-anything"),
     Credit("MapLibre Native", "MapLibre contributors", "BSD 2-Clause", R.string.licenses_used_maplibre, "https://github.com/maplibre/maplibre-native"),
     Credit("OpenFreeMap", "Zsolt Ero", "MIT (styles), free tile hosting", R.string.licenses_used_openfreemap, "https://openfreemap.org"),

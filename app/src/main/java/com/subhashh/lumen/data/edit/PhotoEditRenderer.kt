@@ -464,12 +464,19 @@ object PhotoEditSaver {
      * the GPU path can't (no OpenGL ES 3, a format it can't read, too little memory).
      */
     private suspend fun rendered(context: Context, item: MediaItem, edit: PhotoEdit, ai: AiMasks?): Bitmap? {
-        runCatching { GlExport.render(context, item, edit, ai) }
-            .onSuccess { return it }
+        val picture = runCatching { GlExport.render(context, item, edit, ai) }
             .onFailure { android.util.Log.w("PhotoEditSaver", "GPU save failed for ${item.name}; saving on the CPU", it) }
-        val source = runCatching { decode(context, item, MaxSide) }.getOrNull() ?: return null
-        val masks = ai ?: runCatching { if (EditAiMasks.needed(edit)) EditAiMasks.of(context, source, edit) else null }.getOrNull()
-        return runCatching { PhotoEditRenderer.render(source, edit, masks) }.also { source.recycle() }.getOrNull()
+            .getOrNull() ?: run {
+                val source = runCatching { decode(context, item, MaxSide) }.getOrNull() ?: return null
+                val masks = ai ?: runCatching { if (EditAiMasks.needed(edit)) EditAiMasks.of(context, source, edit) else null }.getOrNull()
+                runCatching { PhotoEditRenderer.render(source, edit, masks) }.also { source.recycle() }.getOrNull()
+            } ?: return null
+        // Text last, over the finished picture, as the preview draws it.
+        if (edit.texts.isNotEmpty()) {
+            val canvas = android.graphics.Canvas(picture)
+            TextOverlays.draw(context, canvas, edit.texts, picture.width, picture.height)
+        }
+        return picture
     }
 
     /**

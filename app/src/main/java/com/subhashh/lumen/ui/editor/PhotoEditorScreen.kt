@@ -20,6 +20,7 @@ import androidx.compose.foundation.gestures.awaitEachGesture
 import android.view.ViewConfiguration
 import androidx.compose.foundation.gestures.calculateCentroid
 import androidx.compose.foundation.gestures.calculatePan
+import androidx.compose.foundation.gestures.calculateRotation
 import androidx.compose.foundation.gestures.calculateZoom
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -200,6 +201,10 @@ fun PhotoEditorScreen(
     DisposableEffect(Unit) {
         onDispose { kotlinx.coroutines.CoroutineScope(Dispatchers.Default).launch { com.subhashh.lumen.data.edit.SkyModel.release() } }
     }
+    /** Text: the one chosen on the photo, the one being typed, and the look new ones start with. */
+    var selectedText by remember { mutableStateOf<Int?>(null) }
+    var typing by remember { mutableStateOf<TextTyping?>(null) }
+    var lastTextLook by remember { mutableStateOf(com.subhashh.lumen.data.edit.TextOverlay("")) }
     /** Redact's faces and text, found the first time Redact opens. */
     var redactFound by remember { mutableStateOf<RedactFound?>(null) }
     var faceFill by remember { mutableStateOf(com.subhashh.lumen.data.edit.Redaction.Fill.Pixelate) }
@@ -408,6 +413,10 @@ fun PhotoEditorScreen(
             redactFound = redactFound,
             faceFill = faceFill,
             onFaceFill = { faceFill = it },
+            selectedText = selectedText,
+            onSelectText = { selectedText = it },
+            onAddText = { typing = TextTyping(null, lastTextLook.copy(text = "", x = 0.5f, y = 0.5f, size = com.subhashh.lumen.data.edit.TextOverlay.DefaultSize, rotation = 0f)) },
+            onEditText = { index -> edit.texts.getOrNull(index)?.let { typing = TextTyping(index, it) } },
             change = change,
             onTool = { picked ->
                 tool = picked
@@ -552,6 +561,14 @@ fun PhotoEditorScreen(
                     redactionAt(edit, found, x, y)?.let { change(toggled(edit, it, faceFill), false) }
                 },
                 onRedactBox = { box -> change(edit.copy(redactions = (edit.redactions + box).take(com.subhashh.lumen.data.edit.Redaction.Max)), false) },
+                textTool = tool == EditorTool.Text,
+                selectedText = if (tool == EditorTool.Text) selectedText else null,
+                hiddenText = typing?.index,
+                onSelectText = { selectedText = it },
+                onEditText = { index -> edit.texts.getOrNull(index)?.let { typing = TextTyping(index, it) } },
+                onTextMoved = { index, moved ->
+                    if (index in edit.texts.indices) change(edit.copy(texts = edit.texts.toMutableList().also { it[index] = moved }), true)
+                },
             )
         }
         androidx.compose.runtime.CompositionLocalProvider(LocalEditorLooks provides looks) {
@@ -576,6 +593,26 @@ fun PhotoEditorScreen(
             keepExtension = false,
             acceptUnchanged = true,
         )
+        typing?.let { now ->
+            TextEntry(now) { typed ->
+                typing = null
+                val index = now.index
+                if (typed.text.isNotBlank()) lastTextLook = typed
+                when {
+                    typed.text.isBlank() -> if (index != null && index in edit.texts.indices) {
+                        change(edit.copy(texts = edit.texts.filterIndexed { i, _ -> i != index }), false)
+                        selectedText = null
+                    }
+                    index == null -> if (edit.texts.size < com.subhashh.lumen.data.edit.TextOverlay.Max) {
+                        selectedText = edit.texts.size
+                        change(edit.copy(texts = edit.texts + typed), false)
+                    }
+                    index in edit.texts.indices -> if (typed != edit.texts[index]) {
+                        change(edit.copy(texts = edit.texts.toMutableList().also { it[index] = typed }), false)
+                    }
+                }
+            }
+        }
         EditorChoices(choices, onDismiss = { choices = null })
         if (saving) EditorBusy(stringResource(R.string.editor_saving))
         autoDownload?.let { EditorBusy(stringResource(R.string.editor_smart_auto_downloading), progress = it) }
@@ -609,6 +646,14 @@ private fun EditPreview(
     /** A tap under Redact, at the upright photo's fractions. */
     onRedactTap: (Float, Float) -> Unit = { _, _ -> },
     onRedactBox: (com.subhashh.lumen.data.edit.Redaction) -> Unit = {},
+    /** Text is open: a tap chooses a text (or edits the chosen one); a drag moves it, two fingers size and turn it. */
+    textTool: Boolean = false,
+    selectedText: Int? = null,
+    /** Being typed: left out of the preview. */
+    hiddenText: Int? = null,
+    onSelectText: (Int?) -> Unit = {},
+    onEditText: (Int) -> Unit = {},
+    onTextMoved: (Int, com.subhashh.lumen.data.edit.TextOverlay) -> Unit = { _, _ -> },
 ) {
     // Holding the photo (outside Crop) shows the original until the finger lifts.
     var comparing by remember { mutableStateOf(false) }
@@ -633,6 +678,16 @@ private fun EditPreview(
         gpu.setPicture(next)
     }
     val currentRedactFound by rememberUpdatedState(redactFound)
+    val currentTextTool by rememberUpdatedState(textTool)
+    val currentSelectedText by rememberUpdatedState(selectedText)
+    val currentOnSelectText by rememberUpdatedState(onSelectText)
+    val currentOnEditText by rememberUpdatedState(onEditText)
+    val currentOnTextMoved by rememberUpdatedState(onTextMoved)
+    val context = LocalContext.current
+    /** The saved picture's place on the screen, as last drawn (Text's gestures read it). */
+    val outOnScreen = remember { arrayOfNulls<Rect>(1) }
+    /** The centre lines a dragged text has snapped to: across, down. */
+    var textGuides by remember { mutableStateOf(false to false) }
     val currentOnRedactTap by rememberUpdatedState(onRedactTap)
     val currentOnRedactBox by rememberUpdatedState(onRedactBox)
     /** A box being drawn under Redact: its corners on the screen. */
@@ -716,6 +771,63 @@ private fun EditPreview(
                     // once zoomed in, and a double tap zooms in or back out.
                     awaitEachGesture {
                         val down = awaitFirstDown(requireUnconsumed = false)
+                        // Text: a tap chooses a text, or edits the one already chosen; one finger
+                        // moves it, two size and turn it (anywhere, once one is chosen).
+                        val out = outOnScreen[0]
+                        if (currentTextTool && out != null) {
+                            down.consume()
+                            val texts = currentEdit.texts
+                            val hit = textAt(context, texts, down.position, out, 12.dp.toPx())
+                            val wasChosen = hit != null && hit == currentSelectedText
+                            if (hit != null) currentOnSelectText(hit)
+                            val index = hit ?: currentSelectedText?.takeIf { it in texts.indices }
+                            var moved = false
+                            var travel = Offset.Zero
+                            val snap = 8.dp.toPx()
+                            // Where the text would be without snapping, so it can leave a centre line.
+                            var free = index?.let { texts[it] }
+                            while (true) {
+                                val event = awaitPointerEvent()
+                                if (event.changes.none { it.pressed }) break
+                                val fingers = event.changes.count { it.pressed }
+                                val pan = event.calculatePan()
+                                if (!moved) {
+                                    travel += pan
+                                    if (fingers > 1 || travel.getDistance() > viewConfiguration.touchSlop) moved = true
+                                }
+                                val start = free
+                                // One finger moves only the text it went down on; two work anywhere.
+                                if (moved && index != null && start != null && (hit != null || fingers > 1)) {
+                                    val next = start.copy(
+                                        x = (start.x + pan.x / out.width).coerceIn(-0.2f, 1.2f),
+                                        y = (start.y + pan.y / out.height).coerceIn(-0.2f, 1.2f),
+                                        size = (start.size * event.calculateZoom()).coerceIn(com.subhashh.lumen.data.edit.TextOverlay.MinSize, com.subhashh.lumen.data.edit.TextOverlay.MaxSize),
+                                        rotation = (start.rotation + event.calculateRotation()) % 360f,
+                                    )
+                                    free = next
+                                    val acrossX = kotlin.math.abs(next.x - 0.5f) * out.width < snap
+                                    val acrossY = kotlin.math.abs(next.y - 0.5f) * out.height < snap
+                                    val r = ((next.rotation % 90f) + 90f) % 90f
+                                    val straight = r < 3f || r > 87f
+                                    textGuides = acrossX to acrossY
+                                    currentOnTextMoved(index, next.copy(
+                                        x = if (acrossX) 0.5f else next.x,
+                                        y = if (acrossY) 0.5f else next.y,
+                                        rotation = if (straight) Math.round(next.rotation / 90f) * 90f else next.rotation,
+                                    ))
+                                    if (currentSelectedText != index) currentOnSelectText(index)
+                                }
+                                if (moved) event.changes.forEach { it.consume() }
+                            }
+                            textGuides = false to false
+                            if (!moved) {
+                                when {
+                                    hit == null -> currentOnSelectText(null)
+                                    wasChosen -> currentOnEditText(hit)
+                                }
+                            }
+                            return@awaitEachGesture
+                        }
                         // Redact: a tap covers or uncovers what's under it; a drag draws a box.
                         val redactToScreen = photoToScreen[0]
                         if (currentRedactFound != null && redactToScreen != null) {
@@ -890,6 +1002,10 @@ private fun EditPreview(
                     drawRedactOutlines(found, edit, toScreen, drawing)
                 }
             }
+            // Text over the saved picture's place (Fit's canvas, or the photo).
+            val out = if (fit != null) zoomed(fittedCanvas) else box
+            outOnScreen[0] = if (cropping) null else out
+            if (!cropping) drawTexts(context, shown.texts, out, hiddenText, if (showOriginal) null else selectedText, textGuides)
             if (cropping) drawCropBox(box, cropBox(box, edit.crop), grid = dragging)
         }
         if (showOriginal) {
