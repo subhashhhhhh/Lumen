@@ -66,6 +66,7 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
 import androidx.compose.ui.graphics.nativeCanvas
+import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.onGloballyPositioned
@@ -141,6 +142,11 @@ fun PhotoEditorScreen(
     var band by rememberSaveable { mutableStateOf(ColorBand.Red) }
     var mixerChannel by rememberSaveable { mutableStateOf(MixerChannel.Hue) }
     var curveChannel by rememberSaveable { mutableStateOf(CurveChannel.Rgb) }
+    /** The mask open under Masks, and whether its feather (not a slider) is pointed at. */
+    var mask by rememberSaveable { mutableStateOf<Int?>(null) }
+    var feathering by rememberSaveable { mutableStateOf(false) }
+    /** Bumped to show the open mask in red for a moment (just added or opened). */
+    var maskFlash by remember { mutableStateOf(0) }
     var choices by remember { mutableStateOf<List<EditorChoice>?>(null) }
     var saving by remember { mutableStateOf(false) }
     /** Smart Auto's download, 0 to 1, while it runs. */
@@ -175,6 +181,24 @@ fun PhotoEditorScreen(
         val source = opening?.source ?: return@produceState
         value = runCatching { PhotoEditSaver.decode(context, source, PreviewSide) }.getOrNull()
         if (value == null) onDone(context.getString(R.string.editor_open_failed))
+    }
+
+    /**
+     * The photo's model masks (Cutout's subjects, the sky), made from the preview once a mask needs
+     * them (a model added later is made then, the others kept); the saved file uses the same ones,
+     * so it matches what was shown.
+     */
+    var aiMasks by remember { mutableStateOf<com.subhashh.lumen.data.edit.AiMasks?>(null) }
+    val needsSubjects = edit.masks.any { it.usesSubjects }
+    val needsSky = edit.masks.any { it.usesSky }
+    var skyDownload by remember { mutableStateOf<Float?>(null) }
+    LaunchedEffect(preview, needsSubjects, needsSky, skyDownload) {
+        val bitmap = preview ?: return@LaunchedEffect
+        if (skyDownload != null || com.subhashh.lumen.data.edit.EditAiMasks.complete(aiMasks, edit)) return@LaunchedEffect
+        com.subhashh.lumen.data.edit.EditAiMasks.of(context, bitmap, edit, aiMasks)?.let { aiMasks = it }
+    }
+    DisposableEffect(Unit) {
+        onDispose { kotlinx.coroutines.CoroutineScope(Dispatchers.Default).launch { com.subhashh.lumen.data.edit.SkyModel.release() } }
     }
 
     /** The photo's brightness, for Auto and behind the curves. */
@@ -241,7 +265,7 @@ fun PhotoEditorScreen(
         saving = true
         scope.launch {
             val start = opening ?: EditOriginals.Opening(item, PhotoEdit(), hasOriginal = false)
-            val ok = if (replace) PhotoEditSaver.replace(context, item, edit, start) else PhotoEditSaver.saveCopy(context, item, edit, start.source)
+            val ok = if (replace) PhotoEditSaver.replace(context, item, edit, start, aiMasks) else PhotoEditSaver.saveCopy(context, item, edit, start.source, aiMasks)
             saving = false
             if (ok) {
                 onDone(context.getString(if (replace) R.string.editor_saved else R.string.editor_saved_copy))
@@ -317,15 +341,72 @@ fun PhotoEditorScreen(
                 else -> null
             },
             comparing = comparing,
+            mask = mask?.takeIf { it < edit.masks.size },
+            feathering = feathering,
+            onMask = {
+                mask = it
+                feathering = false
+                if (it != null) maskFlash++
+            },
+            onFeathering = {
+                feathering = true
+                mixing = false
+            },
+            onAddMask = add@{ area ->
+                val subjects = area == com.subhashh.lumen.data.edit.MaskArea.Subject || area == com.subhashh.lumen.data.edit.MaskArea.Background
+                if (subjects && !com.subhashh.lumen.ai.Cutout.available(context)) {
+                    android.widget.Toast.makeText(context, R.string.editor_mask_needs_cutout, android.widget.Toast.LENGTH_LONG).show()
+                    return@add
+                }
+                if (edit.masks.size >= com.subhashh.lumen.data.edit.EditMask.Max) return@add
+                if (area == com.subhashh.lumen.data.edit.MaskArea.Sky && !com.subhashh.lumen.data.edit.SkyModel.installed(context)) {
+                    if (skyDownload != null) return@add
+                    choices = listOf(
+                        EditorChoice(context.getString(R.string.editor_sky_download)) {
+                            choices = null
+                            skyDownload = 0f
+                            scope.launch {
+                                val mirror = if (LumenPrefs(context).modelMirror) "https://hf-mirror.com" else null
+                                val got = runCatching { com.subhashh.lumen.data.edit.SkyModel.download(context, mirror) { skyDownload = it } }
+                                got.exceptionOrNull()?.let { android.util.Log.w("LumenSky", "Download failed", it) }
+                                skyDownload = null
+                                if (got.isSuccess) {
+                                    // Added now; the mask is made by the effect above.
+                                    val index = edit.masks.size
+                                    if (index < com.subhashh.lumen.data.edit.EditMask.Max) {
+                                        change(edit.copy(masks = edit.masks + com.subhashh.lumen.data.edit.EditMask(area)), false)
+                                        mask = index
+                                        feathering = false
+                                        if (adjusting !in com.subhashh.lumen.data.edit.MaskAdjustments) adjusting = Adjustment.Exposure
+                                        maskFlash++
+                                    }
+                                } else {
+                                    android.widget.Toast.makeText(context, R.string.editor_sky_failed, android.widget.Toast.LENGTH_SHORT).show()
+                                }
+                            }
+                        },
+                        EditorChoice(context.getString(R.string.common_not_now), Color.White.copy(alpha = 0.7f)) { choices = null },
+                    )
+                    return@add
+                }
+                val index = edit.masks.size
+                change(edit.copy(masks = edit.masks + com.subhashh.lumen.data.edit.EditMask(area)), false)
+                mask = index
+                feathering = false
+                if (adjusting !in com.subhashh.lumen.data.edit.MaskAdjustments) adjusting = Adjustment.Exposure
+                maskFlash++
+            },
             change = change,
             onTool = { picked ->
                 tool = picked
                 mixing = false
+                feathering = false
                 picked.adjustments.firstOrNull()?.let { if (adjusting !in picked.adjustments) adjusting = it }
             },
             onAdjusting = {
                 adjusting = it
                 mixing = false
+                feathering = false
             },
             onMixing = { mixing = true },
             onBand = { band = it },
@@ -445,6 +526,14 @@ fun PhotoEditorScreen(
                 onCrop = ui.onCrop,
                 forceOriginal = comparing,
                 modifier = modifier,
+                openMask = if (tool == EditorTool.Masks) ui.mask else null,
+                maskFlash = maskFlash,
+                aiMasks = aiMasks,
+                onMaskArea = { index, area ->
+                    edit.masks.getOrNull(index)?.let { m ->
+                        change(edit.copy(masks = edit.masks.toMutableList().also { it[index] = m.copy(area = area) }), true)
+                    }
+                },
             )
         }
         androidx.compose.runtime.CompositionLocalProvider(LocalEditorLooks provides looks) {
@@ -472,6 +561,7 @@ fun PhotoEditorScreen(
         EditorChoices(choices, onDismiss = { choices = null })
         if (saving) EditorBusy(stringResource(R.string.editor_saving))
         autoDownload?.let { EditorBusy(stringResource(R.string.editor_smart_auto_downloading), progress = it) }
+        skyDownload?.let { EditorBusy(stringResource(R.string.editor_sky_downloading), progress = it) }
     }
 }
 
@@ -489,6 +579,13 @@ private fun EditPreview(
     /** A compare button is held: show the original. */
     forceOriginal: Boolean = false,
     modifier: Modifier = Modifier,
+    /** The mask being edited under Masks (an index into the edit's masks): its handles are shown. */
+    openMask: Int? = null,
+    /** Changes to show the open mask in red for a moment. */
+    maskFlash: Int = 0,
+    aiMasks: com.subhashh.lumen.data.edit.AiMasks? = null,
+    /** A radial or linear mask's handles were dragged: its new area. */
+    onMaskArea: (Int, com.subhashh.lumen.data.edit.MaskArea) -> Unit = { _, _ -> },
 ) {
     // Holding the photo (outside Crop) shows the original until the finger lifts.
     var comparing by remember { mutableStateOf(false) }
@@ -501,6 +598,20 @@ private fun EditPreview(
     val gpu = remember(bitmap) { GlPreview(bitmap) }
     DisposableEffect(gpu) { onDispose { gpu.release() } }
     val gpuFailed by gpu.failed.collectAsState()
+    LaunchedEffect(gpu, aiMasks) { gpu.setAiMasks(aiMasks) }
+    // The open mask in red: while its handles are dragged, and for a moment after it's opened.
+    var placing by remember { mutableStateOf(false) }
+    var flashing by remember { mutableStateOf(false) }
+    LaunchedEffect(maskFlash) {
+        if (maskFlash == 0) return@LaunchedEffect
+        flashing = true
+        kotlinx.coroutines.delay(MaskFlashMs)
+        flashing = false
+    }
+    val currentOpenMask by rememberUpdatedState(openMask)
+    val currentOnMaskArea by rememberUpdatedState(onMaskArea)
+    // Upright photo fractions to the screen, as last drawn (the handles' gestures read it).
+    val photoToScreen = remember { arrayOfNulls<Affine>(1) }
     val currentEdit by rememberUpdatedState(edit)
     val currentAspect by rememberUpdatedState(aspect)
     val currentOnCrop by rememberUpdatedState(onCrop)
@@ -567,6 +678,30 @@ private fun EditPreview(
                     // once zoomed in, and a double tap zooms in or back out.
                     awaitEachGesture {
                         val down = awaitFirstDown(requireUnconsumed = false)
+                        // On a mask's handle: drag it (and show the mask) instead.
+                        val index = currentOpenMask
+                        val toScreen = photoToScreen[0]
+                        val grabbed = if (index != null && toScreen != null) {
+                            currentEdit.masks.getOrNull(index)?.let { m ->
+                                MaskHandles.grab(m.area, down.position, toScreen, bitmap.width, bitmap.height, HandleReach.toPx())
+                            }
+                        } else null
+                        if (grabbed != null && index != null && toScreen != null) {
+                            placing = true
+                            down.consume()
+                            val toPhoto = toScreen.inverted()
+                            while (true) {
+                                val event = awaitPointerEvent()
+                                val change = event.changes.firstOrNull { it.id == down.id } ?: break
+                                if (!change.pressed) break
+                                val area = currentEdit.masks.getOrNull(index)?.area ?: break
+                                val moved = MaskHandles.drag(area, grabbed, change.position, change.previousPosition, toPhoto, bitmap.width, bitmap.height)
+                                if (moved != area) currentOnMaskArea(index, moved)
+                                change.consume()
+                            }
+                            placing = false
+                            return@awaitEachGesture
+                        }
                         comparing = true
                         var moved = false
                         var travel = Offset.Zero
@@ -667,8 +802,20 @@ private fun EditPreview(
                         box = floatArrayOf(box.left, box.top, box.width, box.height),
                         imageDiag = kotlin.math.hypot(bitmap.width.toFloat(), bitmap.height.toFloat()),
                         finished = !cropping,
+                        sourceToPhoto = Affine.Identity.scaled(1.0 / bitmap.width, 1.0 / bitmap.height),
+                        photoShape = MaskHandles.shape(bitmap.width, bitmap.height),
+                        showMask = if (!cropping && !showOriginal && (placing || flashing)) openMask ?: -1 else -1,
                     ),
                 )
+            }
+            // The open mask's handles, over the photo.
+            val toScreen = Affine.of(shown, bitmap.width.toDouble(), bitmap.height.toDouble(), region, box.width.toDouble(), box.height.toDouble())
+                .translated(box.left.toDouble(), box.top.toDouble())
+                .let { Affine.Identity.scaled(bitmap.width.toDouble(), bitmap.height.toDouble()).then(it) }
+            photoToScreen[0] = toScreen
+            val open = openMask?.takeIf { !cropping && !showOriginal }?.let { edit.masks.getOrNull(it) }
+            if (open != null) clipRect(box.left, box.top, box.right, box.bottom) {
+                with(MaskHandles) { drawHandles(open.area, toScreen, bitmap.width, bitmap.height) }
             }
             if (cropping) drawCropBox(box, cropBox(box, edit.crop), grid = dragging)
         }
@@ -1026,3 +1173,6 @@ private val PreviewPadding = 20.dp
 
 /** How far from a corner or side of the crop box a touch still grabs it. */
 private val HandleReach = 26.dp
+
+/** How long a just-opened mask shows in red. */
+private const val MaskFlashMs = 1200L

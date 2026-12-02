@@ -22,6 +22,7 @@ internal enum class EditorTool(@StringRes val label: Int, val adjustments: List<
     Curves(R.string.editor_group_curves, emptyList()),
     Detail(R.string.editor_group_detail, AdjustGroup.Detail.adjustments),
     Effects(R.string.editor_group_effects, AdjustGroup.Effects.adjustments),
+    Masks(R.string.editor_masks, com.subhashh.lumen.data.edit.MaskAdjustments),
     Filters(R.string.editor_filters, emptyList());
 
     val icon: ImageVector
@@ -33,6 +34,7 @@ internal enum class EditorTool(@StringRes val label: Int, val adjustments: List<
             Curves -> EditorIcons.Curves
             Detail -> EditorIcons.Detail
             Effects -> EditorIcons.Effects
+            Masks -> EditorIcons.Masks
             Filters -> EditorIcons.Filters
         }
 
@@ -69,6 +71,14 @@ internal class EditorUi(
     val resetLabel: String?,
     /** The original is shown (a compare button is held). */
     val comparing: Boolean,
+    /** The mask open under Masks (an index into the edit's masks), or null. */
+    val mask: Int?,
+    /** The open radial mask's feather is pointed at (instead of a slider). */
+    val feathering: Boolean,
+    val onMask: (Int?) -> Unit,
+    val onFeathering: () -> Unit,
+    /** Adds a mask over [area] and opens it. */
+    val onAddMask: (com.subhashh.lumen.data.edit.MaskArea) -> Unit,
     val change: (PhotoEdit, Boolean) -> Unit,
     val onTool: (EditorTool) -> Unit,
     val onAdjusting: (Adjustment) -> Unit,

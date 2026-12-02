@@ -87,6 +87,12 @@ class GlPreview(private val picture: Bitmap) {
         texture.release()
     }
 
+    /** The photo's model masks for Subject, Background and Sky masks (null: none yet). */
+    fun setAiMasks(masks: com.subhashh.lumen.data.edit.AiMasks?) {
+        post { program?.setAiMasks(masks) }
+        drawSoon()
+    }
+
     /** Shows [frame] (target pixels are the surface's). */
     fun show(frame: EditProgram.Frame) {
         latest.set(frame)

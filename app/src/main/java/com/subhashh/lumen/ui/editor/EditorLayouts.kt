@@ -134,6 +134,8 @@ private fun PhoneGlassTool(ui: EditorUi, backdrop: Backdrop) {
                 CurveBox(ui, Modifier.padding(top = 12.dp))
             }
             else -> {
+                if (ui.tool == EditorTool.Masks) MaskBar(ui)
+                if (ui.tool != EditorTool.Masks || ui.openMask() != null) {
                 val value = ui.currentValue()
                 Text(
                     ui.currentName().uppercase(), color = Color.White.copy(alpha = 0.72f),
@@ -146,6 +148,7 @@ private fun PhoneGlassTool(ui: EditorUi, backdrop: Backdrop) {
                 }
                 DialRow(ui.dials(), backdrop, Modifier.padding(top = 10.dp))
                 Ruler(value, ui.currentMin(), 1f, { ui.setCurrent(it) }, Modifier.padding(horizontal = 16.dp, vertical = 4.dp))
+                }
             }
         }
     }
@@ -276,7 +279,8 @@ internal fun WideGlassEditor(ui: EditorUi, photo: @Composable (Modifier) -> Unit
                         .padding(horizontal = 20.dp, vertical = 16.dp),
                     verticalArrangement = Arrangement.spacedBy(16.dp),
                 ) {
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                    // Ten tools are wider than the panel: the row scrolls.
+                    Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                         for (tool in EditorTool.entries) {
                             val chosen = tool == ui.tool
                             val label = stringResource(tool.label)
@@ -367,24 +371,33 @@ private fun MaterialPhoneTool(ui: EditorUi) {
             CurveBox(ui)
         }
         else -> {
+            if (ui.tool == EditorTool.Masks) MaskBar(ui)
+            if (ui.tool != EditorTool.Masks || ui.openMask() != null) {
             ChipRow {
                 val auto = ui.onAuto
                 if (ui.tool == EditorTool.Light && auto != null) EditorChip(stringResource(R.string.editor_auto), selected = false, onClick = auto)
                 for (adjustment in ui.tool.adjustments) {
                     EditorChip(
                         stringResource(adjustmentLabel(adjustment)),
-                        selected = !ui.mixing && adjustment == ui.adjusting,
+                        selected = !ui.mixing && !ui.feathering && adjustment == ui.adjusting,
                         onClick = { ui.onAdjusting(adjustment) },
-                        detail = amountText((ui.edit.level(adjustment) * 100).toInt()),
+                        detail = amountText((ui.level(adjustment) * 100).toInt()),
                     )
                 }
                 if (ui.tool == EditorTool.Colour) EditorChip(stringResource(R.string.editor_group_mixer), selected = ui.mixing, onClick = ui.onMixing)
+                (ui.openMask()?.area as? com.subhashh.lumen.data.edit.MaskArea.Radial)?.let { radial ->
+                    EditorChip(
+                        stringResource(R.string.editor_mask_feather), selected = ui.feathering, onClick = ui.onFeathering,
+                        detail = (radial.feather * 100).toInt().toString(),
+                    )
+                }
             }
             if (ui.mixing) {
                 SwatchRow(ui.band, ui.onBand, Modifier.padding(horizontal = 20.dp))
                 SegmentedRow(MixerChannel.entries, ui.mixerChannel, { stringResource(mixerLabel(it)) }, ui.onMixerChannel, Modifier.padding(horizontal = 16.dp))
             }
             EditorSlider(value = ui.currentValue(), onValueChange = { ui.setCurrent(it) }, min = ui.currentMin(), modifier = Modifier.padding(horizontal = 20.dp))
+            }
         }
     }
 }
@@ -475,7 +488,7 @@ internal fun WideMaterialEditor(ui: EditorUi, photo: @Composable (Modifier) -> U
                 WideToolContent(ui, Modifier.weight(1f))
             }
             Column(
-                Modifier.width(88.dp).padding(top = 8.dp),
+                Modifier.width(88.dp).verticalScroll(rememberScrollState()).padding(top = 8.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.spacedBy(14.dp),
             ) {
@@ -574,10 +587,21 @@ private fun WideToolContent(ui: EditorUi, modifier: Modifier = Modifier) {
                 CurveBox(ui, height = 300.dp, side = 0.dp)
             }
             else -> {
-                for (adjustment in ui.tool.adjustments) {
+                if (ui.tool == EditorTool.Masks) MaskBar(ui)
+                val masking = ui.tool == EditorTool.Masks
+                if (!masking || ui.openMask() != null) for (adjustment in ui.tool.adjustments) {
                     LabeledSlider(
-                        stringResource(adjustmentLabel(adjustment)), ui.edit.level(adjustment), adjustment.min,
-                        onChange = { ui.change(ui.edit.with(adjustment, it), true) },
+                        stringResource(adjustmentLabel(adjustment)), ui.level(adjustment), adjustment.min,
+                        onChange = { ui.setLevel(adjustment, it) },
+                    )
+                }
+                val index = ui.mask
+                (ui.openMask()?.area as? com.subhashh.lumen.data.edit.MaskArea.Radial)?.let { radial ->
+                    LabeledSlider(
+                        stringResource(R.string.editor_mask_feather), radial.feather, 0f,
+                        onChange = { value ->
+                            if (index != null) ui.change(ui.edit.copy(masks = ui.edit.masks.toMutableList().also { it[index] = it[index].copy(area = radial.copy(feather = value)) }), true)
+                        },
                     )
                 }
                 if (ui.tool == EditorTool.Colour) {

@@ -80,12 +80,43 @@ internal fun shownValue(value: Float, signed: Boolean = true): String {
     return if (amount > 0 && signed) "+$amount" else "$amount"
 }
 
-/** The value now pointed at: a slider's, or the mixer's for the open band and channel. */
-internal fun EditorUi.currentValue(): Float = if (mixing) edit.level(MixerKey(band, mixerChannel)) else edit.level(adjusting)
+/** The mask open under Masks, if any. */
+internal fun EditorUi.openMask(): com.subhashh.lumen.data.edit.EditMask? =
+    if (tool == EditorTool.Masks) mask?.let { edit.masks.getOrNull(it) } else null
+
+/** A slider's value: the open mask's under Masks, else the whole photo's. */
+internal fun EditorUi.level(adjustment: Adjustment): Float = openMask()?.level(adjustment) ?: edit.level(adjustment)
+
+/** Sets a slider (see [level]); [continuous]: part of a drag. */
+internal fun EditorUi.setLevel(adjustment: Adjustment, value: Float, continuous: Boolean = true) {
+    val open = openMask()
+    val index = mask
+    if (open != null && index != null) {
+        change(edit.copy(masks = edit.masks.toMutableList().also { it[index] = open.with(adjustment, value) }), continuous)
+    } else {
+        change(edit.with(adjustment, value), continuous)
+    }
+}
+
+/** The open radial mask's feather, while it's pointed at. */
+private fun EditorUi.feather(): com.subhashh.lumen.data.edit.MaskArea.Radial? =
+    if (feathering) openMask()?.area as? com.subhashh.lumen.data.edit.MaskArea.Radial else null
+
+/** The value now pointed at: a slider's, the mixer's for the open band and channel, or a mask's feather. */
+internal fun EditorUi.currentValue(): Float = feather()?.feather ?: if (mixing) edit.level(MixerKey(band, mixerChannel)) else level(adjusting)
 
 /** Changes the value now pointed at (see [currentValue]). */
-internal fun EditorUi.setCurrent(value: Float) =
-    change(if (mixing) edit.with(MixerKey(band, mixerChannel), value) else edit.with(adjusting, value), true)
+internal fun EditorUi.setCurrent(value: Float) {
+    val radial = feather()
+    val index = mask
+    val open = openMask()
+    when {
+        radial != null && index != null && open != null ->
+            change(edit.copy(masks = edit.masks.toMutableList().also { it[index] = open.copy(area = radial.copy(feather = value.coerceIn(0f, 1f))) }), true)
+        mixing -> change(edit.with(MixerKey(band, mixerChannel), value), true)
+        else -> setLevel(adjusting, value)
+    }
+}
 
 // --- Liquid Glass, phone ---------------------------------------------------------------------
 
@@ -297,19 +328,24 @@ internal fun EditorUi.dials(): List<Dial> = buildList {
     for (adjustment in tool.adjustments) {
         add(
             Dial(
-                EditorIcons.of(adjustment), stringResource(adjustmentLabel(adjustment)), edit.level(adjustment),
-                selected = !mixing && adjustment == adjusting, onClick = { onAdjusting(adjustment) },
+                EditorIcons.of(adjustment), stringResource(adjustmentLabel(adjustment)), level(adjustment),
+                selected = !mixing && !feathering && adjustment == adjusting, onClick = { onAdjusting(adjustment) },
             ),
         )
     }
     if (tool == EditorTool.Colour) add(Dial(EditorIcons.Mixer, stringResource(R.string.editor_group_mixer), null, mixing, onMixing))
+    (openMask()?.area as? com.subhashh.lumen.data.edit.MaskArea.Radial)?.let { radial ->
+        add(Dial(EditorIcons.Feather, stringResource(R.string.editor_mask_feather), radial.feather, feathering, onFeathering))
+    }
 }
 
 /** What the phone shows over the ruler: the slider's name in capitals and its amount. */
 @Composable
-internal fun EditorUi.currentName(): String =
-    if (mixing) stringResource(bandLabel(band)) + " · " + stringResource(mixerLabel(mixerChannel))
-    else stringResource(adjustmentLabel(adjusting))
+internal fun EditorUi.currentName(): String = when {
+    feather() != null -> stringResource(R.string.editor_mask_feather)
+    mixing -> stringResource(bandLabel(band)) + " · " + stringResource(mixerLabel(mixerChannel))
+    else -> stringResource(adjustmentLabel(adjusting))
+}
 
 /** The slider's lowest value for what's pointed at. */
-internal fun EditorUi.currentMin(): Float = if (mixing) -1f else adjusting.min
+internal fun EditorUi.currentMin(): Float = if (feather() != null) 0f else if (mixing) -1f else adjusting.min

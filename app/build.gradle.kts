@@ -343,6 +343,8 @@ dependencies {
 
     // Smart Search, text, faces and subtitles: Lumen AI (Maven Central, or ../lumen-ai: see settings.gradle.kts).
     implementation(libs.lumen.ai)
+    // The editor's Sky mask runs on LiteRT itself (already in the APK through Lumen AI).
+    implementation(libs.litert) { exclude(group = "com.google.android.play") }
     // The Lab drives LiteRT directly for its head-to-heads.
     if (hasLab) {
         debugImplementation(libs.litert) { exclude(group = "com.google.android.play") }

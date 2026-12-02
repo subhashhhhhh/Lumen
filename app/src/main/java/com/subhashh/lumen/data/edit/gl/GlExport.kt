@@ -15,7 +15,10 @@ import android.util.Log
 import androidx.annotation.RequiresApi
 import androidx.exifinterface.media.ExifInterface
 import com.subhashh.lumen.data.MediaItem
+import com.subhashh.lumen.data.edit.AiMasks
+import com.subhashh.lumen.data.edit.EditAiMasks
 import com.subhashh.lumen.data.edit.EditColor
+import com.subhashh.lumen.data.edit.MaskUniforms
 import com.subhashh.lumen.data.edit.Padding
 import com.subhashh.lumen.data.edit.PaddingBackdrop
 import com.subhashh.lumen.data.edit.PhotoEdit
@@ -39,8 +42,10 @@ object GlExport {
      * [item] with [edit], ready to compress, with its Ultra HDR gain map attached where it has one.
      * Throws if the GPU path can't do it; the caller then uses the CPU renderer.
      */
-    suspend fun render(context: Context, item: MediaItem, edit: PhotoEdit): Bitmap {
+    suspend fun render(context: Context, item: MediaItem, edit: PhotoEdit, ai: AiMasks? = null): Bitmap {
         val budget = pixelBudget(context)
+        // The masks' model masks: the editor's own (the same the preview showed), else made now.
+        val masks = ai ?: EditAiMasks.of(context, item, edit)
         // Fit's fill, from a small copy drawn on the CPU, as the preview makes it.
         val backdrop = if (edit.padding == null) null else {
             val small = PhotoEditSaver.decode(context, item, PaddingBackdrop.SourceSide)
@@ -49,7 +54,7 @@ object GlExport {
         EditSource.open(context, item).use { source ->
             val gl = GlThread.open("LumenEditExport")
             try {
-                val out = gl.run { renderTiles(source, edit, budget, backdrop) }
+                val out = gl.run { renderTiles(source, edit, budget, backdrop, masks) }
                 // Not with Fit: the fill around the photo has no HDR brightness to carry.
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE && edit.padding == null) {
                     runCatching { source.gainmap(edit, out.width, out.height) }
@@ -63,9 +68,11 @@ object GlExport {
         }
     }
 
-    private fun renderTiles(source: EditSource, edit: PhotoEdit, budget: Long, backdrop: PaddingBackdrop?): Bitmap {
+    private fun renderTiles(source: EditSource, edit: PhotoEdit, budget: Long, backdrop: PaddingBackdrop?, ai: AiMasks?): Bitmap {
         val program = EditProgram()
         try {
+            program.setAiMasks(ai)
+            val maskUniforms = MaskUniforms.of(edit.masks)
             val maxTexture = EditProgram.maxTextureSize()
             val tileSize = min(TileSize, maxTexture)
             val uprightWidth = source.uprightWidth.toDouble()
@@ -86,6 +93,9 @@ object GlExport {
             val colors = EditColor.params(edit)
             val box = floatArrayOf(0f, 0f, width.toFloat(), height.toFloat())
             val diagonal = kotlin.math.hypot(uprightWidth, uprightHeight)
+            val longest = max(uprightWidth, uprightHeight)
+            val photoShape = floatArrayOf((uprightWidth / longest).toFloat(), (uprightHeight / longest).toFloat())
+            val rawToPhoto = source.toUpright.scaled(1.0 / uprightWidth, 1.0 / uprightHeight)
             // Clarity and noise reduction read neighbours this far away (stored pixels).
             val reach = max(kotlin.math.ceil(EditProgram.Frame.reach(edit) * diagonal).toInt(), EditProgram.Frame.minReach(edit))
 
@@ -118,6 +128,9 @@ object GlExport {
                         imageDiag = (diagonal / sample).toFloat(),
                         finished = true,
                         texOrigin = floatArrayOf(region.left.toFloat() / sample, region.top.toFloat() / sample),
+                        sourceToPhoto = decodedToRaw.then(rawToPhoto),
+                        photoShape = photoShape,
+                        masks = maskUniforms,
                     )
                     val drawn = program.drawToBitmap(texture, frame, tile.width, tile.height)
                     canvas.drawBitmap(drawn, (layout.left + tile.left).toFloat(), (layout.top + tile.top).toFloat(), null)

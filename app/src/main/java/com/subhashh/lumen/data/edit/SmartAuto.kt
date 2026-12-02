@@ -3,15 +3,9 @@ package com.subhashh.lumen.data.edit
 import android.content.Context
 import android.graphics.Bitmap
 import android.util.Log
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
 import java.io.File
-import java.io.FileOutputStream
-import java.net.HttpURLConnection
-import java.net.URL
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
-import java.security.MessageDigest
 
 /**
  * The editor's Auto: HDRNet (Gharbi et al., SIGGRAPH 2017; Google's pretrained "expert C" weights,
@@ -42,39 +36,8 @@ object SmartAuto {
      * Downloads the weights (about 2 MB), checks their SHA-256 and keeps them. [onProgress] gets
      * 0 to 1. Throws on failure; nothing half-written is left.
      */
-    suspend fun download(context: Context, mirror: String?, onProgress: (Float) -> Unit = {}) = withContext(Dispatchers.IO) {
-        val target = file(context)
-        target.parentFile?.mkdirs()
-        val part = File(target.path + ".part")
-        try {
-            val connection = URL(url(mirror)).openConnection() as HttpURLConnection
-            connection.connectTimeout = 15_000
-            connection.readTimeout = 30_000
-            connection.setRequestProperty("User-Agent", "Lumen")
-            check(connection.responseCode == 200) { "HTTP ${connection.responseCode}" }
-            val digest = MessageDigest.getInstance("SHA-256")
-            var done = 0L
-            connection.inputStream.use { input ->
-                FileOutputStream(part).use { out ->
-                    val buffer = ByteArray(64 * 1024)
-                    while (true) {
-                        val n = input.read(buffer)
-                        if (n < 0) break
-                        out.write(buffer, 0, n)
-                        digest.update(buffer, 0, n)
-                        done += n
-                        onProgress((done.toFloat() / Bytes).coerceAtMost(1f))
-                    }
-                    out.fd.sync()
-                }
-            }
-            val sha = digest.digest().joinToString("") { "%02x".format(it) }
-            check(sha == Sha256) { "Checksum mismatch" }
-            check(part.renameTo(target)) { "Couldn't keep the download" }
-        } finally {
-            part.delete()
-        }
-    }
+    suspend fun download(context: Context, mirror: String?, onProgress: (Float) -> Unit = {}) =
+        PinnedDownload.fetch(url(mirror), file(context), Sha256, Bytes, onProgress)
 
     fun remove(context: Context) {
         file(context).parentFile?.deleteRecursively()
