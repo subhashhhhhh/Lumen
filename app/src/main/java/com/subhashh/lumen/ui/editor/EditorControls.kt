@@ -37,6 +37,7 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
@@ -241,7 +242,7 @@ internal fun EditorTile(
     val shape = RoundedCornerShape(if (Lumen.material) 20.dp else 16.dp)
     val ink = if (selected) EditorOnChosen else Color.White
     Column(
-        Modifier.width(72.dp).pressable(onClick, pressedScale = 0.94f, shape = shape),
+        Modifier.widthIn(min = 72.dp).pressable(onClick, pressedScale = 0.94f, shape = shape),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(6.dp),
     ) {
