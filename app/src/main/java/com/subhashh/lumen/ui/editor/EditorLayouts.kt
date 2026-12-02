@@ -27,6 +27,7 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -122,7 +123,7 @@ private fun PhoneGlassTool(ui: EditorUi, backdrop: Backdrop) {
     Column(Modifier.fillMaxWidth().padding(top = 8.dp), horizontalAlignment = Alignment.CenterHorizontally) {
         when (ui.tool) {
             EditorTool.Crop -> Box(Modifier.height(132.dp), contentAlignment = Alignment.Center) { CropControls(ui) }
-            EditorTool.Filters -> Box(Modifier.height(132.dp), contentAlignment = Alignment.Center) { FilterPanel(ui.bitmap, ui.edit) { ui.change(it, false) } }
+            EditorTool.Filters -> Box(Modifier.heightIn(min = 132.dp), contentAlignment = Alignment.Center) { FilterPanel(ui.bitmap, ui.edit, ui.change) }
             EditorTool.Curves -> {
                 ChipRow {
                     for (channel in CurveChannel.entries) {
@@ -358,7 +359,7 @@ internal fun PhoneMaterialEditor(ui: EditorUi, photo: @Composable (Modifier) -> 
 private fun MaterialPhoneTool(ui: EditorUi) {
     when (ui.tool) {
         EditorTool.Crop -> CropControls(ui)
-        EditorTool.Filters -> FilterPanel(ui.bitmap, ui.edit) { ui.change(it, false) }
+        EditorTool.Filters -> FilterPanel(ui.bitmap, ui.edit, ui.change)
         EditorTool.Curves -> {
             SegmentedRow(CurveChannel.entries, ui.curveChannel, { stringResource(curveLabel(it)) }, ui.onCurveChannel, Modifier.padding(horizontal = 16.dp))
             CurveBox(ui)
@@ -556,7 +557,7 @@ private fun WideToolContent(ui: EditorUi, modifier: Modifier = Modifier) {
     Column(modifier.fillMaxWidth().verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(18.dp)) {
         when (ui.tool) {
             EditorTool.Crop -> CropControls(ui)
-            EditorTool.Filters -> FilterPanel(ui.bitmap, ui.edit) { ui.change(it, false) }
+            EditorTool.Filters -> FilterPanel(ui.bitmap, ui.edit, ui.change)
             EditorTool.Curves -> {
                 if (com.subhashh.lumen.ui.theme.Lumen.material) {
                     SegmentedRow(CurveChannel.entries, ui.curveChannel, { stringResource(curveLabel(it)) }, ui.onCurveChannel)

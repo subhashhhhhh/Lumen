@@ -683,8 +683,6 @@
     <string name="editor_vignette">晕影</string>
     <string name="editor_filter_none">原图</string>
     <string name="editor_filter_vivid">鲜艳</string>
-    <string name="editor_filter_warm">暖色</string>
-    <string name="editor_filter_cool">冷色</string>
     <string name="editor_filter_fade">褪色</string>
     <string name="editor_filter_mono">黑白</string>
     <string name="editor_filter_noir">黑白高对比</string>

@@ -1103,8 +1103,6 @@
     <string name="editor_vignette">Виньетка</string>
     <string name="editor_filter_none">Оригинал</string>
     <string name="editor_filter_vivid">Яркий</string>
-    <string name="editor_filter_warm">Тёплый</string>
-    <string name="editor_filter_cool">Холодный</string>
     <string name="editor_filter_fade">Выцветший</string>
     <string name="editor_filter_mono">Ч/б</string>
     <string name="editor_filter_noir">Нуар</string>

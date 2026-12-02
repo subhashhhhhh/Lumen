@@ -49,6 +49,10 @@ class EditProgram {
     private val uGrain = uniform("uGrain")
     private var curveTexture = 0
     private var curveTables: Array<FloatArray>? = null
+    private val uLook = uniform("uLook")
+    private val uLookStrength = uniform("uLookStrength")
+    private var lookTexture = 0
+    private var lookTable: FloatArray? = null
 
     /** A picture in GPU memory. [release] it when done. */
     class Texture(val id: Int, val width: Int, val height: Int) {
@@ -186,6 +190,14 @@ class EditProgram {
         }
         GLES30.glUniform1f(uUseColor, if (matrix != null) 1f else 0f)
         GLES30.glUniform1f(uVignette, frame.vignette)
+        // Always on its own unit: a 3D sampler left on the photo's unit makes every draw fail.
+        GLES30.glUniform1i(uLook, 2)
+        val look = colors.look
+        GLES30.glUniform1f(uLookStrength, if (look != null) colors.lookStrength else 0f)
+        if (look != null) {
+            bindLook(look)
+            GLES30.glActiveTexture(GLES30.GL_TEXTURE0)
+        }
         GLES30.glEnableVertexAttribArray(position)
         GLES30.glVertexAttribPointer(position, 2, GLES30.GL_FLOAT, false, 0, quad)
         GLES30.glDrawArrays(GLES30.GL_TRIANGLE_STRIP, 0, 4)
@@ -264,6 +276,33 @@ class EditProgram {
     fun release() {
         GLES30.glDeleteProgram(program)
         if (curveTexture != 0) GLES30.glDeleteTextures(1, intArrayOf(curveTexture), 0)
+        if (lookTexture != 0) GLES30.glDeleteTextures(1, intArrayOf(lookTexture), 0)
+    }
+
+    /** The filter's table as a half-float 3D texture on unit 2, uploaded once per filter. */
+    private fun bindLook(table: FloatArray) {
+        GLES30.glActiveTexture(GLES30.GL_TEXTURE2)
+        if (lookTexture == 0) lookTexture = IntArray(1).also { GLES30.glGenTextures(1, it, 0) }[0]
+        GLES30.glBindTexture(GLES30.GL_TEXTURE_3D, lookTexture)
+        if (lookTable === table) return
+        val n = com.subhashh.lumen.data.edit.Looks.Size
+        val buffer = ByteBuffer.allocateDirect(n * n * n * 4 * 2).order(ByteOrder.nativeOrder())
+        for (k in 0 until n * n * n) {
+            buffer.putShort(android.util.Half.toHalf(table[k * 3]))
+            buffer.putShort(android.util.Half.toHalf(table[k * 3 + 1]))
+            buffer.putShort(android.util.Half.toHalf(table[k * 3 + 2]))
+            buffer.putShort(android.util.Half.toHalf(1f))
+        }
+        buffer.position(0)
+        GLES30.glPixelStorei(GLES30.GL_UNPACK_ALIGNMENT, 4)
+        GLES30.glTexImage3D(GLES30.GL_TEXTURE_3D, 0, GLES30.GL_RGBA16F, n, n, n, 0, GLES30.GL_RGBA, GLES30.GL_HALF_FLOAT, buffer)
+        GLES30.glTexParameteri(GLES30.GL_TEXTURE_3D, GLES30.GL_TEXTURE_MIN_FILTER, GLES30.GL_LINEAR)
+        GLES30.glTexParameteri(GLES30.GL_TEXTURE_3D, GLES30.GL_TEXTURE_MAG_FILTER, GLES30.GL_LINEAR)
+        GLES30.glTexParameteri(GLES30.GL_TEXTURE_3D, GLES30.GL_TEXTURE_WRAP_S, GLES30.GL_CLAMP_TO_EDGE)
+        GLES30.glTexParameteri(GLES30.GL_TEXTURE_3D, GLES30.GL_TEXTURE_WRAP_T, GLES30.GL_CLAMP_TO_EDGE)
+        GLES30.glTexParameteri(GLES30.GL_TEXTURE_3D, GLES30.GL_TEXTURE_WRAP_R, GLES30.GL_CLAMP_TO_EDGE)
+        lookTable = table
+        checkGl("look")
     }
 
     private fun uniform(name: String) = GLES30.glGetUniformLocation(program, name)
@@ -344,6 +383,8 @@ uniform vec4 uDetail;           // clarity, texture, sharpen, noise reduction
 uniform float uImageDiag;       // the whole picture's diagonal, in source pixels
 uniform vec2 uTexOrigin;        // the source texture's place in the whole picture
 uniform vec2 uGrain;            // amount, size
+uniform highp sampler3D uLook;  // the filter's colour table
+uniform float uLookStrength;    // 0 = no filter
 out vec4 fragColor;
 
 const vec3 Rec709 = vec3(0.2126, 0.7152, 0.0722);
@@ -510,6 +551,12 @@ void main() {
         a = m.a;
     }
     s = clamp(s, 0.0, 1.0);
+
+    if (uLookStrength > 0.0) {
+        // Entry centres: 0 and 1 land on the table's first and last entries.
+        vec3 at = s * (32.0 / 33.0) + 0.5 / 33.0;
+        s = mix(s, texture(uLook, at).rgb, uLookStrength);
+    }
 
     if (uVignette > 0.0) {
         vec2 centre = uBox.xy + uBox.zw * 0.5;

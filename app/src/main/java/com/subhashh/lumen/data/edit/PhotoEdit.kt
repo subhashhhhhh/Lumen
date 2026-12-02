@@ -27,6 +27,8 @@ data class PhotoEdit(
     /** Only the ones that were moved. */
     val adjustments: Map<Adjustment, Float> = emptyMap(),
     val filter: PhotoFilter = PhotoFilter.None,
+    /** How much of the filter, 0 to 1. */
+    val filterStrength: Float = 1f,
     /** Colour Mixer: hue, saturation and luminance per colour band, -1 to 1; only the moved ones. */
     val mixer: Map<MixerKey, Float> = emptyMap(),
     /** Point curves per channel, sorted by x; a channel left straight isn't here. */
@@ -96,23 +98,32 @@ data class PhotoEdit(
     /**
      * The look's colour change as a 4×5 matrix (Android's layout: red, green, blue and alpha rows,
      * the fifth column added on a 0–255 scale), applied after the sliders, curves and mixer
-     * ([EditColor]); null when there's none. Only the filter and the older Brightness slider.
+     * ([EditColor]); null when there's none. Only the older Brightness slider now; filters are
+     * colour tables ([Looks]).
      */
     fun colorMatrix(): FloatArray? {
-        if (filter == PhotoFilter.None && Adjustment.entries.none { it.inMatrix && level(it) != 0f }) return null
+        if (Adjustment.entries.none { it.inMatrix && level(it) != 0f }) return null
         var matrix = Identity
         fun then(next: FloatArray) { matrix = concat(next, matrix) }
         level(Adjustment.Brightness).let { if (it != 0f) then(offset(it * 64f)) }
-        filter.matrix?.let(::then)
         return matrix
     }
+
+    /** Only the colours: no turn, flip, straightening or crop (for presets and pasting onto other photos). */
+    fun colorsOnly(): PhotoEdit = PhotoEdit(adjustments = adjustments, filter = filter, filterStrength = filterStrength, mixer = mixer, curves = curves)
+
+    /** [other]'s colours on this edit's geometry. */
+    fun withColorsOf(other: PhotoEdit): PhotoEdit = copy(
+        adjustments = other.adjustments, filter = other.filter, filterStrength = other.filterStrength,
+        mixer = other.mixer, curves = other.curves,
+    )
 
     /**
      * The edit as one line of text, for keeping it when Android recreates the screen (dark mode
      * switched, font size changed). [decode] reads it back.
      */
     fun encode(): String = listOf(
-        "2",
+        "3",
         quarterTurns.toString(),
         if (flipped) "1" else "0",
         straighten.toString(),
@@ -121,6 +132,7 @@ data class PhotoEdit(
         adjustments.entries.joinToString(",") { (adjustment, value) -> "${adjustment.name}=$value" },
         mixer.entries.joinToString(",") { (key, value) -> "${key.band.name}.${key.channel.name}=$value" },
         curves.entries.joinToString(";") { (channel, points) -> "${channel.name}:" + points.joinToString(" ") { "${it.x},${it.y}" } },
+        filterStrength.toString(),
     ).joinToString("|")
 
     companion object {
@@ -129,7 +141,7 @@ data class PhotoEdit(
         /** An edit from [encode] (this version or the first); null if [text] isn't one. */
         fun decode(text: String): PhotoEdit? = runCatching {
             val parts = text.split("|")
-            val known = (parts.size == 7 && parts[0] == "1") || (parts.size == 9 && parts[0] == "2")
+            val known = (parts.size == 7 && parts[0] == "1") || (parts.size == 9 && parts[0] == "2") || (parts.size == 10 && parts[0] == "3")
             if (!known) return null
             val crop = parts[4].split(",").map { it.toFloat() }
             PhotoEdit(
@@ -142,7 +154,8 @@ data class PhotoEdit(
                     val adjustment = Adjustment.valueOf(name)
                     adjustment to value.toFloat().coerceIn(adjustment.min, 1f)
                 },
-                filter = PhotoFilter.valueOf(parts[5]),
+                filter = PhotoFilter.named(parts[5]),
+                filterStrength = if (parts.size >= 10) parts[9].toFloat().coerceIn(0f, 1f) else 1f,
                 mixer = if (parts.size < 9 || parts[7].isEmpty()) emptyMap() else parts[7].split(",").associate { entry ->
                     val (name, value) = entry.split("=")
                     val (band, channel) = name.split(".")
@@ -259,26 +272,18 @@ enum class CurveChannel { Rgb, Red, Green, Blue }
 /** A point on a curve: input [x] to output [y], both 0 to 1 (sRGB-encoded values). */
 data class CurvePoint(val x: Float, val y: Float)
 
-/** One-tap looks. Each is a fixed colour matrix applied after the adjustments. */
-enum class PhotoFilter(val matrix: FloatArray?) {
-    None(null),
-    Vivid(PhotoEdit.concat(PhotoEdit.contrast(1.12f), PhotoEdit.saturation(1.35f))),
-    Warm(PhotoEdit.concat(PhotoEdit.gain(1.1f, 1.02f, 0.88f), PhotoEdit.saturation(1.1f))),
-    Cool(PhotoEdit.concat(PhotoEdit.gain(0.9f, 1f, 1.1f), PhotoEdit.saturation(1.05f))),
-    Fade(PhotoEdit.concat(PhotoEdit.offset(18f), PhotoEdit.concat(PhotoEdit.contrast(0.82f), PhotoEdit.saturation(0.8f)))),
-    Mono(PhotoEdit.saturation(0f)),
-    Noir(PhotoEdit.concat(PhotoEdit.contrast(1.4f), PhotoEdit.saturation(0f))),
-    Sepia(
-        PhotoEdit.concat(
-            floatArrayOf(
-                1.07f, 0f, 0f, 0f, 0f,
-                0f, 0.95f, 0f, 0f, 0f,
-                0f, 0f, 0.74f, 0f, 0f,
-                0f, 0f, 0f, 1f, 0f,
-            ),
-            PhotoEdit.saturation(0f),
-        ),
-    ),
+/** One-tap looks: each a colour table ([Looks]) applied last, at [PhotoEdit.filterStrength]. */
+enum class PhotoFilter {
+    None, Vivid, VividWarm, VividCool, Dramatic, Film, Portrait, Cinema, Fade, Golden, Mono, Noir, Sepia;
+
+    companion object {
+        /** A filter by its saved name; the first editor's Warm and Cool open as their nearest. */
+        fun named(name: String): PhotoFilter = when (name) {
+            "Warm" -> Golden
+            "Cool" -> VividCool
+            else -> entries.firstOrNull { it.name == name } ?: None
+        }
+    }
 }
 
 /** Where a drag on the crop box started. */
