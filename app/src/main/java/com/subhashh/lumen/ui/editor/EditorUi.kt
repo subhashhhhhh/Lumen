@@ -21,7 +21,7 @@ internal enum class EditorTool(@StringRes val label: Int, val adjustments: List<
     Curves(R.string.editor_group_curves, emptyList()),
     Detail(R.string.editor_group_detail, AdjustGroup.Detail.adjustments),
     Effects(R.string.editor_group_effects, AdjustGroup.Effects.adjustments),
-    Looks(R.string.editor_looks, emptyList());
+    Filters(R.string.editor_filters, emptyList());
 
     val icon: ImageVector
         get() = when (this) {
@@ -31,7 +31,7 @@ internal enum class EditorTool(@StringRes val label: Int, val adjustments: List<
             Curves -> EditorIcons.Curves
             Detail -> EditorIcons.Detail
             Effects -> EditorIcons.Effects
-            Looks -> EditorIcons.Looks
+            Filters -> EditorIcons.Filters
         }
 
     /** Sliders tools: a row of dials (phone) or a list of sliders (wide). */

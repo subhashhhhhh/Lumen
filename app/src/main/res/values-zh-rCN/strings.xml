@@ -667,6 +667,7 @@
     <string name="licenses_used_coil">图片加载</string>
     <string name="editor_edit">编辑</string>
     <string name="editor_crop">裁剪</string>
+    <string name="editor_filters">滤镜</string>
     <string name="editor_reset">重置</string>
     <string name="editor_rotate">向左旋转</string>
     <string name="editor_flip">翻转</string>

@@ -1111,6 +1111,7 @@
     <string name="licenses_used_material_kolor">Material colour schemes from the colour you choose</string>
     <string name="editor_edit">Edit</string>
     <string name="editor_crop">Crop</string>
+    <string name="editor_filters">Filters</string>
     <string name="editor_reset">Reset</string>
     <string name="editor_rotate">Rotate Left</string>
     <string name="editor_flip">Flip</string>
@@ -1144,7 +1145,6 @@
     <string name="editor_group_curves">Curves</string>
     <string name="editor_group_detail">Detail</string>
     <string name="editor_group_effects">Effects</string>
-    <string name="editor_looks">Looks</string>
     <string name="editor_hue">Hue</string>
     <string name="editor_luminance">Luminance</string>
     <string name="editor_curve_rgb">RGB</string>

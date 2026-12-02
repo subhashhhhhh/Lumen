@@ -62,7 +62,14 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.subhashh.lumen.R
 import com.subhashh.lumen.ui.components.pressable
+import com.subhashh.lumen.ui.components.glass
 import kotlin.math.abs
+
+/**
+ * The Liquid Glass editor's backdrop, while one of its glass layouts is on screen: the shared
+ * chips and round buttons then draw as glass. Null in Material and in the video editor.
+ */
+internal val LocalEditorBackdrop = androidx.compose.runtime.staticCompositionLocalOf<com.kyant.backdrop.Backdrop?> { null }
 
 /** The editors' accent: the same blue as the rest of Lumen, in its dark-theme shade (they're always dark). */
 internal val EditorAccent: Color
@@ -160,12 +167,15 @@ internal fun EditorIconButton(
     modifier: Modifier = Modifier,
     active: Boolean = false,
 ) {
+    val backdrop = LocalEditorBackdrop.current
     Box(
         modifier
             .size(if (Lumen.material) 48.dp else 44.dp)
             .pressable(onClick, shape = CircleShape)
-            .clip(CircleShape)
-            .background(if (active) EditorChosen else EditorPanel),
+            .then(
+                if (backdrop != null && !active && !Lumen.material) Modifier.glass(backdrop, CircleShape)
+                else Modifier.clip(CircleShape).background(if (active) EditorChosen else EditorPanel),
+            ),
         contentAlignment = Alignment.Center,
     ) {
         Icon(icon, contentDescription, tint = if (active) EditorOnChosen else Color.White, modifier = Modifier.size(22.dp))
@@ -175,11 +185,14 @@ internal fun EditorIconButton(
 /** A word in a pill: a crop shape, an adjustment. The chosen one is white. */
 @Composable
 internal fun EditorChip(label: String, selected: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier, detail: String? = null) {
+    val backdrop = LocalEditorBackdrop.current
     Row(
         modifier
             .pressable(onClick, pressedScale = 0.94f, shape = RoundedCornerShape(50))
-            .clip(RoundedCornerShape(50))
-            .background(if (selected) EditorChosen else EditorPanel)
+            .then(
+                if (backdrop != null && !selected && !Lumen.material) Modifier.glass(backdrop, RoundedCornerShape(50))
+                else Modifier.clip(RoundedCornerShape(50)).background(if (selected) EditorChosen else EditorPanel),
+            )
             .padding(horizontal = if (Lumen.material) 16.dp else 14.dp, vertical = if (Lumen.material) 10.dp else 8.dp),
         horizontalArrangement = Arrangement.spacedBy(6.dp),
         verticalAlignment = Alignment.CenterVertically,

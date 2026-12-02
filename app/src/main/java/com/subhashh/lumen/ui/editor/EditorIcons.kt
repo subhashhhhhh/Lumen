@@ -20,7 +20,7 @@ internal object EditorIcons {
     val Curves by stroke("M7 3.5h10a3.5 3.5 0 0 1 3.5 3.5v10a3.5 3.5 0 0 1-3.5 3.5H7a3.5 3.5 0 0 1-3.5-3.5V7A3.5 3.5 0 0 1 7 3.5zM6.5 17.5c4.5 0 5-11 11-11")
     val Detail by stroke("M12 4l8.5 15.5h-17zM12 10v4.5")
     val Effects by stroke("M7 4.5h10a3.5 3.5 0 0 1 3.5 3.5v8a3.5 3.5 0 0 1-3.5 3.5H7a3.5 3.5 0 0 1-3.5-3.5V8A3.5 3.5 0 0 1 7 4.5zM12 8a5 4 0 1 0 0 8a5 4 0 1 0 0-8")
-    val Looks by stroke("M9 5a5 5 0 1 0 0 10a5 5 0 1 0 0-10M15 5a5 5 0 1 0 0 10a5 5 0 1 0 0-10M12 10a5 5 0 1 0 0 10a5 5 0 1 0 0-10")
+    val Filters by stroke("M9 5a5 5 0 1 0 0 10a5 5 0 1 0 0-10M15 5a5 5 0 1 0 0 10a5 5 0 1 0 0-10M12 10a5 5 0 1 0 0 10a5 5 0 1 0 0-10")
     val Close by stroke("M6.5 6.5l11 11M17.5 6.5l-11 11")
     val Check by stroke("M5.5 12.5l4.2 4.2L18.5 7.5", width = 2f)
     val Undo by stroke("M9 13.5L4.5 9L9 4.5M4.5 9h10a5 5 0 0 1 0 10H11")
