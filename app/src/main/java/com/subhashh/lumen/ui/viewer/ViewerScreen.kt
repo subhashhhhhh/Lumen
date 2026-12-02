@@ -1,5 +1,7 @@
 package com.subhashh.lumen.ui.viewer
 
+import com.subhashh.lumen.ui.components.onSecondaryClick
+import com.subhashh.lumen.ui.components.placedAt
 import com.subhashh.lumen.R
 import androidx.compose.foundation.shape.CircleShape
 import com.subhashh.lumen.ui.theme.Lumen
@@ -544,7 +546,13 @@ fun ViewerScreen(
         label = "viewerBackground",
     )
 
-    BoxWithConstraints(modifier.fillMaxSize()) {
+    // A right-click opens the ⋯ menu where it was clicked (and shows the controls).
+    var moreAt by remember { mutableStateOf<Offset?>(null) }
+    BoxWithConstraints(modifier.fillMaxSize().onSecondaryClick { local, _ ->
+        moreAt = local
+        chromeVisible = true
+        moreOpen = true
+    }) {
         val height = constraints.maxHeight.toFloat()
         // Lambdas, read only inside draw/layer blocks: a drag then redraws the photo without
         // recomposing the viewer (pager, image, chrome) on every frame.
@@ -765,7 +773,7 @@ fun ViewerScreen(
                         onFavorite = if (Lumen.material && !inTrash && !inHidden && !external) ({ toggleFavorite(current) }) else null,
                         onDetails = motion::openInfo,
                         // Recently Deleted items only get restore / delete forever.
-                        onMore = if (inTrash || inHidden) null else ({ moreOpen = !moreOpen }),
+                        onMore = if (inTrash || inHidden) null else ({ moreAt = null; moreOpen = !moreOpen }),
                         // Live Text's button: only when the photo has text.
                         liveTextOn = if (liveText.hasText && liveText.item?.id == current.id) liveText.showAll else null,
                         onLiveText = {
@@ -971,8 +979,8 @@ fun ViewerScreen(
                     onCopyEdit = onCopyEdit,
                     onPasteEdit = onPasteEdit,
                 ),
-                origin = TransformOrigin(1f, 0f),
-                modifier = Modifier
+                origin = if (moreAt != null) TransformOrigin(0f, 0f) else TransformOrigin(1f, 0f),
+                modifier = moreAt?.let { at -> Modifier.placedAt(at, margin = 24) } ?: Modifier
                     .align(Alignment.TopEnd)
                     .statusBarsPadding()
                     .padding(top = 64.dp, end = 16.dp),

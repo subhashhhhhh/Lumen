@@ -173,6 +173,8 @@ internal class MainState(
     /** People page multi-select (to merge or hide several): selected person keys. */
     var peopleSelection by mutableStateOf<Set<String>?>(null)
     var selectionMenuOpen by mutableStateOf(false)
+    /** Where a right-click opened the selection menu (root px); null when the ⋯ button did. */
+    var selectionMenuAt by mutableStateOf<androidx.compose.ui.geometry.Offset?>(null)
     /** Set when the viewer should open straight into a slideshow of these ids. */
     var slideshowOf by mutableStateOf<Set<Long>?>(null)
     var encryptHidden by mutableStateOf(LumenPrefs(appContext).encryptHidden)

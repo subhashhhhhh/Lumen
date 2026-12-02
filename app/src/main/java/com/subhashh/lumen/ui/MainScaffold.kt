@@ -668,6 +668,9 @@ private fun MainState.Scaffold(
     val peoplePage = collectionPages.peoplePage
     val collectionsPage = collectionPages.collectionsPage
     val documentsPage = collectionPages.documentsPage
+    // A right-click on a photo or album opens the selection's menu where it was clicked.
+    val openSelectionMenuAt = remember { { at: androidx.compose.ui.geometry.Offset -> selectionMenuAt = at; selectionMenuOpen = true } }
+    androidx.compose.runtime.CompositionLocalProvider(com.subhashh.lumen.ui.components.LocalSelectionMenuAt provides openSelectionMenuAt) {
     Box(Modifier.fillMaxSize().onSizeChanged { screenSize = it }) {
         // Everything the glass controls refract lives inside this layer.
         Box(
@@ -835,5 +838,6 @@ private fun MainState.Scaffold(
         entrance?.let { exit ->
             com.subhashh.lumen.ui.onboarding.Entrance(exit, cellOf = { transition.cellRect(it) }, onDone = onEntranceDone)
         }
+    }
     }
 }

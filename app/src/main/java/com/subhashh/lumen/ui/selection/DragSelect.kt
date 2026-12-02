@@ -10,6 +10,8 @@ import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.onGloballyPositioned
+import com.subhashh.lumen.ui.components.onSecondaryClick
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.launch
@@ -46,7 +48,17 @@ fun <T : Any> Modifier.dragToSelect(
     val onEnd by rememberUpdatedState(onEnd)
     val edgeTop by rememberUpdatedState(edgeTop)
     val edgeBottom by rememberUpdatedState(edgeBottom)
-    return pointerInput(gridState) {
+    val menuAt by rememberUpdatedState(com.subhashh.lumen.ui.components.LocalSelectionMenuAt.current)
+    val coordinates = androidx.compose.runtime.remember { arrayOfNulls<androidx.compose.ui.layout.LayoutCoordinates>(1) }
+    // A right-click selects the cell under it (only it, unless it's already part of the
+    // selection) and opens the selection's menu there, as a desktop file manager does.
+    return onGloballyPositioned { coordinates[0] = it }.onSecondaryClick({ coordinates[0] }) { local, root ->
+        val index = gridState.itemIndexAt(local) ?: return@onSecondaryClick
+        val id = ids().getOrNull(index) ?: return@onSecondaryClick
+        val now = selection()
+        onSelectionChange(if (id in now) now else setOf(id))
+        menuAt?.invoke(root)
+    }.pointerInput(gridState) {
         coroutineScope {
             var anchor = -1
             var current = -1
