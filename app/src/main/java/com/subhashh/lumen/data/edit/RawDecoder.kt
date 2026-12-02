@@ -49,12 +49,12 @@ object RawDecoder {
 
     /**
      * Whether to develop at half size: always for previews ([maxSide] at most half the photo),
-     * and for saves when a full-size develop wouldn't fit in a third of free memory (LibRaw keeps
-     * about [BytesPerPixel] bytes a pixel at its peak, with the bitmap).
+     * and for saves when a full-size develop wouldn't fit in half of free memory (LibRaw keeps
+     * about [BytesPerPixel] bytes a pixel at its peak).
      */
     fun halfSize(width: Int, height: Int, maxSide: Int, availableBytes: Long): Boolean {
         val pixels = width.toLong() * height
-        return max(width, height) / 2 >= maxSide || pixels * BytesPerPixel > availableBytes / 3
+        return max(width, height) / 2 >= maxSide || pixels * BytesPerPixel > availableBytes / 2
     }
 
     /**
@@ -96,8 +96,11 @@ object RawDecoder {
         }
     }
 
-    /** LibRaw's peak memory per pixel developing at full size, with the bitmap: raw data, 16-bit image, copy, F16. */
-    const val BytesPerPixel = 26L
+    /**
+     * LibRaw's peak memory per pixel developing at full size: its raw data, 16-bit working image and
+     * developed copy (lumen_raw.cpp lets the first two go before the bitmap is made).
+     */
+    const val BytesPerPixel = 16L
 
     private const val Tag = "RawDecoder"
 

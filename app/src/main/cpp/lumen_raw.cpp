@@ -107,6 +107,9 @@ Java_com_subhashh_lumen_data_edit_RawDecoder_nativeDevelop(JNIEnv *env, jclass, 
         __android_log_print(ANDROID_LOG_WARN, TAG, "develop: unexpected image (%d colours, %d bits)", raw->image->colors, raw->image->bits);
         return JNI_FALSE;
     }
+    // The developed picture is a copy of its own: LibRaw's raw data and working image can go
+    // now, before the app makes its bitmap, so the two never sit in memory together.
+    libraw_recycle(raw->data);
     jint dims[2] = {raw->image->width, raw->image->height};
     env->SetIntArrayRegion(size, 0, 2, dims);
     return JNI_TRUE;
