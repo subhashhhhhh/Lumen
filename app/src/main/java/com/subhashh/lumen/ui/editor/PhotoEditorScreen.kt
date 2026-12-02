@@ -31,6 +31,11 @@ import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.collectAsState
+import androidx.compose.ui.viewinterop.AndroidView
+import com.subhashh.lumen.data.edit.gl.Affine
+import com.subhashh.lumen.data.edit.gl.EditProgram
+import com.subhashh.lumen.data.edit.gl.GlPreview
 import androidx.compose.runtime.saveable.Saver
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -231,6 +236,11 @@ private fun EditPreview(
     modifier: Modifier = Modifier,
 ) {
     val paint = remember(edit.adjustments, edit.filter) { PhotoEditRenderer.paint(edit) }
+    val colorMatrix = remember(edit.adjustments, edit.filter) { edit.colorMatrix() }
+    // The photo is drawn on the GPU behind the crop box; on the CPU if that can't start.
+    val gpu = remember(bitmap) { GlPreview(bitmap) }
+    DisposableEffect(gpu) { onDispose { gpu.release() } }
+    val gpuFailed by gpu.failed.collectAsState()
     val currentEdit by rememberUpdatedState(edit)
     val currentAspect by rememberUpdatedState(aspect)
     val currentOnCrop by rememberUpdatedState(onCrop)
@@ -254,36 +264,71 @@ private fun EditPreview(
         onDispose { view.systemGestureExclusionRects = emptyList() }
     }
 
-    Canvas(
-        modifier.onGloballyPositioned { placed = it.boundsInRoot() }.pointerInput(bitmap, cropping) {
-            if (!cropping) return@pointerInput
-            var handle: CropHandle? = null
-            detectDragGestures(
-                onDragStart = { at ->
-                    val box = frameBox(Size(size.width.toFloat(), size.height.toFloat()), bitmap, currentEdit, CropRect.Full, PreviewPadding.toPx())
-                    handle = handleAt(at, cropBox(box, currentEdit.crop), HandleReach.toPx())
-                    dragging = handle != null
+    Box(modifier) {
+        if (!gpuFailed) {
+            AndroidView(
+                factory = { context ->
+                    android.view.TextureView(context).apply {
+                        isOpaque = false
+                        surfaceTextureListener = object : android.view.TextureView.SurfaceTextureListener {
+                            override fun onSurfaceTextureAvailable(texture: android.graphics.SurfaceTexture, width: Int, height: Int) = gpu.attach(texture, width, height)
+                            override fun onSurfaceTextureSizeChanged(texture: android.graphics.SurfaceTexture, width: Int, height: Int) = gpu.resize(width, height)
+                            override fun onSurfaceTextureDestroyed(texture: android.graphics.SurfaceTexture): Boolean {
+                                // Released by the preview once its GL surface is gone.
+                                gpu.detach(texture)
+                                return false
+                            }
+                            override fun onSurfaceTextureUpdated(texture: android.graphics.SurfaceTexture) = Unit
+                        }
+                    }
                 },
-                onDragEnd = { dragging = false },
-                onDragCancel = { dragging = false },
-            ) { change, drag ->
-                val grabbed = handle ?: return@detectDragGestures
-                change.consume()
-                val box = frameBox(Size(size.width.toFloat(), size.height.toFloat()), bitmap, currentEdit, CropRect.Full, PreviewPadding.toPx())
-                currentOnCrop(currentEdit.crop.dragged(grabbed, drag.x / box.width, drag.y / box.height, currentAspect))
-            }
-        },
-    ) {
-        val region = if (cropping) CropRect.Full else edit.crop
-        val box = frameBox(size, bitmap, edit, region, PreviewPadding.toPx())
-        drawIntoCanvas { canvas ->
-            val native = canvas.nativeCanvas
-            native.save()
-            native.translate(box.left, box.top)
-            PhotoEditRenderer.draw(native, bitmap, edit, region, box.width, box.height, paint, finished = !cropping)
-            native.restore()
+                modifier = Modifier.fillMaxSize(),
+            )
         }
-        if (cropping) drawCropBox(box, cropBox(box, edit.crop), grid = dragging)
+        Canvas(
+            Modifier.fillMaxSize().onGloballyPositioned { placed = it.boundsInRoot() }.pointerInput(bitmap, cropping) {
+                if (!cropping) return@pointerInput
+                var handle: CropHandle? = null
+                detectDragGestures(
+                    onDragStart = { at ->
+                        val box = frameBox(Size(size.width.toFloat(), size.height.toFloat()), bitmap, currentEdit, CropRect.Full, PreviewPadding.toPx())
+                        handle = handleAt(at, cropBox(box, currentEdit.crop), HandleReach.toPx())
+                        dragging = handle != null
+                    },
+                    onDragEnd = { dragging = false },
+                    onDragCancel = { dragging = false },
+                ) { change, drag ->
+                    val grabbed = handle ?: return@detectDragGestures
+                    change.consume()
+                    val box = frameBox(Size(size.width.toFloat(), size.height.toFloat()), bitmap, currentEdit, CropRect.Full, PreviewPadding.toPx())
+                    currentOnCrop(currentEdit.crop.dragged(grabbed, drag.x / box.width, drag.y / box.height, currentAspect))
+                }
+            },
+        ) {
+            val region = if (cropping) CropRect.Full else edit.crop
+            val box = frameBox(size, bitmap, edit, region, PreviewPadding.toPx())
+            if (gpuFailed) {
+                drawIntoCanvas { canvas ->
+                    val native = canvas.nativeCanvas
+                    native.save()
+                    native.translate(box.left, box.top)
+                    PhotoEditRenderer.draw(native, bitmap, edit, region, box.width, box.height, paint, finished = !cropping)
+                    native.restore()
+                }
+            } else {
+                gpu.show(
+                    EditProgram.Frame(
+                        targetToSource = Affine.of(edit, bitmap.width.toDouble(), bitmap.height.toDouble(), region, box.width.toDouble(), box.height.toDouble())
+                            .translated(box.left.toDouble(), box.top.toDouble())
+                            .inverted(),
+                        box = floatArrayOf(box.left, box.top, box.width, box.height),
+                        colorMatrix = colorMatrix,
+                        vignette = if (cropping) 0f else edit.level(Adjustment.Vignette),
+                    ),
+                )
+            }
+            if (cropping) drawCropBox(box, cropBox(box, edit.crop), grid = dragging)
+        }
     }
 }
 

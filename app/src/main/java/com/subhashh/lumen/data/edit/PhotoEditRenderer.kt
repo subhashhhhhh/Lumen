@@ -25,6 +25,7 @@ import coil3.size.Size
 import com.subhashh.lumen.data.ImageExport
 import com.subhashh.lumen.data.MediaFiles
 import com.subhashh.lumen.data.MediaItem
+import com.subhashh.lumen.data.edit.gl.GlExport
 import com.subhashh.lumen.data.vault.Vault
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
@@ -103,27 +104,32 @@ object PhotoEditRenderer {
         return out
     }
 
-    /**
-     * [source]'s gain map with [edit]'s crop, turns, flip and straightening, at the gain map's own
-     * scale for a picture [width] by [height]. Colours aren't touched: the gain map says how much
-     * brighter each part gets on an HDR screen, which the colour sliders don't change.
-     */
+    /** [source]'s gain map with [edit]'s geometry, for a picture [width]×[height]. */
     @RequiresApi(Build.VERSION_CODES.UPSIDE_DOWN_CAKE)
     private fun editedGainmap(source: Bitmap, edit: PhotoEdit, width: Int, height: Int): Gainmap? {
         val original = source.gainmap ?: return null
-        val contents = original.gainmapContents
-        // Single-channel gain maps (ALPHA_8) can't be drawn through a Canvas as they are: as a
-        // grey ARGB picture, all three channels carry the same gain, which means the same.
-        val drawable = if (contents.config == Bitmap.Config.ALPHA_8) greyFromAlpha(contents) else contents
-        val scale = contents.width.toFloat() / source.width
+        val contents = drawableGainmap(original.gainmapContents)
+        return editedGainmap(original, contents, source.width, edit, width, height)
+            .also { if (contents !== original.gainmapContents) contents.recycle() }
+    }
+
+    /**
+     * [original]'s gain map with [edit]'s crop, turns, flip and straightening, for a picture
+     * [width]×[height]. [upright] is its picture, upright, covering the whole photo, which is
+     * [uprightWidth] pixels wide: the result keeps the gain map's own share of the size. Colours
+     * aren't touched: the gain map says how much brighter each part gets on an HDR screen, which
+     * the colour sliders don't change.
+     */
+    @RequiresApi(Build.VERSION_CODES.UPSIDE_DOWN_CAKE)
+    internal fun editedGainmap(original: Gainmap, upright: Bitmap, uprightWidth: Int, edit: PhotoEdit, width: Int, height: Int): Gainmap {
+        val scale = upright.width.toFloat() / uprightWidth
         val mapWidth = max(1, (width * scale).roundToInt())
         val mapHeight = max(1, (height * scale).roundToInt())
         val mapped = Bitmap.createBitmap(mapWidth, mapHeight, Bitmap.Config.ARGB_8888)
         draw(
-            Canvas(mapped), drawable, edit, edit.crop, mapWidth.toFloat(), mapHeight.toFloat(),
+            Canvas(mapped), upright, edit, edit.crop, mapWidth.toFloat(), mapHeight.toFloat(),
             Paint(Paint.FILTER_BITMAP_FLAG), finished = false,
         )
-        if (drawable !== contents) drawable.recycle()
         return Gainmap(mapped).apply {
             original.ratioMin.let { setRatioMin(it[0], it[1], it[2]) }
             original.ratioMax.let { setRatioMax(it[0], it[1], it[2]) }
@@ -135,7 +141,13 @@ object PhotoEditRenderer {
         }
     }
 
-    private fun greyFromAlpha(alpha: Bitmap): Bitmap {
+    /**
+     * A gain map's picture in a form a Canvas can draw. Single-channel ones (ALPHA_8) become grey
+     * ARGB pictures: all three channels carrying the same gain means the same.
+     */
+    internal fun drawableGainmap(contents: Bitmap): Bitmap {
+        if (contents.config != Bitmap.Config.ALPHA_8) return contents
+        val alpha = contents
         val bytes = java.nio.ByteBuffer.allocate(alpha.rowBytes * alpha.height)
         alpha.copyPixelsToBuffer(bytes)
         val pixels = IntArray(alpha.width * alpha.height)
@@ -262,11 +274,9 @@ object PhotoEditSaver {
 
     /** The edited picture as a finished file in Lumen's cache, EXIF included; null if it couldn't be made. */
     private suspend fun encode(context: Context, item: MediaItem, edit: PhotoEdit, output: Output): File? {
-        val source = runCatching { decode(context, item, MaxSide) }.getOrNull() ?: return null
+        val edited = rendered(context, item, edit) ?: return null
         val file = File.createTempFile("edit", ".${output.extension}", context.cacheDir)
         val ok = runCatching {
-            val edited = PhotoEditRenderer.render(source, edit)
-            source.recycle()
             file.outputStream().use { check(edited.compress(output.format, output.quality, it)) }
             val width = edited.width
             val height = edited.height
@@ -275,8 +285,23 @@ object PhotoEditSaver {
             edited.recycle()
             copyExif(context, item, file, width, height, keepXmp = !ultraHdr)
         }.isSuccess
-        if (!ok) file.delete()
+        if (!ok) {
+            edited.recycle()
+            file.delete()
+        }
         return file.takeIf { ok }
+    }
+
+    /**
+     * The edited picture: on the GPU at full size ([GlExport]); on the CPU at up to [MaxSide] if
+     * the GPU path can't (no OpenGL ES 3, a format it can't read, too little memory).
+     */
+    private suspend fun rendered(context: Context, item: MediaItem, edit: PhotoEdit): Bitmap? {
+        runCatching { GlExport.render(context, item, edit) }
+            .onSuccess { return it }
+            .onFailure { android.util.Log.w("PhotoEditSaver", "GPU save failed for ${item.name}; saving on the CPU", it) }
+        val source = runCatching { decode(context, item, MaxSide) }.getOrNull() ?: return null
+        return runCatching { PhotoEditRenderer.render(source, edit) }.also { source.recycle() }.getOrNull()
     }
 
     /**
@@ -306,8 +331,9 @@ object PhotoEditSaver {
     }
 
     /**
-     * The longest side an edit is saved at. Bigger photos (50 MP phone cameras) are scaled to it:
-     * the original and the edited picture are both in memory at once while saving.
+     * The longest side an edit is saved at on the CPU, when the GPU path can't save it. Bigger
+     * photos (50 MP phone cameras) are scaled to it: the original and the edited picture are both
+     * in memory at once. The GPU path saves at full size.
      */
     const val MaxSide = 6144
     private const val Quality = 95
