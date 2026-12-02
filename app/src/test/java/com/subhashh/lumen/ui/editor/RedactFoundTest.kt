@@ -49,4 +49,18 @@ class RedactFoundTest {
         assertArrayEquals(floatArrayOf(25f, 2.5f, 50f, 5f, 50f, 25f, 25f, 22.5f), part, 1e-4f)
         assertArrayEquals(corners, RedactFound.along(corners, 0f, 1f), 1e-4f)
     }
+
+    @Test
+    fun upiIdsAreFoundWholeButMentionsAreNot() {
+        assertEquals(listOf("sam.k@okaxis"), covered("Pay sam.k@okaxis now"))
+        assertEquals(listOf("9876543210@ybl"), covered("UPI: 9876543210@ybl"))
+        assertTrue(covered("thanks @sam, see you").isEmpty())
+    }
+
+    @Test
+    fun oneLetterDomainsAreEmailsToo() {
+        // x.com, t.co, q.com: real mail domains.
+        assertEquals(listOf("elon@x.com"), covered("mail elon@x.com"))
+        assertEquals(listOf("me@t.co"), covered("me@t.co"))
+    }
 }
