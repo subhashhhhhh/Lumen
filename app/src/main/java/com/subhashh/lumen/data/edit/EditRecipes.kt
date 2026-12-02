@@ -11,7 +11,7 @@ import java.io.File
  */
 object EditRecipes {
 
-    private fun copiesFolder(context: Context) = File(context.filesDir, "edit-recipes")
+    fun copiesFolder(context: Context) = File(context.filesDir, "edit-recipes")
 
     /**
      * The colours [item] was edited with: from its saved edit (Replace Original, while the file is
@@ -37,6 +37,23 @@ object EditRecipes {
         File(folder, "$id.recipe").writeText(edit.colorsOnly().encode())
     }
 
+    /**
+     * Lets go of recipes for copies no longer in the library ([present] ids, trash included),
+     * after [MissingDays] (a hidden copy may come back; its id changes then anyway).
+     */
+    fun prune(context: Context, present: Set<Long>, now: Long = System.currentTimeMillis()) {
+        for (file in copiesFolder(context).listFiles().orEmpty()) {
+            val id = file.name.substringBefore('.').toLongOrNull() ?: continue
+            when {
+                id in present -> if (file.name.endsWith(".missing")) file.renameTo(File(file.parentFile, "$id.recipe"))
+                !file.name.endsWith(".missing") -> File(file.parentFile, "$id.recipe.missing").let { gone -> if (file.renameTo(gone)) gone.setLastModified(now) }
+                now - file.lastModified() >= MissingDays * 86_400_000L -> file.delete()
+            }
+        }
+    }
+
+    private const val MissingDays = 30
+
     // --- Copy and paste ---------------------------------------------------------------------
 
     private fun prefs(context: Context) = context.getSharedPreferences("lumen", Context.MODE_PRIVATE)
@@ -53,11 +70,13 @@ object EditRecipes {
     /** A saved preset: a name and its colours. */
     data class Preset(val name: String, val edit: PhotoEdit)
 
-    private fun presetsFile(context: Context) = File(context.filesDir, "edit-presets.txt")
+    fun presetsFile(context: Context) = File(context.filesDir, "edit-presets.txt")
 
     /** The presets, oldest first. */
-    fun presets(context: Context): List<Preset> = runCatching {
-        presetsFile(context).takeIf { it.isFile }?.readLines().orEmpty().mapNotNull { line ->
+    fun presets(context: Context): List<Preset> = readPresets(presetsFile(context))
+
+    internal fun readPresets(file: File): List<Preset> = runCatching {
+        file.takeIf { it.isFile }?.readLines().orEmpty().mapNotNull { line ->
             val tab = line.indexOf('\t')
             if (tab <= 0) return@mapNotNull null
             PhotoEdit.decode(line.substring(tab + 1))?.let { Preset(line.substring(0, tab), it) }

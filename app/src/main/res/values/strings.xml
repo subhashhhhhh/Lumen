@@ -457,6 +457,7 @@
     <string name="backup_item_text">Text Index</string>
     <string name="backup_item_photos">Photos and Videos</string>
     <string name="backup_item_hidden">Encrypted Hidden</string>
+    <string name="backup_item_edits">Photo Edits</string>
     <string name="backup_step_photos">Restoring photos and videos…</string>
     <string name="backup_step_hidden">Restoring Encrypted Hidden…</string>
     <string name="backup_restore_hidden_locked">Encrypted Hidden wasn\'t restored (%1$d files): unlock Hidden first, then restore again, so Lumen can check they open with its password.</string>
@@ -622,6 +623,7 @@
     <string name="storage_part_text">Text</string>
     <string name="storage_part_subtitles">Subtitles</string>
     <string name="storage_part_cutout">Cutout</string>
+    <string name="storage_part_smart_auto">Smart Auto</string>
     <string name="storage_part_npu">NPU runtime</string>
     <string name="storage_part_old_search">Old search index</string>
     <string name="storage_part_thumbnails">Thumbnails</string>

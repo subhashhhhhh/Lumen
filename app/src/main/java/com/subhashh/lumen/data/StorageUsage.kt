@@ -64,6 +64,7 @@ data class StorageUsage(
                 Part(R.string.storage_part_cutout, modelBytes { it.startsWith("cutout") }),
                 Part(R.string.storage_part_text, modelBytes { it.startsWith("ppocr") }),
                 Part(R.string.storage_part_subtitles, modelBytes { it.startsWith("speech") }),
+                Part(R.string.storage_part_smart_auto, modelBytes { it == "smart-auto" }),
                 Part(R.string.storage_part_npu, size(File(context.filesDir, "npu-skel"))),
             )
 

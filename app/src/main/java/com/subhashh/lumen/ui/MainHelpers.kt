@@ -221,7 +221,6 @@ internal fun PasteEditSheet(
     finish: (String) -> Unit,
 ) {
     val context = LocalContext.current
-    val scope = rememberCoroutineScope()
     val confirmation = items?.takeIf { it.isNotEmpty() }?.let { chosen ->
         com.subhashh.lumen.ui.components.Confirmation(
             title = context.getString(R.string.editor_paste_edit),
@@ -234,9 +233,10 @@ internal fun PasteEditSheet(
                 val colors = com.subhashh.lumen.data.edit.EditRecipes.copied(context)
                 if (colors != null) {
                     val run = {
-                        scope.launch {
+                        // Not this screen's scope: a big paste carries on if the activity goes away.
+                        com.subhashh.lumen.data.edit.PhotoEditSaver.work.launch {
                             if (chosen.size > 1) toast(context.getString(R.string.main_pasting))
-                            val done = com.subhashh.lumen.data.edit.PhotoEditSaver.paste(context, chosen, colors, replace)
+                            val done = com.subhashh.lumen.data.edit.PhotoEditSaver.paste(context.applicationContext, chosen, colors, replace)
                             finish(
                                 when {
                                     done == 0 -> context.getString(R.string.editor_save_failed)

@@ -115,6 +115,40 @@ object RestoreStaging {
     private fun exists(db: SQLiteDatabase, table: String) =
         db.rawQuery("SELECT 1 FROM sqlite_master WHERE name = ?", arrayOf(table)).use { it.moveToFirst() }
 
+    const val EditOriginalsDir = "edit-originals"
+    private const val EditRecipesDir = "edit-recipes"
+
+    /**
+     * The editor's files renamed to their photos' ids here (they're named `<id>.<what>`). A
+     * kept original whose photo isn't in the library (hidden, or not on this phone yet) keeps a
+     * negative id no photo has: [com.subhashh.lumen.data.edit.EditOriginals.prune] finds it again
+     * by place, as after unhiding. Recipes of copies not here are left out.
+     */
+    fun remapEdits(staging: File, map: Map<Long, Pair<Long, Long>>) {
+        val originals = File(staging, EditOriginalsDir)
+        File(staging, "edit-details.pack").takeIf { it.isFile }?.let { LumenBackup.unpack(it, originals); it.delete() }
+        if (originals.isDirectory) renameById(originals, map, keepUnmatched = true)
+        File(staging, "edit-recipes.pack").takeIf { it.isFile }?.let { pack ->
+            val recipes = File(staging, EditRecipesDir)
+            LumenBackup.unpack(pack, recipes)
+            pack.delete()
+            renameById(recipes, map, keepUnmatched = false)
+        }
+    }
+
+    internal fun renameById(dir: File, map: Map<Long, Pair<Long, Long>>, keepUnmatched: Boolean) {
+        // Into a fresh folder, so a new name never meets an old one waiting to be renamed.
+        val out = File(dir.path + ".ids").apply { deleteRecursively(); mkdirs() }
+        for (file in dir.listFiles().orEmpty()) {
+            val dot = file.name.indexOf('.')
+            val id = (if (dot > 0) file.name.substring(0, dot) else file.name).toLongOrNull() ?: continue
+            val to = map[id]?.first ?: if (!keepUnmatched) continue else if (id < 0) id else -id - 1
+            file.renameTo(File(out, "$to${if (dot > 0) file.name.substring(dot) else ""}"))
+        }
+        dir.deleteRecursively()
+        out.renameTo(dir)
+    }
+
     /** Notes what goes where, and pauses indexing so nothing writes until the restart. */
     fun commit(context: Context, staging: File, searchModel: String?) {
         val json = JSONObject().put("searchModel", searchModel ?: JSONObject.NULL)
@@ -160,6 +194,24 @@ object RestoreStaging {
                     error("Couldn't put the restored face crops in place")
                 }
                 old.deleteRecursively()
+            }
+            // Photo edits are added to this phone's: a photo that already has a kept original here
+            // keeps it (it's the first original; the backup's can only be the same or older edits').
+            File(staging, EditOriginalsDir).takeIf { it.isDirectory }?.let { from ->
+                val folder = com.subhashh.lumen.data.edit.EditOriginals.folder(context).apply { mkdirs() }
+                for ((id, files) in from.listFiles().orEmpty().groupBy { it.name.substringBefore('.') }) {
+                    if (File(folder, "$id.properties").exists()) continue
+                    for (f in files) if (!f.renameTo(File(folder, f.name))) f.copyTo(File(folder, f.name), overwrite = true)
+                }
+            }
+            File(staging, EditRecipesDir).takeIf { it.isDirectory }?.let { from ->
+                val folder = com.subhashh.lumen.data.edit.EditRecipes.copiesFolder(context).apply { mkdirs() }
+                for (f in from.listFiles().orEmpty()) if (!File(folder, f.name).exists()) f.renameTo(File(folder, f.name))
+            }
+            File(staging, "edit-presets.txt").takeIf { it.isFile }?.let { file ->
+                val mine = com.subhashh.lumen.data.edit.EditRecipes.presets(context)
+                val added = com.subhashh.lumen.data.edit.EditRecipes.readPresets(file).filter { p -> mine.none { it.name == p.name } }
+                if (added.isNotEmpty()) com.subhashh.lumen.data.edit.EditRecipes.savePresets(context, mine + added)
             }
             File(staging, "settings.json").takeIf { it.isFile }?.let { file ->
                 favorites = kotlinx.coroutines.runBlocking { SettingsBackup.import(context, Uri.fromFile(file)) }?.favoritePaths.orEmpty()
