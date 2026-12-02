@@ -4,6 +4,7 @@ import android.content.Context
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -116,20 +117,20 @@ internal fun allCovered(edit: PhotoEdit, these: List<Redaction>): Boolean =
     these.isNotEmpty() && these.all { r -> edit.redactions.any { samePlace(it, r) } }
 
 /** [edit] with all of [these] covered, or, if they all already are, none of them. */
-internal fun toggledAll(edit: PhotoEdit, these: List<Redaction>, faceFill: Redaction.Fill): PhotoEdit =
+internal fun toggledAll(edit: PhotoEdit, these: List<Redaction>, faceFill: Redaction.Fill, strength: Float = Redaction.DefaultStrength): PhotoEdit =
     if (allCovered(edit, these)) {
         edit.copy(redactions = edit.redactions.filterNot { r -> these.any { samePlace(it, r) } })
     } else {
-        val missing = these.filter { r -> edit.redactions.none { samePlace(it, r) } }.map { styled(it, faceFill) }
+        val missing = these.filter { r -> edit.redactions.none { samePlace(it, r) } }.map { styled(it, faceFill, strength) }
         edit.copy(redactions = (edit.redactions + missing).take(Redaction.Max))
     }
 
 /** [edit] with [r] covered, or uncovered if it already is. */
-internal fun toggled(edit: PhotoEdit, r: Redaction, faceFill: Redaction.Fill): PhotoEdit =
+internal fun toggled(edit: PhotoEdit, r: Redaction, faceFill: Redaction.Fill, strength: Float = Redaction.DefaultStrength): PhotoEdit =
     if (edit.redactions.any { samePlace(it, r) }) edit.copy(redactions = edit.redactions.filterNot { samePlace(it, r) })
-    else edit.copy(redactions = (edit.redactions + styled(r, faceFill)).take(Redaction.Max))
+    else edit.copy(redactions = (edit.redactions + styled(r, faceFill, strength)).take(Redaction.Max))
 
-private fun styled(r: Redaction, faceFill: Redaction.Fill) = if (r.target != Redaction.Target.Text) r.copy(fill = faceFill) else r
+private fun styled(r: Redaction, faceFill: Redaction.Fill, strength: Float) = if (r.target != Redaction.Target.Text) r.copy(fill = faceFill, strength = strength) else r
 
 /** Whether the upright photo point ([x], [y], fractions) is inside [r]'s place. */
 internal fun Redaction.contains(x: Float, y: Float): Boolean {
@@ -167,17 +168,17 @@ internal fun RedactPanel(ui: EditorUi) {
             } else {
                 if (found.faces.isNotEmpty()) {
                     EditorTile(stringResource(R.string.editor_redact_all_faces), selected = allCovered(ui.edit, found.faces), icon = EditorIcons.Face, onClick = {
-                        ui.change(toggledAll(ui.edit, found.faces, ui.faceFill), false)
+                        ui.change(toggledAll(ui.edit, found.faces, ui.faceFill, ui.redactStrength), false)
                     })
                 }
                 if (found.lines.isNotEmpty()) {
                     EditorTile(stringResource(R.string.editor_redact_all_text), selected = allCovered(ui.edit, found.lines), icon = EditorIcons.Lines, onClick = {
-                        ui.change(toggledAll(ui.edit, found.lines, ui.faceFill), false)
+                        ui.change(toggledAll(ui.edit, found.lines, ui.faceFill, ui.redactStrength), false)
                     })
                 }
                 if (found.numbers.isNotEmpty()) {
                     EditorTile(stringResource(R.string.editor_redact_numbers_short), selected = allCovered(ui.edit, found.numbers), icon = EditorIcons.Number, onClick = {
-                        ui.change(toggledAll(ui.edit, found.numbers, ui.faceFill), false)
+                        ui.change(toggledAll(ui.edit, found.numbers, ui.faceFill, ui.redactStrength), false)
                     })
                 }
             }
@@ -203,6 +204,18 @@ internal fun RedactPanel(ui: EditorUi) {
                     if (restyled != ui.edit.redactions) ui.change(ui.edit.copy(redactions = restyled), false)
                 })
             }
+        }
+        // How strongly pixelation or blur hides (never below a safe minimum); a box is a box.
+        if (ui.faceFill != Redaction.Fill.Solid) {
+            LabeledSlider(
+                stringResource(R.string.editor_redact_strength), ui.redactStrength, 0f,
+                onChange = { strength ->
+                    ui.onRedactStrength(strength)
+                    val restyled = ui.edit.redactions.map { if (it.target != Redaction.Target.Text) it.copy(strength = strength) else it }
+                    if (restyled != ui.edit.redactions) ui.change(ui.edit.copy(redactions = restyled), true)
+                },
+                modifier = Modifier.padding(horizontal = 20.dp),
+            )
         }
     }
 }

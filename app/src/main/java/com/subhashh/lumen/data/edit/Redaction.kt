@@ -29,6 +29,11 @@ data class Redaction(
     val fill: Fill = Fill.Solid,
     /** The solid box's colour (ARGB); opaque always. */
     val color: Int = Black,
+    /**
+     * How strongly a pixelated or blurred cover hides, 0 to 1. Even 0 hides a face: it's the
+     * weakest cover still considered safe ([Redactor.blocks], [Redactor.blurShare]).
+     */
+    val strength: Float = DefaultStrength,
 ) {
     enum class Target { Face, Text, Area }
     enum class Fill { Solid, Pixelate, Blur }
@@ -42,10 +47,13 @@ data class Redaction(
         if (oval) "1" else "0",
         safeFill.name,
         "%08x".format(color or OpaqueAlpha),
+        strength,
     ).joinToString(":")
 
     companion object {
         const val Black = 0xFF000000.toInt()
+        /** What covers had before the slider: 7 blocks across a face, a blur of 0.22 of it. */
+        const val DefaultStrength = 0.25f
         private const val OpaqueAlpha = 0xFF000000.toInt()
 
         /** As many as a recipe keeps (a screenshot can have a hundred lines). */
@@ -83,7 +91,11 @@ data class Redaction(
 
         /** A redaction from [encode]; null if [text] isn't one or its numbers aren't finite. */
         fun decode(text: String): Redaction? = runCatching {
-            val (target, place, oval, fill, color) = text.split(":")
+            val parts = text.split(":")
+            if (parts.size != 5 && parts.size != 6) return null
+            val (target, place, oval, fill, color) = parts
+            // Older recipes have no strength: the cover they were made with.
+            val strength = if (parts.size == 6) parts[5].toFloat().takeIf(Float::isFinite)?.coerceIn(0f, 1f) ?: return null else DefaultStrength
             val n = place.split(",").map { it.toFloat().takeIf(Float::isFinite) ?: return null }
             if (n.size != 6) return null
             Redaction(
@@ -91,6 +103,7 @@ data class Redaction(
                 oval = oval == "1",
                 fill = Fill.valueOf(fill),
                 color = color.toLong(16).toInt() or OpaqueAlpha,
+                strength = strength,
             )
         }.getOrNull()
     }
@@ -102,11 +115,25 @@ data class Redaction(
  * under them. The preview, the CPU save and every tile of the GPU save go through here.
  */
 object Redactor {
-    /** Blocks across a pixelated face's shorter side: few enough that no face can be made out. */
+    /** Blocks across a pixelated face's shorter side at the default strength. */
     const val PixelBlocks = 7
 
-    /** A blurred face's blur radius as a share of its shorter side (three box passes). */
+    /** A blurred face's blur radius as a share of its shorter side at the default strength (three box passes). */
     const val BlurShare = 0.22f
+
+    /** Blocks across the shorter side at the weakest (still safe) strength, and at the strongest. */
+    const val WeakestBlocks = 8f
+    const val StrongestBlocks = 4f
+
+    /** Blur radius share at the weakest (still safe) strength, and at the strongest. */
+    const val WeakestBlur = 0.16f
+    const val StrongestBlur = 0.40f
+
+    /** Blocks across the shorter side for [strength] (0 to 1): 8 down to 4, 7 at the default. */
+    fun blocks(strength: Float): Float = WeakestBlocks + (StrongestBlocks - WeakestBlocks) * strength.coerceIn(0f, 1f)
+
+    /** Blur radius as a share of the shorter side for [strength]: 0.16 up to 0.40, 0.22 at the default. */
+    fun blurShare(strength: Float): Float = WeakestBlur + (StrongestBlur - WeakestBlur) * strength.coerceIn(0f, 1f)
 
     /**
      * Covers [redactions] in [bitmap] (which must be mutable, ARGB_8888). [pixelToPhoto] maps its
@@ -159,10 +186,10 @@ object Redactor {
             val mask = maskOf(region, r)
             when (r.safeFill) {
                 Redaction.Fill.Pixelate -> {
-                    val (bu, bv) = blockGrid(region)
+                    val (bu, bv) = blockGrid(region, r.strength)
                     Cover.Blocks(bu, bv, blockColors(pixels, mask, region, bu, bv))
                 }
-                else -> Cover.Blurred(region, blurred(pixels, region), photoToReference)
+                else -> Cover.Blurred(region, blurred(pixels, region, r.strength), photoToReference)
             }
         }
     }
@@ -245,7 +272,7 @@ object Redactor {
             }
             Redaction.Fill.Pixelate -> {
                 val blocks = precomputed as? Cover.Blocks
-                val (bu, bv) = if (blocks != null) blocks.blocksU to blocks.blocksV else blockGrid(region)
+                val (bu, bv) = if (blocks != null) blocks.blocksU to blocks.blocksV else blockGrid(region, r.strength)
                 val colors = blocks?.colors ?: blockColors(pixels, mask, region, bu, bv)
                 paintBlocks(pixels, mask, region, bu, bv, colors)
             }
@@ -254,7 +281,7 @@ object Redactor {
                 if (blurredCover != null && pixelToPhoto != null) {
                     paintBlurred(pixels, mask, region, blurredCover, pixelToPhoto)
                 } else {
-                    val smooth = blurred(pixels, region)
+                    val smooth = blurred(pixels, region, r.strength)
                     for (i in pixels.indices) if (mask[i]) pixels[i] = smooth[i]
                 }
             }
@@ -262,9 +289,10 @@ object Redactor {
     }
 
     /** Blocks laid out in the shape's own coordinates, so they turn with it and look the same at any size. */
-    private fun blockGrid(region: Region): Pair<Int, Int> {
+    private fun blockGrid(region: Region, strength: Float): Pair<Int, Int> {
         val short = min(region.lengthU, region.lengthV).coerceAtLeast(1.0)
-        return max(1, (PixelBlocks * region.lengthU / short).roundToInt()) to max(1, (PixelBlocks * region.lengthV / short).roundToInt())
+        val n = blocks(strength)
+        return max(1, (n * region.lengthU / short).roundToInt()) to max(1, (n * region.lengthV / short).roundToInt())
     }
 
     private fun blockOf(region: Region, x: Int, y: Int, bu: Int, bv: Int, uv: DoubleArray): Int {
@@ -300,10 +328,10 @@ object Redactor {
     }
 
     /** [region]'s pixels strongly blurred (three box passes, radius [BlurShare] of the shape's shorter side). */
-    private fun blurred(pixels: IntArray, region: Region): IntArray {
+    private fun blurred(pixels: IntArray, region: Region, strength: Float): IntArray {
         val w = region.width
         val h = region.height
-        val radius = max(2, (BlurShare * min(region.lengthU, region.lengthV)).roundToInt())
+        val radius = max(2, (blurShare(strength) * min(region.lengthU, region.lengthV)).roundToInt())
         val channels = Array(3) { c -> FloatArray(w * h) { i -> ((pixels[i] shr (16 - 8 * c)) and 0xFF).toFloat() } }
         val scratch = FloatArray(max(w, h))
         repeat(3) {
