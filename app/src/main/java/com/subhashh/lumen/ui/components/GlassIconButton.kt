@@ -27,7 +27,7 @@ fun GlassIconButton(
     tint: Color = LocalGlassColors.current.content,
     /** A red dot at the top right: something new behind this button (an update for Settings). */
     badge: Boolean = false,
-) {
+) = HoverTooltip(contentDescription) {
     if (Lumen.material) {
         MaterialMorphSurface(onClick, LocalGlassColors.current.tint, modifier) {
             Icon(icon, contentDescription = contentDescription, tint = tint)
@@ -41,7 +41,7 @@ fun GlassIconButton(
                 )
             }
         }
-        return
+        return@HoverTooltip
     }
     Box(
         modifier = modifier

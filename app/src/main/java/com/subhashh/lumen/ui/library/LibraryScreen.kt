@@ -1,5 +1,9 @@
 package com.subhashh.lumen.ui.library
 
+import androidx.compose.foundation.interaction.collectIsHoveredAsState
+import androidx.compose.ui.input.pointer.PointerIcon
+import androidx.compose.ui.input.pointer.pointerHoverIcon
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.foundation.shape.RoundedCornerShape
 import com.subhashh.lumen.ui.theme.Lumen
@@ -453,10 +457,18 @@ internal fun Thumbnail(
     } else {
         0f
     }
+    // A mouse over the photo: a light wash, and the pointer as a hand.
+    val hoverSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
+    val hovered by hoverSource.collectIsHoveredAsState()
     Box(
         modifier
             .then(if (square) Modifier.aspectRatio(1f) else Modifier)
-            .clickable(onClick = onClick),
+            .pointerHoverIcon(PointerIcon.Hand)
+            .clickable(interactionSource = hoverSource, indication = androidx.compose.foundation.LocalIndication.current, onClick = onClick)
+            .drawWithContent {
+                drawContent()
+                if (hovered) drawRect(Color.White.copy(alpha = 0.14f))
+            },
     ) {
         Box(
             Modifier

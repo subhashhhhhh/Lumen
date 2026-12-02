@@ -548,11 +548,37 @@ fun ViewerScreen(
 
     // A right-click opens the ⋯ menu where it was clicked (and shows the controls).
     var moreAt by remember { mutableStateOf<Offset?>(null) }
-    BoxWithConstraints(modifier.fillMaxSize().onSecondaryClick { local, _ ->
-        moreAt = local
-        chromeVisible = true
-        moreOpen = true
-    }) {
+    // A mouse moving shows the controls; they go again once it rests away from them.
+    var mouseMoved by remember { androidx.compose.runtime.mutableLongStateOf(0L) }
+    var mouseY by remember { androidx.compose.runtime.mutableFloatStateOf(0f) }
+    var viewerHeight by remember { androidx.compose.runtime.mutableFloatStateOf(0f) }
+    val edgeKeep = with(androidx.compose.ui.platform.LocalDensity.current) { 140.dp.toPx() }
+    LaunchedEffect(mouseMoved) {
+        if (mouseMoved == 0L) return@LaunchedEffect
+        kotlinx.coroutines.delay(MouseIdleMs)
+        val overControls = mouseY < edgeKeep || mouseY > viewerHeight - edgeKeep * 1.4f
+        if (!overControls && !moreOpen && !sheetVisible) chromeVisible = false
+    }
+    BoxWithConstraints(modifier.fillMaxSize()
+        .onSizeChanged { viewerHeight = it.height.toFloat() }
+        .pointerInput(Unit) {
+            awaitPointerEventScope {
+                while (true) {
+                    val event = awaitPointerEvent(androidx.compose.ui.input.pointer.PointerEventPass.Initial)
+                    val mouse = event.changes.firstOrNull { it.type == androidx.compose.ui.input.pointer.PointerType.Mouse } ?: continue
+                    if (event.type == androidx.compose.ui.input.pointer.PointerEventType.Move) {
+                        mouseY = mouse.position.y
+                        chromeVisible = true
+                        mouseMoved = android.os.SystemClock.uptimeMillis()
+                    }
+                }
+            }
+        }
+        .onSecondaryClick { local, _ ->
+            moreAt = local
+            chromeVisible = true
+            moreOpen = true
+        }) {
         val height = constraints.maxHeight.toFloat()
         // Lambdas, read only inside draw/layer blocks: a drag then redraws the photo without
         // recomposing the viewer (pager, image, chrome) on every frame.
@@ -1633,3 +1659,6 @@ private fun AiPill(item: MediaItem, backdrop: Backdrop, onClick: () -> Unit, mod
         Text(label, color = colors.content, fontSize = 14.sp, fontWeight = FontWeight.Medium)
     }
 }
+
+/** How long a resting mouse leaves the viewer's controls up. */
+private const val MouseIdleMs = 2500L
