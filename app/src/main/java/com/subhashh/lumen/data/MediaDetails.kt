@@ -200,6 +200,7 @@ object MediaDetailsLoader {
                     val durationMs = item.durationMs.takeIf { it > 0 }
                         ?: retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION)?.toLongOrNull()?.takeIf { it > 0 }
                         ?: trackDurationMs(context, sourceUri)
+                        ?: FragmentedMp4.durationMs(context, sourceUri)
                         ?: 0L
                     if (frames != null && durationMs > 0) frameRate = frames * 1000f / durationMs
                     val bitrate = sensibleBitrate(

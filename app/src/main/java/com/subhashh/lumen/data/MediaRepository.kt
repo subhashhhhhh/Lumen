@@ -140,7 +140,9 @@ class MediaRepository(private val context: Context) {
             } finally {
                 extractor.release()
             }
-        }.getOrDefault(0L).coerceAtLeast(0L)
+        }.getOrDefault(0L).takeIf { it > 0 }
+            ?: FragmentedMp4.durationMs(context, ContentUris.withAppendedId(MediaStore.Video.Media.EXTERNAL_CONTENT_URI, id))
+            ?: 0L
         DurationCache[id] = modifiedSec to ms
         return ms
     }
