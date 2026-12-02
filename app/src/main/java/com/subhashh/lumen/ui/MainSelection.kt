@@ -1,5 +1,6 @@
 package com.subhashh.lumen.ui
 
+import com.subhashh.lumen.ui.components.placedAt
 import androidx.activity.result.IntentSenderRequest
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.tween
@@ -188,7 +189,10 @@ internal fun BoxScope.MainSelectionBars(
                     else confirmDelete(items, true) { launch(MediaActions.deleteForeverRequest(context, items)) }
                 },
                 onUnhide = { unhide(selectedItems) },
-                onMore = { selectionMenuOpen = !selectionMenuOpen },
+                onMore = {
+                    selectionMenuAt = null
+                    selectionMenuOpen = !selectionMenuOpen
+                },
                 vertical = wideSelection,
             )
         }
@@ -290,8 +294,8 @@ internal fun BoxScope.MainSelectionBars(
                     } else null,
                 ),
             ),
-            origin = TransformOrigin(1f, 1f),
-            modifier = Modifier
+            origin = if (selectionMenuAt != null) TransformOrigin(0f, 0f) else TransformOrigin(1f, 1f),
+            modifier = selectionMenuAt?.let { at -> Modifier.placedAt(at, margin = 24) } ?: Modifier
                 .align(Alignment.BottomEnd)
                 // Above the bar: Material's is a taller sheet, docked to the bottom edge.
                 .padding(

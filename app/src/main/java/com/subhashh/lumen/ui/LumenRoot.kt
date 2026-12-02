@@ -1,5 +1,6 @@
 package com.subhashh.lumen.ui
 
+import com.subhashh.lumen.ui.components.swallowSecondaryClicks
 import android.graphics.Color
 import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
@@ -118,7 +119,7 @@ fun ComponentActivity.setLumenContent(content: @Composable () -> Unit) {
             ),
         ) {
             LumenTheme(darkTheme = dark) {
-                Box(Modifier.fillMaxSize()) {
+                Box(Modifier.fillMaxSize().swallowSecondaryClicks()) {
                     content()
                     // App Lock covers whatever Lumen screen this is; it takes every touch.
                     if (AppLock.locked) {
