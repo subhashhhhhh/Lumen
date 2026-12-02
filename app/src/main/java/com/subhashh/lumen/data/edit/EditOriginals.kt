@@ -32,6 +32,12 @@ object EditOriginals {
 
     private val NotOriginals = setOf("properties", "part", "recipe")
 
+    /** Whether [file], in [folder], is a kept original (not its details, recipe or a part-written file). */
+    fun isOriginal(file: File) = file.name.substringAfterLast('.') !in NotOriginals
+
+    /** Every kept original's file. */
+    fun keptOriginals(context: Context): List<File> = folder(context).listFiles { file -> file.isFile && isOriginal(file) }?.toList().orEmpty()
+
     /** What the editor starts from for a photo. */
     data class Opening(
         /** The picture to edit: the kept original (as a file) when [edit] is made from it, else the photo itself. */

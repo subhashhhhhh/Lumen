@@ -174,6 +174,7 @@ internal fun BackupGroup(highlight: String?, onConfirm: (Confirmation) -> Unit) 
                     LumenBackup.Item.TextIndex -> LumenIcons.LiveText
                     LumenBackup.Item.Photos -> LumenIcons.Image
                     LumenBackup.Item.Hidden -> LumenIcons.Lock
+                    LumenBackup.Item.Edits -> LumenIcons.Adjust
                 },
                 iconColor = when (item) {
                     LumenBackup.Item.Photos -> Orange

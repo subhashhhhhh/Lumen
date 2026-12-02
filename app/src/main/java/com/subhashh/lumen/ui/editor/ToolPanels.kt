@@ -74,10 +74,10 @@ internal fun Modifier.holdToCompare(onCompare: (Boolean) -> Unit): Modifier = po
     }
 }
 
-/** A slider's value as the sliders show it: whole hundredths, signed. */
-internal fun shownValue(value: Float): String {
+/** A slider's value as the sliders show it: whole hundredths, signed unless the slider only goes up from 0 (Strength). */
+internal fun shownValue(value: Float, signed: Boolean = true): String {
     val amount = (value * 100).roundToInt()
-    return if (amount > 0) "+$amount" else "$amount"
+    return if (amount > 0 && signed) "+$amount" else "$amount"
 }
 
 /** The value now pointed at: a slider's, or the mixer's for the open band and channel. */
@@ -262,7 +262,7 @@ internal fun LabeledSlider(label: String, value: Float, min: Float, onChange: (F
         Row(Modifier.fillMaxWidth()) {
             val color = if (lit) EditorAccent else Color.White
             Text(label, color = color, fontSize = 14.sp, modifier = Modifier.weight(1f))
-            Text(shownValue(value), color = if (lit) EditorAccent else Color.White.copy(alpha = 0.6f), fontSize = 14.sp)
+            Text(shownValue(value, signed = min < 0f), color = if (lit) EditorAccent else Color.White.copy(alpha = 0.6f), fontSize = 14.sp)
         }
         EditorSlider(value = value, onValueChange = onChange, min = min)
     }

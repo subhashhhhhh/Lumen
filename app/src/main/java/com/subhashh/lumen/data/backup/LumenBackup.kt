@@ -62,6 +62,8 @@ object LumenBackup {
         People("people", R.string.backup_item_people),
         SearchIndex("search", R.string.backup_item_search),
         TextIndex("text", R.string.backup_item_text),
+        /** The photo editor's kept originals (for Revert), copies' recipes and presets. */
+        Edits("edits", R.string.backup_item_edits),
         /** The library's photos and videos (excluded folders left out). Big, so off until chosen. */
         Photos("photos", R.string.backup_item_photos, defaultOn = false),
         /** Encrypted Hidden: the vault's files as they are (already encrypted with its password). */
@@ -324,7 +326,8 @@ object LumenBackup {
             val foldersOff = foldersOff(context)
             val photos = if (Item.Photos in items) library.filterNot { exclusions.covers(it) || it.relativePath in foldersOff } else emptyList()
             val vaultFiles = if (Item.Hidden in items) vaultFiles() else emptyList()
-            val total = sources.sumOf { it.second.length() } + photos.sumOf { it.size } + vaultFiles.sumOf { it.length() }
+            val editOriginals = if (Item.Edits in items) com.subhashh.lumen.data.edit.EditOriginals.keptOriginals(context) else emptyList()
+            val total = sources.sumOf { it.second.length() } + photos.sumOf { it.size } + vaultFiles.sumOf { it.length() } + editOriginals.sumOf { it.length() }
             val done = java.util.concurrent.atomic.AtomicLong()
             val uploaded = java.util.concurrent.atomic.AtomicLong()
             val store = ChunkStore(target)
@@ -392,6 +395,7 @@ object LumenBackup {
             val readOriginals = context.checkSelfPermission(android.Manifest.permission.ACCESS_MEDIA_LOCATION) == android.content.pm.PackageManager.PERMISSION_GRANTED
             val photoRows = JSONArray()
             val vaultRows = JSONArray()
+            val editRows = JSONArray()
             // Saved even when the backup is stopped or fails: files already sent aren't sent again.
             try {
                 val photoChunks = eachInParallel(photos) { item ->
@@ -413,6 +417,15 @@ object LumenBackup {
                 vaultFiles.forEachIndexed { i, file ->
                     val chunks = vaultChunks[i] ?: return@forEachIndexed
                     vaultRows.put(JSONArray().put(file.name).put(file.length()).put(chunks))
+                }
+                // Kept originals one by one (each unchanged one reuses its chunks), not packed:
+                // they're photos, and a new one in a pack would shift every chunk after it.
+                val editChunks = eachInParallel(editOriginals) { file ->
+                    unlessUnreadable { uploadKnown("e|${file.name}|${file.length()}|${file.lastModified()}", file.length()) { file.inputStream() } }
+                }
+                editOriginals.forEachIndexed { i, file ->
+                    val chunks = editChunks[i] ?: return@forEachIndexed
+                    editRows.put(JSONArray().put(file.name).put(file.length()).put(chunks))
                 }
             } finally {
                 catalog.save()
@@ -436,6 +449,7 @@ object LumenBackup {
                 .put("media", media)
             if (Item.Photos in items) snapshot.put("photos", photoRows)
             if (Item.Hidden in items) snapshot.put("vault", vaultRows)
+            if (Item.Edits in items) snapshot.put("editOriginals", editRows)
             // Compressed: with tens of thousands of photos the list runs to megabytes.
             val bytes = gzip(snapshot.toString().toByteArray())
             val dir = target.folder.dir(target.dirId, "snapshots")
@@ -481,7 +495,7 @@ object LumenBackup {
      * captions, people and the indexes need it, to find their photos again on restore.
      */
     internal fun needsMediaList(items: Set<Item>): Boolean =
-        items.any { it == Item.Captions || it == Item.People || it == Item.SearchIndex || it == Item.TextIndex }
+        items.any { it == Item.Captions || it == Item.People || it == Item.SearchIndex || it == Item.TextIndex || it == Item.Edits }
 
     fun lastBackup(context: Context): Long = prefs(context).getLong("last", 0L)
 
@@ -636,6 +650,13 @@ object LumenBackup {
             if (id != null) databaseCopy(File(noBackup, "search/$id.db"), File(work, "search.db"))?.let { out += "search.db" to it }
         }
         if (Item.TextIndex in items) databaseCopy(File(noBackup, "search/text.db"), File(work, "text.db"))?.let { out += "text.db" to it }
+        if (Item.Edits in items) {
+            // The kept originals' details and recipes (small); the originals go one by one.
+            val originals = com.subhashh.lumen.data.edit.EditOriginals.folder(context)
+            out += "edit-details.pack" to pack(originals, File(work, "edit-details.pack")) { !com.subhashh.lumen.data.edit.EditOriginals.isOriginal(it) }
+            out += "edit-recipes.pack" to pack(com.subhashh.lumen.data.edit.EditRecipes.copiesFolder(context), File(work, "edit-recipes.pack"))
+            com.subhashh.lumen.data.edit.EditRecipes.presetsFile(context).takeIf { it.isFile }?.let { out += "edit-presets.txt" to it.copyTo(File(work, "edit-presets.txt"), overwrite = true) }
+        }
         return out
     }
 
@@ -661,9 +682,9 @@ object LumenBackup {
     }
 
     /** A folder's files in one stream, sorted by name, so new files only add to the end (few new chunks). */
-    private fun pack(dir: File, out: File): File {
+    private fun pack(dir: File, out: File, include: (File) -> Boolean = { true }): File {
         DataOutputStream(out.outputStream().buffered()).use { stream ->
-            for (file in dir.listFiles().orEmpty().filter { it.isFile }.sortedBy { it.name }) {
+            for (file in dir.listFiles().orEmpty().filter { it.isFile && include(it) }.sortedBy { it.name }) {
                 stream.writeUTF(file.name)
                 stream.writeLong(file.length())
                 file.inputStream().use { it.copyTo(stream) }
@@ -720,6 +741,7 @@ object LumenBackup {
         json.optJSONObject("files")?.let { files -> for (k in files.keys()) add(files.getJSONObject(k).optJSONArray("chunks")) }
         json.optJSONArray("photos")?.let { rows -> for (i in 0 until rows.length()) add(rows.getJSONArray(i).optJSONArray(5)) }
         json.optJSONArray("vault")?.let { rows -> for (i in 0 until rows.length()) add(rows.getJSONArray(i).optJSONArray(2)) }
+        json.optJSONArray("editOriginals")?.let { rows -> for (i in 0 until rows.length()) add(rows.getJSONArray(i).optJSONArray(2)) }
         return out
     }
 
@@ -807,6 +829,7 @@ object LumenBackup {
             if (Item.People in items) { add("faces.db"); add("faces.pack") }
             if (Item.SearchIndex in items) add("search.db")
             if (Item.TextIndex in items) add("text.db")
+            if (Item.Edits in items) { add("edit-details.pack"); add("edit-recipes.pack"); add("edit-presets.txt") }
         }.filter { files.has(it) }
         val total = wanted.sumOf { files.getJSONObject(it).getLong("size") }
         var done = 0L
@@ -834,9 +857,27 @@ object LumenBackup {
             }
             prefs(context).edit { if (note != null) putString("note", note) else remove("note") }
         }
+        if (Item.Edits in items) snapshot.json.optJSONArray("editOriginals")?.let { rows ->
+            val dir = File(staging, RestoreStaging.EditOriginalsDir).apply { mkdirs() }
+            val sizes = (0 until rows.length()).sumOf { rows.getJSONArray(it).getLong(1) }
+            var got = 0L
+            for (i in 0 until rows.length()) {
+                val row = rows.getJSONArray(i)
+                val name = row.getString(0)
+                require(!name.contains('/') && !name.contains("..")) { "Bad name in a backup" }
+                File(dir, name).outputStream().use { out ->
+                    fetch(row.getJSONArray(2)) { chunk ->
+                        out.write(chunk)
+                        got += chunk.size
+                        progress(Progress(R.string.backup_step_downloading, got, sizes))
+                    }
+                }
+            }
+        }
         progress(Progress(R.string.backup_step_matching, 0, 0))
         val map = RestoreStaging.matchMedia(snapshot.json.optJSONArray("media") ?: JSONArray(), MediaRepository(context).loadLibrary().associateBy({ it.id }) { it })
         RestoreStaging.remapAll(staging, map)
+        RestoreStaging.remapEdits(staging, map)
         RestoreStaging.commit(context, staging, snapshot.json.optString("searchModel").takeIf { it.isNotEmpty() && it != "null" })
     }
 }

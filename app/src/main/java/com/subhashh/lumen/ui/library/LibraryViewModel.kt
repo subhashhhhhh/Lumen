@@ -94,7 +94,10 @@ class LibraryViewModel(application: Application) : AndroidViewModel(application)
             val all = _allItems.value.orEmpty()
             if (all.isNotEmpty() && seesWholeLibrary()) {
                 val trashed = _trash.value.mapTo(HashSet()) { it.id }
-                withContext(Dispatchers.IO) { runCatching { EditOriginals.prune(getApplication(), all, trashed) } }
+                withContext(Dispatchers.IO) {
+                    runCatching { EditOriginals.prune(getApplication(), all, trashed) }
+                    runCatching { com.subhashh.lumen.data.edit.EditRecipes.prune(getApplication(), all.mapTo(HashSet(trashed)) { it.id }) }
+                }
             }
         }
     }

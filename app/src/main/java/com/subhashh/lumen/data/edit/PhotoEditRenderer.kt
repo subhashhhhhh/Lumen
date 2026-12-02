@@ -192,6 +192,9 @@ object PhotoEditRenderer {
 
 /** Saves an edited photo: as a new file beside the original, or over it. */
 object PhotoEditSaver {
+    /** For work that outlives the screen that started it (Paste Edit on many photos). */
+    val work = kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.SupervisorJob() + Dispatchers.Main)
+
 
     private data class Output(val mime: String, val extension: String, val format: Bitmap.CompressFormat, val quality: Int = Quality)
 
