@@ -110,26 +110,65 @@ object Redactor {
 
     /**
      * Covers [redactions] in [bitmap] (which must be mutable, ARGB_8888). [pixelToPhoto] maps its
-     * pixels to the upright photo's fractions. Returns whether anything was changed.
+     * pixels to the upright photo's fractions. [covers] (from [covers], one per redaction) paints
+     * pixelated and blurred faces from the whole photo: a tile of it alone would average only its
+     * own part of a face, and a face across two tiles would show a seam. Returns whether anything
+     * was changed.
      */
-    fun apply(bitmap: Bitmap, redactions: List<Redaction>, pixelToPhoto: Affine): Boolean {
+    fun apply(bitmap: Bitmap, redactions: List<Redaction>, pixelToPhoto: Affine, covers: List<Cover?>? = null): Boolean {
         if (redactions.isEmpty()) return false
         require(bitmap.isMutable) { "The bitmap must be mutable" }
         val photoToPixel = pixelToPhoto.inverted()
         var changed = false
-        for (r in redactions) {
+        for ((i, r) in redactions.withIndex()) {
             val region = Region.of(r, photoToPixel, bitmap.width, bitmap.height) ?: continue
             val pixels = IntArray(region.width * region.height)
             bitmap.getPixels(pixels, 0, region.width, region.left, region.top, region.width, region.height)
-            cover(pixels, region, r)
+            cover(pixels, region, r, covers?.getOrNull(i), pixelToPhoto)
             bitmap.setPixels(pixels, 0, region.width, region.left, region.top, region.width, region.height)
             changed = true
         }
         return changed
     }
 
+    /** A pixelated or blurred face worked out once from the whole photo, to paint into any part of it. */
+    sealed interface Cover {
+        /** Each block's colour, [blocksU] × [blocksV] in the shape's own coordinates. */
+        class Blocks(val blocksU: Int, val blocksV: Int, val colors: IntArray) : Cover
+        /** The blurred picture over [region] of the whole photo's [reference] pixels ([photoToReference]). */
+        class Blurred(val region: Region, val pixels: IntArray, val photoToReference: Affine) : Cover
+    }
+
+    /**
+     * [redactions]' pixelated and blurred covers (null for solid ones), from [reference]: the
+     * whole photo, upright, any size ([referenceToPhoto] maps its pixels to fractions).
+     */
+    fun covers(reference: Bitmap, redactions: List<Redaction>, referenceToPhoto: Affine): List<Cover?> =
+        covers(reference.width, reference.height, redactions, referenceToPhoto) { region, out ->
+            reference.getPixels(out, 0, region.width, region.left, region.top, region.width, region.height)
+        }
+
+    /** [covers] from a [width]×[height] picture whose pixels in a region [read] gives. */
+    internal fun covers(width: Int, height: Int, redactions: List<Redaction>, referenceToPhoto: Affine, read: (Region, IntArray) -> Unit): List<Cover?> {
+        val photoToReference = referenceToPhoto.inverted()
+        return redactions.map { r ->
+            if (r.safeFill == Redaction.Fill.Solid) return@map null
+            val region = Region.of(r, photoToReference, width, height) ?: return@map null
+            val pixels = IntArray(region.width * region.height)
+            read(region, pixels)
+            val mask = maskOf(region, r)
+            when (r.safeFill) {
+                Redaction.Fill.Pixelate -> {
+                    val (bu, bv) = blockGrid(region)
+                    Cover.Blocks(bu, bv, blockColors(pixels, mask, region, bu, bv))
+                }
+                else -> Cover.Blurred(region, blurred(pixels, region), photoToReference)
+            }
+        }
+    }
+
     /** One redaction's parallelogram in pixels: corner [ax],[ay], edges [u] and [v], and its bounding box. */
-    internal class Region(
+    class Region(
         val ax: Double, val ay: Double,
         val ux: Double, val uy: Double,
         val vx: Double, val vy: Double,
@@ -182,61 +221,86 @@ object Redactor {
             u >= -slackU && u <= 1 + slackU && v >= -slackV && v <= 1 + slackV
         }
 
-    internal fun cover(pixels: IntArray, region: Region, r: Redaction) {
+    /** Which of [region]'s pixels are inside [r]'s shape. */
+    private fun maskOf(region: Region, r: Redaction): BooleanArray {
         val w = region.width
-        val h = region.height
         // Half a pixel either way: a pixel the edge passes through is covered, never left showing.
         val slackU = 0.75 / region.lengthU.coerceAtLeast(1.0)
         val slackV = 0.75 / region.lengthV.coerceAtLeast(1.0)
         val uv = DoubleArray(2)
-        val mask = BooleanArray(w * h)
-        for (y in 0 until h) for (x in 0 until w) {
+        val mask = BooleanArray(w * region.height)
+        for (y in 0 until region.height) for (x in 0 until w) {
             region.uv(region.left + x, region.top + y, uv)
             mask[y * w + x] = inside(r, uv[0], uv[1], slackU, slackV)
         }
+        return mask
+    }
+
+    internal fun cover(pixels: IntArray, region: Region, r: Redaction, precomputed: Cover? = null, pixelToPhoto: Affine? = null) {
+        val mask = maskOf(region, r)
         when (r.safeFill) {
             Redaction.Fill.Solid -> {
                 val color = r.color or 0xFF000000.toInt()
                 for (i in mask.indices) if (mask[i]) pixels[i] = color
             }
-            Redaction.Fill.Pixelate -> pixelate(pixels, mask, region)
-            Redaction.Fill.Blur -> blur(pixels, mask, region)
+            Redaction.Fill.Pixelate -> {
+                val blocks = precomputed as? Cover.Blocks
+                val (bu, bv) = if (blocks != null) blocks.blocksU to blocks.blocksV else blockGrid(region)
+                val colors = blocks?.colors ?: blockColors(pixels, mask, region, bu, bv)
+                paintBlocks(pixels, mask, region, bu, bv, colors)
+            }
+            Redaction.Fill.Blur -> {
+                val blurredCover = precomputed as? Cover.Blurred
+                if (blurredCover != null && pixelToPhoto != null) {
+                    paintBlurred(pixels, mask, region, blurredCover, pixelToPhoto)
+                } else {
+                    val smooth = blurred(pixels, region)
+                    for (i in pixels.indices) if (mask[i]) pixels[i] = smooth[i]
+                }
+            }
         }
     }
 
-    /** Blocks laid out in the shape's own coordinates (so they turn with it and look the same at any size), each its average. */
-    private fun pixelate(pixels: IntArray, mask: BooleanArray, region: Region) {
-        val w = region.width
+    /** Blocks laid out in the shape's own coordinates, so they turn with it and look the same at any size. */
+    private fun blockGrid(region: Region): Pair<Int, Int> {
         val short = min(region.lengthU, region.lengthV).coerceAtLeast(1.0)
-        val blocksU = max(1, (PixelBlocks * region.lengthU / short).roundToInt())
-        val blocksV = max(1, (PixelBlocks * region.lengthV / short).roundToInt())
-        val count = blocksU * blocksV
-        val sums = LongArray(count * 3)
-        val counts = IntArray(count)
-        val block = IntArray(pixels.size)
+        return max(1, (PixelBlocks * region.lengthU / short).roundToInt()) to max(1, (PixelBlocks * region.lengthV / short).roundToInt())
+    }
+
+    private fun blockOf(region: Region, x: Int, y: Int, bu: Int, bv: Int, uv: DoubleArray): Int {
+        region.uv(x, y, uv)
+        return (uv[1] * bv).toInt().coerceIn(0, bv - 1) * bu + (uv[0] * bu).toInt().coerceIn(0, bu - 1)
+    }
+
+    /** Each block's average colour, from the pixels inside the shape. */
+    private fun blockColors(pixels: IntArray, mask: BooleanArray, region: Region, bu: Int, bv: Int): IntArray {
+        val w = region.width
+        val sums = LongArray(bu * bv * 3)
+        val counts = IntArray(bu * bv)
         val uv = DoubleArray(2)
         for (i in pixels.indices) {
             if (!mask[i]) continue
-            region.uv(region.left + i % w, region.top + i / w, uv)
-            val bu = (uv[0] * blocksU).toInt().coerceIn(0, blocksU - 1)
-            val bv = (uv[1] * blocksV).toInt().coerceIn(0, blocksV - 1)
-            val b = bv * blocksU + bu
-            block[i] = b
+            val b = blockOf(region, region.left + i % w, region.top + i / w, bu, bv, uv)
             val p = pixels[i]
             sums[3 * b] += ((p shr 16) and 0xFF).toLong()
             sums[3 * b + 1] += ((p shr 8) and 0xFF).toLong()
             sums[3 * b + 2] += (p and 0xFF).toLong()
             counts[b]++
         }
-        val colors = IntArray(count) { b ->
+        return IntArray(bu * bv) { b ->
             val n = counts[b].coerceAtLeast(1)
             (0xFF shl 24) or ((sums[3 * b] / n).toInt() shl 16) or ((sums[3 * b + 1] / n).toInt() shl 8) or (sums[3 * b + 2] / n).toInt()
         }
-        for (i in pixels.indices) if (mask[i]) pixels[i] = colors[block[i]]
     }
 
-    /** A strong blur (three box passes, radius [BlurShare] of the shorter side) inside the shape. */
-    private fun blur(pixels: IntArray, mask: BooleanArray, region: Region) {
+    private fun paintBlocks(pixels: IntArray, mask: BooleanArray, region: Region, bu: Int, bv: Int, colors: IntArray) {
+        val w = region.width
+        val uv = DoubleArray(2)
+        for (i in pixels.indices) if (mask[i]) pixels[i] = colors[blockOf(region, region.left + i % w, region.top + i / w, bu, bv, uv)]
+    }
+
+    /** [region]'s pixels strongly blurred (three box passes, radius [BlurShare] of the shape's shorter side). */
+    private fun blurred(pixels: IntArray, region: Region): IntArray {
         val w = region.width
         val h = region.height
         val radius = max(2, (BlurShare * min(region.lengthU, region.lengthV)).roundToInt())
@@ -248,12 +312,36 @@ object Redactor {
                 for (x in 0 until w) boxLine(ch, x, w, h, radius, scratch)
             }
         }
-        for (i in pixels.indices) {
-            if (!mask[i]) continue
+        return IntArray(w * h) { i ->
             val r = channels[0][i].roundToInt().coerceIn(0, 255)
             val g = channels[1][i].roundToInt().coerceIn(0, 255)
             val b = channels[2][i].roundToInt().coerceIn(0, 255)
-            pixels[i] = (0xFF shl 24) or (r shl 16) or (g shl 8) or b
+            (0xFF shl 24) or (r shl 16) or (g shl 8) or b
+        }
+    }
+
+    /** The whole photo's blurred face, read at each of these pixels' places (bilinear: it's smooth). */
+    private fun paintBlurred(pixels: IntArray, mask: BooleanArray, region: Region, cover: Cover.Blurred, pixelToPhoto: Affine) {
+        val toReference = pixelToPhoto.then(cover.photoToReference)
+        val ref = cover.region
+        val w = region.width
+        for (i in pixels.indices) {
+            if (!mask[i]) continue
+            val x = region.left + i % w + 0.5
+            val y = region.top + i / w + 0.5
+            val fx = (toReference.mapX(x, y) - 0.5 - ref.left).coerceIn(0.0, ref.width - 1.0)
+            val fy = (toReference.mapY(x, y) - 0.5 - ref.top).coerceIn(0.0, ref.height - 1.0)
+            val x0 = fx.toInt(); val y0 = fy.toInt()
+            val x1 = min(x0 + 1, ref.width - 1); val y1 = min(y0 + 1, ref.height - 1)
+            val tx = fx - x0; val ty = fy - y0
+            var out = 0xFF shl 24
+            for (shift in intArrayOf(16, 8, 0)) {
+                fun c(px: Int, py: Int) = (cover.pixels[py * ref.width + px] shr shift) and 0xFF
+                val top = c(x0, y0) * (1 - tx) + c(x1, y0) * tx
+                val bottom = c(x0, y1) * (1 - tx) + c(x1, y1) * tx
+                out = out or ((top * (1 - ty) + bottom * ty).roundToInt().coerceIn(0, 255) shl shift)
+            }
+            pixels[i] = out
         }
     }
 

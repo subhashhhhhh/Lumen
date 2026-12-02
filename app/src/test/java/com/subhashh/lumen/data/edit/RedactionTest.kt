@@ -120,4 +120,40 @@ class RedactionTest {
         assertTrue(edit.colorsOnly().redactions.isEmpty())
         assertEquals(edit.redactions, edit.withColorsOf(PhotoEdit(adjustments = mapOf(Adjustment.Exposure to 0.1f))).redactions)
     }
+
+    /** [r] covered over [pixels] one horizontal band of [band] rows at a time, as the GPU save's tiles do. */
+    private fun inBands(pixels: IntArray, r: Redaction, band: Int, covers: List<Redactor.Cover?>?): IntArray {
+        val out = pixels.copyOf()
+        var top = 0
+        while (top < size) {
+            val rows = minOf(band, size - top)
+            // This band alone, its pixels mapped to the photo's fractions.
+            val toPhoto = Affine(a = 1.0 / size, e = 1.0 / size, f = top.toDouble() / size)
+            val region = Redactor.Region.of(r, toPhoto.inverted(), size, rows)
+            if (region != null) {
+                val part = IntArray(region.width * region.height) { i -> out[(top + region.top + i / region.width) * size + region.left + i % region.width] }
+                Redactor.cover(part, region, r, covers?.get(0), toPhoto)
+                for (i in part.indices) out[(top + region.top + i / region.width) * size + region.left + i % region.width] = part[i]
+            }
+            top += rows
+        }
+        return out
+    }
+
+    private fun coversOf(pixels: IntArray, r: Redaction) = Redactor.covers(size, size, listOf(r), toPhoto) { region, out ->
+        for (i in out.indices) out[i] = pixels[(region.top + i / region.width) * size + region.left + i % region.width]
+    }
+
+    @Test
+    fun tilesCoverAFaceExactlyAsTheWholePhotoDoes() {
+        for (fill in listOf(Redaction.Fill.Pixelate, Redaction.Fill.Blur)) {
+            val face = Redaction.box(Redaction.Target.Face, 0.2f, 0.25f, 0.8f, 0.75f, oval = true, fill = fill)
+            val before = noise(3)
+            val whole = covered(before, face)
+            val tiled = inBands(before, face, 37, coversOf(before, face))
+            assertTrue("$fill: tiles differ from the whole photo", whole.contentEquals(tiled))
+            // Without the whole photo's covers, a face across tiles shows a seam (what this prevents).
+            assertTrue(!whole.contentEquals(inBands(before, face, 37, null)))
+        }
+    }
 }
