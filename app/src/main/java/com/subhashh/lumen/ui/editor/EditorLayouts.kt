@@ -129,7 +129,7 @@ private fun PhoneGlassTool(ui: EditorUi, backdrop: Backdrop) {
             EditorTool.Curves -> {
                 ChipRow {
                     for (channel in CurveChannel.entries) {
-                        EditorChip(stringResource(curveLabel(channel)), selected = channel == ui.curveChannel, onClick = { ui.onCurveChannel(channel) })
+                        EditorChip(stringResource(curveLabel(channel)), selected = channel == ui.curveChannel, onClick = { ui.onCurveChannel(channel) }, swatch = curveSwatch(channel))
                     }
                 }
                 CurveBox(ui, Modifier.padding(top = 12.dp))
@@ -377,19 +377,20 @@ private fun MaterialPhoneTool(ui: EditorUi) {
             if (ui.tool != EditorTool.Masks || ui.openMask() != null) {
             ChipRow {
                 val auto = ui.onAuto
-                if (ui.tool == EditorTool.Light && auto != null) EditorChip(stringResource(R.string.editor_auto), selected = false, onClick = auto)
+                if (ui.tool == EditorTool.Light && auto != null) EditorChip(stringResource(R.string.editor_auto), selected = false, onClick = auto, icon = EditorIcons.Auto)
                 for (adjustment in ui.tool.adjustments) {
                     EditorChip(
                         stringResource(adjustmentLabel(adjustment)),
                         selected = !ui.mixing && !ui.feathering && adjustment == ui.adjusting,
                         onClick = { ui.onAdjusting(adjustment) },
                         detail = amountText((ui.level(adjustment) * 100).toInt()),
+                        icon = EditorIcons.of(adjustment),
                     )
                 }
-                if (ui.tool == EditorTool.Colour) EditorChip(stringResource(R.string.editor_group_mixer), selected = ui.mixing, onClick = ui.onMixing)
+                if (ui.tool == EditorTool.Colour) EditorChip(stringResource(R.string.editor_group_mixer), selected = ui.mixing, onClick = ui.onMixing, icon = EditorIcons.Mixer)
                 (ui.openMask()?.area as? com.subhashh.lumen.data.edit.MaskArea.Radial)?.let { radial ->
                     EditorChip(
-                        stringResource(R.string.editor_mask_feather), selected = ui.feathering, onClick = ui.onFeathering,
+                        stringResource(R.string.editor_mask_feather), selected = ui.feathering, onClick = ui.onFeathering, icon = EditorIcons.Feather,
                         detail = (radial.feather * 100).toInt().toString(),
                     )
                 }
@@ -557,7 +558,7 @@ private fun MaterialTopBar(ui: EditorUi, compare: Boolean) {
 }
 
 @Composable
-private fun MaterialIconButton(icon: ImageVector, label: String, enabled: Boolean, onClick: () -> Unit) {
+internal fun MaterialIconButton(icon: ImageVector, label: String, enabled: Boolean, onClick: () -> Unit) {
     val scheme = MaterialTheme.colorScheme
     Box(
         Modifier.size(48.dp).clip(CircleShape).pressable(onClick, enabled = enabled, shape = CircleShape)
@@ -583,7 +584,7 @@ private fun WideToolContent(ui: EditorUi, modifier: Modifier = Modifier) {
                 } else {
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         for (channel in CurveChannel.entries) {
-                            EditorChip(stringResource(curveLabel(channel)), selected = channel == ui.curveChannel, onClick = { ui.onCurveChannel(channel) })
+                            EditorChip(stringResource(curveLabel(channel)), selected = channel == ui.curveChannel, onClick = { ui.onCurveChannel(channel) }, swatch = curveSwatch(channel))
                         }
                     }
                 }
@@ -653,6 +654,14 @@ private fun CurveBox(ui: EditorUi, modifier: Modifier = Modifier, height: androi
     )
 }
 
+/** A dot in the channel's colour: white for all of them together. */
+private fun curveSwatch(channel: CurveChannel): Color = when (channel) {
+    CurveChannel.Rgb -> Color.White
+    CurveChannel.Red -> Color(0xFFFF453A)
+    CurveChannel.Green -> Color(0xFF30D158)
+    CurveChannel.Blue -> Color(0xFF0A84FF)
+}
+
 /** Crop and Fit share a tab: a switch between them over the chosen one's controls. */
 @Composable
 private fun FrameTool(ui: EditorUi) {
@@ -662,7 +671,7 @@ private fun FrameTool(ui: EditorUi) {
             SegmentedRow(modes, ui.tool, { stringResource(it.label) }, ui.onTool, Modifier.padding(horizontal = 16.dp))
         } else {
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                for (mode in modes) EditorChip(stringResource(mode.label), selected = mode == ui.tool, onClick = { ui.onTool(mode) })
+                for (mode in modes) EditorChip(stringResource(mode.label), selected = mode == ui.tool, onClick = { ui.onTool(mode) }, icon = mode.icon)
             }
         }
         if (ui.tool == EditorTool.Fit) FitPanel(ui.edit, ui.change) else CropControls(ui)

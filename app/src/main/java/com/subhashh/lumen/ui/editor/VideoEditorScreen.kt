@@ -353,7 +353,7 @@ private fun TrimStrip(
                 }
             }
             .clip(androidx.compose.foundation.shape.RoundedCornerShape(10.dp))
-            .background(Color(0xFF1C1C1E)),
+            .background(if (com.subhashh.lumen.ui.theme.Lumen.material) androidx.compose.material3.MaterialTheme.colorScheme.surfaceContainerHigh else Color(0xFF1C1C1E)),
     ) {
         val cell = size.width / FrameCount
         frames.forEachIndexed { index, frame ->

@@ -33,9 +33,11 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
@@ -103,6 +105,24 @@ internal fun EditorTopBar(
     canUndo: Boolean = false,
     canRedo: Boolean = false,
 ) {
+    if (Lumen.material) {
+        // Material: close, title, then Reset, undo and redo, and a filled Save, as the photo editor's bar.
+        val scheme = MaterialTheme.colorScheme
+        Row(
+            modifier.fillMaxWidth().statusBarsPadding().height(64.dp).padding(start = 4.dp, end = 16.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            MaterialIconButton(EditorIcons.Close, stringResource(R.string.common_cancel), true, onCancel)
+            Text(stringResource(R.string.editor_edit), color = scheme.onSurface, fontSize = 22.sp, modifier = Modifier.weight(1f).padding(start = 4.dp))
+            if (showReset) androidx.compose.material3.TextButton(onClick = onReset) { Text(resetLabel) }
+            if (onUndo != null) MaterialIconButton(EditorIcons.Undo, stringResource(R.string.editor_undo), canUndo, onUndo)
+            if (onRedo != null) MaterialIconButton(EditorIcons.Redo, stringResource(R.string.editor_redo), canRedo, onRedo)
+            androidx.compose.material3.Button(onClick = onSave, enabled = changed, modifier = Modifier.padding(start = 8.dp)) {
+                Text(stringResource(R.string.common_save), fontWeight = FontWeight.SemiBold)
+            }
+        }
+        return
+    }
     Box(modifier.fillMaxWidth().statusBarsPadding().height(56.dp).padding(horizontal = 8.dp)) {
         EditorTextButton(stringResource(R.string.common_cancel), Color.White, onCancel, Modifier.align(Alignment.CenterStart))
         if (showReset) {
@@ -185,7 +205,17 @@ internal fun EditorIconButton(
 
 /** A word in a pill: a crop shape, an adjustment. The chosen one is white. */
 @Composable
-internal fun EditorChip(label: String, selected: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier, detail: String? = null) {
+internal fun EditorChip(
+    label: String,
+    selected: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    detail: String? = null,
+    /** Drawn before the word, in the word's colour. */
+    icon: ImageVector? = null,
+    /** A dot of this colour before the word (a curve's channel, a fill colour). */
+    swatch: Color? = null,
+) {
     val backdrop = LocalEditorBackdrop.current
     Row(
         modifier
@@ -198,10 +228,54 @@ internal fun EditorChip(label: String, selected: Boolean, onClick: () -> Unit, m
         horizontalArrangement = Arrangement.spacedBy(6.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
+        if (icon != null) Icon(icon, null, tint = if (selected) EditorOnChosen else Color.White, modifier = Modifier.size(18.dp))
+        if (swatch != null) {
+            Box(
+                Modifier
+                    .size(14.dp)
+                    .background(swatch, CircleShape)
+                    .border(1.dp, (if (selected) EditorOnChosen else Color.White).copy(alpha = 0.5f), CircleShape),
+            )
+        }
         Text(label, color = if (selected) EditorOnChosen else Color.White, fontSize = 14.sp, fontWeight = FontWeight.Medium)
         if (detail != null) {
             Text(detail, color = if (selected) EditorOnChosen.copy(alpha = 0.55f) else EditorAccent, fontSize = 14.sp)
         }
+    }
+}
+
+/**
+ * A bigger choice than a chip: an icon (or [content]) on a rounded square, its word under it. For
+ * the panels whose choices are things to add or cover (Masks, Redact, Text).
+ */
+@Composable
+internal fun EditorTile(
+    label: String,
+    selected: Boolean,
+    onClick: () -> Unit,
+    icon: ImageVector? = null,
+    content: (@Composable (Color) -> Unit)? = null,
+) {
+    val backdrop = LocalEditorBackdrop.current
+    val shape = RoundedCornerShape(if (Lumen.material) 20.dp else 16.dp)
+    val ink = if (selected) EditorOnChosen else Color.White
+    Column(
+        Modifier.widthIn(min = 72.dp).pressable(onClick, pressedScale = 0.94f, shape = shape),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(6.dp),
+    ) {
+        Box(
+            Modifier
+                .size(56.dp)
+                .then(
+                    if (backdrop != null && !selected && !Lumen.material) Modifier.glass(backdrop, shape)
+                    else Modifier.clip(shape).background(if (selected) EditorChosen else EditorPanel),
+                ),
+            contentAlignment = Alignment.Center,
+        ) {
+            if (content != null) content(ink) else if (icon != null) Icon(icon, null, tint = ink, modifier = Modifier.size(26.dp))
+        }
+        Text(label, color = Color.White.copy(alpha = if (selected) 1f else 0.85f), fontSize = 12.sp, fontWeight = FontWeight.Medium, maxLines = 1, softWrap = false)
     }
 }
 
@@ -325,7 +399,12 @@ internal fun EditorSlider(
 private val ThumbRadius = 11.dp
 
 /** One row of a [EditorChoices] sheet. */
-internal class EditorChoice(val label: String, val color: Color = Color.White, val onClick: () -> Unit)
+internal class EditorChoice(val label: String, val color: Color = Color.White, val onClick: () -> Unit) {
+    /** Throws something away (drawn in red). */
+    val destructive: Boolean get() = color == Color(0xFFFF453A)
+    /** Cancel, Not Now: drawn dim. */
+    val dismissive: Boolean get() = color.alpha < 1f
+}
 
 /**
  * A short list of big buttons rising from the bottom over a dimmed editor: how to save, or whether
@@ -353,7 +432,15 @@ internal fun EditorChoices(choices: List<EditorChoice>?, onDismiss: () -> Unit) 
     ) {
         Box(Modifier.fillMaxSize(), contentAlignment = if (wide) Alignment.Center else Alignment.BottomCenter) {
             Column(
-                if (wide) {
+                if (Lumen.material && !wide) {
+                    // Material: a bottom sheet, its top corners rounded, over the navigation bar.
+                    Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp))
+                        .background(MaterialTheme.colorScheme.surfaceContainerLow)
+                        .navigationBarsPadding()
+                        .padding(start = 24.dp, end = 24.dp, bottom = 16.dp)
+                } else if (wide) {
                     Modifier
                         .width(360.dp)
                         .clip(RoundedCornerShape(if (Lumen.material) 28.dp else 22.dp))
@@ -364,6 +451,10 @@ internal fun EditorChoices(choices: List<EditorChoice>?, onDismiss: () -> Unit) 
                 },
                 verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
+                if (Lumen.material) {
+                    MaterialChoices(shown[0].orEmpty(), wide)
+                    return@Column
+                }
                 for (choice in shown[0].orEmpty()) {
                     Box(
                         Modifier
@@ -382,6 +473,34 @@ internal fun EditorChoices(choices: List<EditorChoice>?, onDismiss: () -> Unit) 
     }
 }
 
+/**
+ * The choices as Material buttons: a drag handle (phones), then the main choice filled, others
+ * tonal, a destructive one in the error colours, and Cancel or Not Now as a text button.
+ */
+@Composable
+private fun MaterialChoices(choices: List<EditorChoice>, wide: Boolean) {
+    val scheme = MaterialTheme.colorScheme
+    if (!wide) {
+        Box(Modifier.fillMaxWidth().padding(top = 12.dp, bottom = 12.dp), contentAlignment = Alignment.Center) {
+            Box(Modifier.size(width = 32.dp, height = 4.dp).clip(CircleShape).background(scheme.onSurfaceVariant.copy(alpha = 0.4f)))
+        }
+    }
+    val main = choices.firstOrNull { !it.dismissive && !it.destructive }
+    for (choice in choices) {
+        val modifier = Modifier.fillMaxWidth().height(56.dp)
+        val label: @Composable () -> Unit = { Text(choice.label, fontSize = 16.sp, fontWeight = FontWeight.Medium) }
+        when {
+            choice.destructive -> androidx.compose.material3.Button(
+                onClick = choice.onClick, modifier = modifier,
+                colors = androidx.compose.material3.ButtonDefaults.buttonColors(containerColor = scheme.errorContainer, contentColor = scheme.onErrorContainer),
+            ) { label() }
+            choice.dismissive -> androidx.compose.material3.TextButton(onClick = choice.onClick, modifier = modifier) { label() }
+            choice === main -> androidx.compose.material3.Button(onClick = choice.onClick, modifier = modifier) { label() }
+            else -> androidx.compose.material3.FilledTonalButton(onClick = choice.onClick, modifier = modifier) { label() }
+        }
+    }
+}
+
 /** Covers the editor while it saves; [progress] (0 to 1) when the wait can be measured. */
 @Composable
 internal fun EditorBusy(label: String, progress: Float? = null, onCancel: (() -> Unit)? = null) {
@@ -394,13 +513,17 @@ internal fun EditorBusy(label: String, progress: Float? = null, onCancel: (() ->
         contentAlignment = Alignment.Center,
     ) {
         Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(14.dp)) {
+            val ink = if (Lumen.material) MaterialTheme.colorScheme.primary else Color.White
             if (progress != null) {
-                com.subhashh.lumen.ui.components.ProgressRing(progress = { progress }, color = Color.White, trackColor = Color.White.copy(alpha = 0.2f))
+                com.subhashh.lumen.ui.components.ProgressRing(progress = { progress }, color = ink, trackColor = ink.copy(alpha = 0.2f))
             } else {
-                Spinner(color = Color.White)
+                Spinner(color = ink)
             }
             Text(label, color = Color.White, fontSize = 15.sp)
-            if (onCancel != null) EditorTextButton(stringResource(R.string.common_cancel), EditorAccent, onCancel)
+            if (onCancel != null) {
+                if (Lumen.material) androidx.compose.material3.TextButton(onClick = onCancel) { Text(stringResource(R.string.common_cancel)) }
+                else EditorTextButton(stringResource(R.string.common_cancel), EditorAccent, onCancel)
+            }
         }
     }
 }

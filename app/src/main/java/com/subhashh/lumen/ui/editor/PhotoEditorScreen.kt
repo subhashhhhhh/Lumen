@@ -135,7 +135,7 @@ fun PhotoEditorScreen(
     // Set once the photo's saved edit (if any) was taken up; a recreated screen keeps its own.
     var started by rememberSaveable { mutableStateOf(false) }
     var history by remember { mutableStateOf(EditHistory.start(edit)) }
-    var tool by rememberSaveable { mutableStateOf(EditorTool.Light) }
+    var tool by rememberSaveable { mutableStateOf(EditorTool.Crop) }
     var shape by rememberSaveable { mutableStateOf(CropShape.Free) }
     var adjusting by rememberSaveable { mutableStateOf(Adjustment.Exposure) }
     var mixing by rememberSaveable { mutableStateOf(false) }
@@ -415,7 +415,12 @@ fun PhotoEditorScreen(
             onFaceFill = { faceFill = it },
             selectedText = selectedText,
             onSelectText = { selectedText = it },
-            onAddText = { typing = TextTyping(null, lastTextLook.copy(text = "", x = 0.5f, y = 0.5f, size = com.subhashh.lumen.data.edit.TextOverlay.DefaultSize, rotation = 0f)) },
+            onAddText = { font: com.subhashh.lumen.data.edit.TextFont? ->
+                // In the middle, or a step lower for each text already there.
+                val taken = edit.texts.count { kotlin.math.abs(it.x - 0.5f) < 0.05f }
+                val y = (0.5f + 0.12f * taken).let { if (it > 0.9f) 0.5f else it }
+                typing = TextTyping(null, lastTextLook.copy(text = "", font = font ?: lastTextLook.font, x = 0.5f, y = y, size = com.subhashh.lumen.data.edit.TextOverlay.DefaultSize, rotation = 0f))
+            },
             onEditText = { index -> edit.texts.getOrNull(index)?.let { typing = TextTyping(index, it) } },
             change = change,
             onTool = { picked ->
@@ -560,7 +565,7 @@ fun PhotoEditorScreen(
                     val found = redactFound ?: RedactFound.None
                     redactionAt(edit, found, x, y)?.let { change(toggled(edit, it, faceFill), false) }
                 },
-                onRedactBox = { box -> change(edit.copy(redactions = (edit.redactions + box).take(com.subhashh.lumen.data.edit.Redaction.Max)), false) },
+                onRedactBox = { box -> change(edit.copy(redactions = (edit.redactions + box.copy(fill = faceFill)).take(com.subhashh.lumen.data.edit.Redaction.Max)), false) },
                 textTool = tool == EditorTool.Text,
                 selectedText = if (tool == EditorTool.Text) selectedText else null,
                 hiddenText = typing?.index,
@@ -1135,7 +1140,7 @@ internal fun CropPanel(
             EditorIconButton(LumenIcons.Flip, stringResource(R.string.editor_flip), onClick = { onEdit(edit.flippedHorizontally()) })
             Spacer(Modifier.width(4.dp))
             for (option in CropShape.entries) {
-                EditorChip(shapeLabel(option, tall), selected = option == shape, onClick = { onShape(option) })
+                EditorChip(shapeLabel(option, tall), selected = option == shape, onClick = { onShape(option) }, icon = EditorIcons.shape(option, tall))
             }
         }
         if (LocalEditorBackdrop.current != null && !Lumen.material) {
@@ -1223,9 +1228,9 @@ internal fun FilterPanel(bitmap: Bitmap, edit: PhotoEdit, onEdit: (PhotoEdit, Bo
             Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp),
             horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            EditorChip(stringResource(R.string.editor_save_preset), selected = false, onClick = looks.onSavePreset)
-            EditorChip(stringResource(R.string.editor_copy_edit), selected = false, onClick = looks.onCopy)
-            looks.onPaste?.let { EditorChip(stringResource(R.string.editor_paste_edit), selected = false, onClick = it) }
+            EditorChip(stringResource(R.string.editor_save_preset), selected = false, onClick = looks.onSavePreset, icon = EditorIcons.Bookmark)
+            EditorChip(stringResource(R.string.editor_copy_edit), selected = false, onClick = looks.onCopy, icon = EditorIcons.Copy)
+            looks.onPaste?.let { EditorChip(stringResource(R.string.editor_paste_edit), selected = false, onClick = it, icon = EditorIcons.Paste) }
         }
         Row(
             Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp),
@@ -1283,7 +1288,7 @@ private fun LookTile(label: String, thumbnail: ImageBitmap?, selected: Boolean, 
                 .then(if (glassFrame != null) Modifier.glass(glassFrame, RoundedCornerShape(14.dp)).padding(4.dp) else Modifier)
                 .size(68.dp)
                 .clip(RoundedCornerShape(10.dp))
-                .background(Color(0xFF1C1C1E)),
+                .background(if (Lumen.material) MaterialTheme.colorScheme.surfaceContainerHigh else Color(0xFF1C1C1E)),
         ) {
             thumbnail?.let { drawImage(it, dstSize = androidx.compose.ui.unit.IntSize(size.width.toInt(), size.height.toInt())) }
             if (selected) drawRoundRect(accent, style = Stroke(3.dp.toPx()), cornerRadius = androidx.compose.ui.geometry.CornerRadius(10.dp.toPx()))

@@ -5,9 +5,11 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.subhashh.lumen.R
 import com.subhashh.lumen.ai.FaceStore
 import com.subhashh.lumen.ai.LiveText
@@ -127,7 +129,7 @@ internal fun toggled(edit: PhotoEdit, r: Redaction, faceFill: Redaction.Fill): P
     if (edit.redactions.any { samePlace(it, r) }) edit.copy(redactions = edit.redactions.filterNot { samePlace(it, r) })
     else edit.copy(redactions = (edit.redactions + styled(r, faceFill)).take(Redaction.Max))
 
-private fun styled(r: Redaction, faceFill: Redaction.Fill) = if (r.target == Redaction.Target.Face) r.copy(fill = faceFill) else r
+private fun styled(r: Redaction, faceFill: Redaction.Fill) = if (r.target != Redaction.Target.Text) r.copy(fill = faceFill) else r
 
 /** Whether the upright photo point ([x], [y], fractions) is inside [r]'s place. */
 internal fun Redaction.contains(x: Float, y: Float): Boolean {
@@ -157,45 +159,58 @@ internal fun redactionAt(edit: PhotoEdit, found: RedactFound, x: Float, y: Float
 @Composable
 internal fun RedactPanel(ui: EditorUi) {
     val found = ui.redactFound
-    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(10.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+        // What was found, to cover all at once; a box drawn on the photo covers anything else.
         ChipRow {
             if (found == null) {
-                EditorChip(stringResource(R.string.editor_redact_finding), selected = false, onClick = {})
+                EditorTile(stringResource(R.string.editor_redact_finding_short), selected = false, onClick = {}, icon = EditorIcons.Face)
             } else {
                 if (found.faces.isNotEmpty()) {
-                    EditorChip(stringResource(R.string.editor_redact_all_faces), selected = allCovered(ui.edit, found.faces), onClick = {
+                    EditorTile(stringResource(R.string.editor_redact_all_faces), selected = allCovered(ui.edit, found.faces), icon = EditorIcons.Face, onClick = {
                         ui.change(toggledAll(ui.edit, found.faces, ui.faceFill), false)
                     })
                 }
                 if (found.lines.isNotEmpty()) {
-                    EditorChip(stringResource(R.string.editor_redact_all_text), selected = allCovered(ui.edit, found.lines), onClick = {
+                    EditorTile(stringResource(R.string.editor_redact_all_text), selected = allCovered(ui.edit, found.lines), icon = EditorIcons.Lines, onClick = {
                         ui.change(toggledAll(ui.edit, found.lines, ui.faceFill), false)
                     })
                 }
                 if (found.numbers.isNotEmpty()) {
-                    EditorChip(stringResource(R.string.editor_redact_numbers), selected = allCovered(ui.edit, found.numbers), onClick = {
+                    EditorTile(stringResource(R.string.editor_redact_numbers_short), selected = allCovered(ui.edit, found.numbers), icon = EditorIcons.Number, onClick = {
                         ui.change(toggledAll(ui.edit, found.numbers, ui.faceFill), false)
                     })
                 }
             }
             if (ui.edit.isRedacted) {
-                EditorChip(stringResource(R.string.editor_redact_clear), selected = false, onClick = {
+                EditorTile(stringResource(R.string.editor_redact_clear), selected = false, icon = EditorIcons.Close, onClick = {
                     ui.change(ui.edit.copy(redactions = emptyList()), false)
                 })
             }
         }
-        if (found != null && found.faces.isNotEmpty()) {
-            ChipRow {
-                for ((fill, label) in FaceFills) {
-                    EditorChip(stringResource(label), selected = ui.faceFill == fill, onClick = {
-                        ui.onFaceFill(fill)
-                        val restyled = ui.edit.redactions.map { if (it.target == Redaction.Target.Face) it.copy(fill = fill) else it }
-                        if (restyled != ui.edit.redactions) ui.change(ui.edit.copy(redactions = restyled), false)
-                    })
-                }
+        if (found != null && found.faces.isEmpty() && found.lines.isEmpty()) {
+            androidx.compose.material3.Text(
+                stringResource(R.string.editor_redact_draw),
+                color = androidx.compose.ui.graphics.Color.White.copy(alpha = 0.6f),
+                fontSize = 14.sp,
+            )
+        }
+        // How faces and drawn boxes are covered (text is always a solid box).
+        ChipRow {
+            for ((fill, label) in FaceFills) {
+                EditorChip(stringResource(label), selected = ui.faceFill == fill, icon = fillIcon(fill), onClick = {
+                    ui.onFaceFill(fill)
+                    val restyled = ui.edit.redactions.map { if (it.target != Redaction.Target.Text) it.copy(fill = fill) else it }
+                    if (restyled != ui.edit.redactions) ui.change(ui.edit.copy(redactions = restyled), false)
+                })
             }
         }
     }
+}
+
+private fun fillIcon(fill: Redaction.Fill) = when (fill) {
+    Redaction.Fill.Pixelate -> EditorIcons.Pixelate
+    Redaction.Fill.Blur -> EditorIcons.Blur
+    Redaction.Fill.Solid -> EditorIcons.Block
 }
 
 private val FaceFills = listOf(

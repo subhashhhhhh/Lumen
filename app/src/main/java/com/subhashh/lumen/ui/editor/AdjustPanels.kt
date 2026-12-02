@@ -87,6 +87,7 @@ internal fun CurveEditor(
             FloatArray(h.size) { sqrt(h[it].toFloat() / max) }
         }
     }
+    val frameFill = if (com.subhashh.lumen.ui.theme.Lumen.material) androidx.compose.material3.MaterialTheme.colorScheme.surfaceContainerHighest else Color(0xFF111318)
     Canvas(
         modifier.pointerInput(Unit) {
             val reach = 28.dp.toPx()
@@ -142,7 +143,7 @@ internal fun CurveEditor(
     ) {
         val w = size.width
         val h = size.height
-        if (framed) drawRoundRect(Color(0xFF111318), cornerRadius = CornerRadius(16.dp.toPx()))
+        if (framed) drawRoundRect(frameFill, cornerRadius = CornerRadius(16.dp.toPx()))
         bars?.let { b ->
             val path = Path().apply {
                 moveTo(0f, h)

@@ -100,8 +100,8 @@ internal class EditorUi(
     /** The text chosen under Text (an index into the edit's texts), or null. */
     val selectedText: Int?,
     val onSelectText: (Int?) -> Unit,
-    /** Opens the typing screen for a new text. */
-    val onAddText: () -> Unit,
+    /** Opens the typing screen for a new text (in this font, or the last one used). */
+    val onAddText: (com.subhashh.lumen.data.edit.TextFont?) -> Unit,
     /** Opens the typing screen for the edit's text at this index. */
     val onEditText: (Int) -> Unit,
     val change: (PhotoEdit, Boolean) -> Unit,

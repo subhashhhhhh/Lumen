@@ -384,18 +384,23 @@ private fun BiometricsOffer(onEnable: () -> Unit, onSkip: () -> Unit) {
         ) {
             Text(stringResource(R.string.hidden_use_biometrics), color = Lumen.colors.onAccent, fontSize = 17.sp, fontWeight = Lumen.type.emphasis)
         }
-        Text(
-            stringResource(R.string.common_not_now),
-            color = Accent,
-            fontSize = 17.sp,
-            modifier = Modifier
-                .clickable(onClick = onSkip)
-                .padding(16.dp),
-        )
+        if (Lumen.material) {
+            Spacer(Modifier.height(8.dp))
+            androidx.compose.material3.TextButton(onClick = onSkip) { Text(stringResource(R.string.common_not_now)) }
+        } else {
+            Text(
+                stringResource(R.string.common_not_now),
+                color = Accent,
+                fontSize = 17.sp,
+                modifier = Modifier
+                    .clickable(onClick = onSkip)
+                    .padding(16.dp),
+            )
+        }
     }
 }
 
-/** iOS-style keypad. With [autoLength] > 0 (unlocking) it checks as soon as that many digits are in. */
+/** A keypad: iOS's round keys, or Material's rounded squares on a tonal fill. With [autoLength] > 0 (unlocking) it checks as soon as that many digits are in. */
 @Composable
 private fun PinEntry(autoLength: Int, onSubmit: (String) -> Unit) {
     val colors = MaterialTheme.colorScheme
@@ -436,21 +441,30 @@ private fun PinEntry(autoLength: Int, onSubmit: (String) -> Unit) {
                                             }
                                         }
                                     }, pressedScale = 0.9f)
-                                    .clip(CircleShape)
-                                    .background(if (key == "⌫") Color.Transparent else colors.onBackground.copy(alpha = 0.08f)),
+                                    .clip(if (Lumen.material) RoundedCornerShape(24.dp) else CircleShape)
+                                    .background(
+                                        when {
+                                            key == "⌫" -> Color.Transparent
+                                            Lumen.material -> colors.surfaceContainerHighest
+                                            else -> colors.onBackground.copy(alpha = 0.08f)
+                                        },
+                                    ),
                             ),
                         contentAlignment = Alignment.Center,
                     ) {
                         if (key == "⌫") {
                             Icon(LumenIcons.Back, stringResource(R.string.common_delete), tint = colors.onBackground, modifier = Modifier.size(22.dp))
                         } else {
-                            Text(key, color = colors.onBackground, fontSize = 30.sp)
+                            Text(key, color = colors.onBackground, fontSize = if (Lumen.material) 28.sp else 30.sp)
                         }
                     }
                 }
             }
         }
-        if (autoLength == 0) {
+        if (autoLength == 0 && Lumen.material) {
+            Spacer(Modifier.height(16.dp))
+            androidx.compose.material3.Button(onClick = { onSubmit(pin) }, enabled = pin.length in 4..8) { Text(stringResource(R.string.common_next)) }
+        } else if (autoLength == 0) {
             Spacer(Modifier.height(12.dp))
             Text(
                 stringResource(R.string.common_next),
@@ -535,6 +549,22 @@ private fun PasswordEntry(action: String, onSubmit: (String) -> Unit) {
     var text by remember { mutableStateOf("") }
     val focus = remember { FocusRequester() }
     LaunchedEffect(Unit) { focus.requestFocus() }
+    if (Lumen.material) {
+        Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.fillMaxWidth()) {
+            androidx.compose.material3.OutlinedTextField(
+                value = text,
+                onValueChange = { text = it },
+                singleLine = true,
+                visualTransformation = PasswordVisualTransformation(),
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password, imeAction = ImeAction.Done),
+                keyboardActions = KeyboardActions(onDone = { if (text.isNotEmpty()) onSubmit(text) }),
+                modifier = Modifier.fillMaxWidth().focusRequester(focus),
+            )
+            Spacer(Modifier.height(16.dp))
+            androidx.compose.material3.Button(onClick = { onSubmit(text) }, enabled = text.isNotEmpty()) { Text(action) }
+        }
+        return
+    }
     Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.fillMaxWidth()) {
         BasicTextField(
             value = text,

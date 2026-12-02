@@ -15,6 +15,8 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.isImeVisible
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
@@ -92,16 +94,48 @@ internal fun fontLabel(font: TextFont): Int = when (font) {
 /** Text's controls: add one, and edit or delete the one chosen on the photo. */
 @Composable
 internal fun TextPanel(ui: EditorUi) {
+    val context = LocalContext.current
     val selected = ui.selectedText?.takeIf { it in ui.edit.texts.indices }
+    val chosen = selected?.let { ui.edit.texts[it] }
+    fun restyle(next: TextOverlay) {
+        val i = selected ?: return
+        ui.change(ui.edit.copy(texts = ui.edit.texts.toMutableList().also { it[i] = next }), false)
+    }
+    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+    // The fonts, each in its own letters: a new text in it, or the chosen text changed to it.
     ChipRow {
-        EditorChip(stringResource(R.string.editor_text_add), selected = false, onClick = ui.onAddText)
+        for (font in TextFont.entries) {
+            val family = remember(font) { FontFamily(TextOverlays.typeface(context, font)) }
+            EditorTile(stringResource(fontLabel(font)), selected = chosen?.font == font, onClick = {
+                if (chosen != null) restyle(chosen.copy(font = font)) else ui.onAddText(font)
+            }, content = { ink -> Text("Aa", color = ink, fontFamily = family, fontSize = 22.sp, maxLines = 1) })
+        }
+    }
+    if (chosen != null) {
+        ChipRow {
+            for (color in TextColors) {
+                val on = color == chosen.color
+                Box(
+                    Modifier
+                        .size(30.dp)
+                        .border(if (on) 3.dp else 2.dp, Color.White, CircleShape)
+                        .padding(if (on) 5.dp else 2.dp)
+                        .background(Color(color), CircleShape)
+                        .pressable({ restyle(chosen.copy(color = color)) }, pressedScale = 0.9f, shape = CircleShape),
+                )
+            }
+        }
+    }
+    ChipRow {
+        EditorChip(stringResource(R.string.editor_text_add), selected = false, onClick = { ui.onAddText(null) }, icon = EditorIcons.Add)
         if (selected != null) {
-            EditorChip(stringResource(R.string.editor_text_edit), selected = false, onClick = { ui.onEditText(selected) })
-            EditorChip(stringResource(R.string.common_delete), selected = false, onClick = {
+            EditorChip(stringResource(R.string.editor_text_edit), selected = false, onClick = { ui.onEditText(selected) }, icon = EditorIcons.Pencil)
+            EditorChip(stringResource(R.string.common_delete), selected = false, icon = EditorIcons.Delete, onClick = {
                 ui.onSelectText(null)
                 ui.change(ui.edit.copy(texts = ui.edit.texts.filterIndexed { i, _ -> i != selected }), false)
             })
         }
+    }
     }
 }
 
@@ -110,6 +144,7 @@ internal fun TextPanel(ui: EditorUi) {
  * fonts (each in its own letters) and one of colours above the keyboard, and style and alignment
  * at the top. Done, Back or a tap outside the text finishes ([onDone] with the text as typed).
  */
+@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
 internal fun TextEntry(typing: TextTyping, onDone: (TextOverlay) -> Unit) {
     val context = LocalContext.current
@@ -119,6 +154,13 @@ internal fun TextEntry(typing: TextTyping, onDone: (TextOverlay) -> Unit) {
     LaunchedEffect(typing) { runCatching { focus.requestFocus() } }
     val finish = { onDone(overlay.copy(text = field.text)) }
     BackHandler(onBack = finish)
+    // Closing the keyboard (Back) finishes, as on Instagram: the screen never stays up without it.
+    val imeVisible = androidx.compose.foundation.layout.WindowInsets.isImeVisible
+    var imeShown by remember { mutableStateOf(false) }
+    val currentFinish by androidx.compose.runtime.rememberUpdatedState(finish)
+    LaunchedEffect(imeVisible) {
+        if (imeVisible) imeShown = true else if (imeShown) currentFinish()
+    }
     Box(
         Modifier
             .fillMaxSize()
@@ -126,6 +168,7 @@ internal fun TextEntry(typing: TextTyping, onDone: (TextOverlay) -> Unit) {
             .background(Color.Black.copy(alpha = 0.88f))
             .clickable(remember { MutableInteractionSource() }, indication = null, onClick = finish)
             .statusBarsPadding()
+            .navigationBarsPadding()
             .imePadding(),
     ) {
         Column(Modifier.fillMaxSize()) {
@@ -148,7 +191,11 @@ internal fun TextEntry(typing: TextTyping, onDone: (TextOverlay) -> Unit) {
                     overlay = overlay.copy(style = TextStyle.entries[(overlay.style.ordinal + 1) % TextStyle.entries.size])
                 }) { StyleGlyph(overlay.style) }
                 Spacer(Modifier.weight(1f))
-                EditorTextButton(stringResource(R.string.common_done), Color.White, finish)
+                if (com.subhashh.lumen.ui.theme.Lumen.material) {
+                    androidx.compose.material3.Button(onClick = finish) { Text(stringResource(R.string.common_done)) }
+                } else {
+                    EditorTextButton(stringResource(R.string.common_done), Color.White, finish)
+                }
             }
             Box(Modifier.weight(1f).fillMaxWidth().padding(horizontal = 24.dp), contentAlignment = Alignment.Center) {
                 val family = remember(overlay.font) { FontFamily(TextOverlays.typeface(context, overlay.font)) }
@@ -193,14 +240,29 @@ internal fun TextEntry(typing: TextTyping, onDone: (TextOverlay) -> Unit) {
                 for (font in TextFont.entries) {
                     val family = remember(font) { FontFamily(TextOverlays.typeface(context, font)) }
                     val chosen = font == overlay.font
+                    val material = com.subhashh.lumen.ui.theme.Lumen.material
+                    val scheme = androidx.compose.material3.MaterialTheme.colorScheme
+                    val onFill = when {
+                        material && chosen -> scheme.onPrimary
+                        material -> scheme.onSurface
+                        chosen -> Color.Black
+                        else -> Color.White
+                    }
                     Box(
                         Modifier
                             .clip(RoundedCornerShape(50))
-                            .background(if (chosen) Color.White else Color.White.copy(alpha = 0.14f))
+                            .background(
+                                when {
+                                    material && chosen -> scheme.primary
+                                    material -> scheme.surfaceContainerHigh
+                                    chosen -> Color.White
+                                    else -> Color.White.copy(alpha = 0.14f)
+                                },
+                            )
                             .pressable({ overlay = overlay.copy(font = font) }, pressedScale = 0.94f, shape = RoundedCornerShape(50))
                             .padding(horizontal = 14.dp, vertical = 8.dp),
                     ) {
-                        Text(stringResource(fontLabel(font)), color = if (chosen) Color.Black else Color.White, fontFamily = family, fontSize = 16.sp, maxLines = 1)
+                        Text(stringResource(fontLabel(font)), color = onFill, fontFamily = family, fontSize = 16.sp, maxLines = 1)
                     }
                 }
             }
@@ -228,7 +290,10 @@ private fun RoundButton(label: String, onClick: () -> Unit, content: @Composable
     Box(
         Modifier
             .size(40.dp)
-            .background(Color.White.copy(alpha = 0.14f), CircleShape)
+            .background(
+                if (com.subhashh.lumen.ui.theme.Lumen.material) androidx.compose.material3.MaterialTheme.colorScheme.surfaceContainerHigh else Color.White.copy(alpha = 0.14f),
+                CircleShape,
+            )
             .pressable(onClick, shape = CircleShape)
             .semantics { contentDescription = label },
         contentAlignment = Alignment.Center,
