@@ -69,6 +69,12 @@ import androidx.compose.ui.unit.sp
 import com.subhashh.lumen.R
 import com.subhashh.lumen.data.MediaItem
 import com.subhashh.lumen.data.edit.Adjustment
+import com.subhashh.lumen.data.edit.MixerChannel
+import com.subhashh.lumen.data.edit.EditColor
+import com.subhashh.lumen.data.edit.CurveChannel
+import com.subhashh.lumen.data.edit.ColorBand
+import com.subhashh.lumen.data.edit.AutoLight
+import com.subhashh.lumen.data.edit.AdjustGroup
 import com.subhashh.lumen.data.edit.CropHandle
 import com.subhashh.lumen.data.edit.CropRect
 import com.subhashh.lumen.data.edit.CropShape
@@ -114,6 +120,10 @@ fun PhotoEditorScreen(
     var tab by rememberSaveable { mutableStateOf(PhotoTab.Crop) }
     var shape by rememberSaveable { mutableStateOf(CropShape.Free) }
     var adjusting by rememberSaveable { mutableStateOf(Adjustment.Exposure) }
+    var group by rememberSaveable { mutableStateOf(EditorGroup.Light) }
+    var band by rememberSaveable { mutableStateOf(ColorBand.Red) }
+    var mixerChannel by rememberSaveable { mutableStateOf(MixerChannel.Hue) }
+    var curveChannel by rememberSaveable { mutableStateOf(CurveChannel.Rgb) }
     var choices by remember { mutableStateOf<List<EditorChoice>?>(null) }
     var saving by remember { mutableStateOf(false) }
 
@@ -146,6 +156,16 @@ fun PhotoEditorScreen(
         val source = opening?.source ?: return@produceState
         value = runCatching { PhotoEditSaver.decode(context, source, PreviewSide) }.getOrNull()
         if (value == null) onDone(context.getString(R.string.editor_open_failed))
+    }
+
+    /** The photo's brightness, for Auto and behind the curves. */
+    val histogram by produceState<IntArray?>(null, preview) {
+        val bitmap = preview ?: return@produceState
+        value = withContext(Dispatchers.Default) {
+            val pixels = IntArray(bitmap.width * bitmap.height)
+            bitmap.getPixels(pixels, 0, bitmap.width, 0, 0, bitmap.width, bitmap.height)
+            AutoLight.histogram(pixels)
+        }
     }
 
     val leave = {
@@ -258,7 +278,12 @@ fun PhotoEditorScreen(
                 onCrop = { change(edit.copy(crop = it), true) },
                 modifier = Modifier.weight(1f).fillMaxWidth(),
             )
-            Box(Modifier.fillMaxWidth().height(PanelHeight), contentAlignment = Alignment.Center) {
+            val panelHeight = when {
+                tab == PhotoTab.Adjust && group == EditorGroup.Curves -> CurveHeight + 110.dp
+                tab == PhotoTab.Adjust -> 180.dp
+                else -> PanelHeight
+            }
+            Box(Modifier.fillMaxWidth().height(panelHeight), contentAlignment = Alignment.Center) {
                 when (tab) {
                     PhotoTab.Crop -> CropPanel(
                         edit = edit,
@@ -271,7 +296,32 @@ fun PhotoEditorScreen(
                             picked.aspect(frame.first, frame.second)?.let { change(edit.copy(crop = CropRect.centered(it)), false) }
                         },
                     )
-                    PhotoTab.Adjust -> AdjustPanel(edit, adjusting, onPick = { adjusting = it }, onEdit = { change(it, true) })
+                    PhotoTab.Adjust -> AdjustPanel(
+                        edit = edit,
+                        group = group,
+                        onGroup = { picked ->
+                            group = picked
+                            picked.sliders?.adjustments?.first()?.let { adjusting = it }
+                        },
+                        adjusting = adjusting,
+                        onPick = { adjusting = it },
+                        band = band,
+                        onBand = { band = it },
+                        mixerChannel = mixerChannel,
+                        onMixerChannel = { mixerChannel = it },
+                        curveChannel = curveChannel,
+                        onCurveChannel = { curveChannel = it },
+                        histogram = histogram,
+                        onAuto = histogram?.let { h ->
+                            {
+                                val auto = AutoLight.of(h)
+                                var next = edit
+                                for (adjustment in AdjustGroup.Light.adjustments) next = next.with(adjustment, auto[adjustment] ?: 0f)
+                                change(next, false)
+                            }
+                        },
+                        onEdit = { next, continuous -> change(next, continuous) },
+                    )
                     PhotoTab.Filters -> FilterPanel(bitmap, edit, onEdit = { change(it, false) })
                 }
             }
@@ -312,7 +362,7 @@ private fun EditPreview(
     if (cropping && comparing) comparing = false
     val shown = if (comparing) PhotoEdit() else edit
     val paint = remember(shown.adjustments, shown.filter) { PhotoEditRenderer.paint(shown) }
-    val colorMatrix = remember(shown.adjustments, shown.filter) { shown.colorMatrix() }
+    val colors = remember(shown) { EditColor.params(shown) }
     // The photo is drawn on the GPU behind the crop box; on the CPU if that can't start.
     val gpu = remember(bitmap) { GlPreview(bitmap) }
     DisposableEffect(gpu) { onDispose { gpu.release() } }
@@ -403,13 +453,14 @@ private fun EditPreview(
                 }
             } else {
                 gpu.show(
-                    EditProgram.Frame(
+                    EditProgram.Frame.of(
+                        shown, colors,
                         targetToSource = Affine.of(shown, bitmap.width.toDouble(), bitmap.height.toDouble(), region, box.width.toDouble(), box.height.toDouble())
                             .translated(box.left.toDouble(), box.top.toDouble())
                             .inverted(),
                         box = floatArrayOf(box.left, box.top, box.width, box.height),
-                        colorMatrix = colorMatrix,
-                        vignette = if (cropping) 0f else shown.level(Adjustment.Vignette),
+                        imageDiag = kotlin.math.hypot(bitmap.width.toFloat(), bitmap.height.toFloat()),
+                        finished = !cropping,
                     ),
                 )
             }
@@ -548,44 +599,6 @@ private fun shapeLabel(shape: CropShape, tall: Boolean): String = when (shape) {
     CropShape.FourThree -> if (tall) "3:4" else "4:3"
     CropShape.ThreeTwo -> if (tall) "2:3" else "3:2"
     CropShape.SixteenNine -> if (tall) "9:16" else "16:9"
-}
-
-@StringRes
-private fun adjustmentLabel(adjustment: Adjustment): Int = when (adjustment) {
-    Adjustment.Exposure -> R.string.editor_exposure
-    Adjustment.Brightness -> R.string.editor_brightness
-    Adjustment.Contrast -> R.string.editor_contrast
-    Adjustment.Saturation -> R.string.editor_saturation
-    Adjustment.Warmth -> R.string.editor_warmth
-    Adjustment.Tint -> R.string.editor_tint
-    Adjustment.Vignette -> R.string.editor_vignette
-}
-
-/** One slider, for whichever adjustment is picked in the row above it. Moved ones show their amount. */
-@Composable
-private fun AdjustPanel(edit: PhotoEdit, adjusting: Adjustment, onPick: (Adjustment) -> Unit, onEdit: (PhotoEdit) -> Unit) {
-    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        Row(
-            Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            for (adjustment in Adjustment.entries) {
-                val amount = (edit.level(adjustment) * 100).roundToInt()
-                EditorChip(
-                    stringResource(adjustmentLabel(adjustment)),
-                    selected = adjustment == adjusting,
-                    onClick = { onPick(adjustment) },
-                    detail = if (amount != 0) (if (amount > 0) "+$amount" else "$amount") else null,
-                )
-            }
-        }
-        EditorSlider(
-            value = edit.level(adjusting),
-            onValueChange = { onEdit(edit.with(adjusting, it)) },
-            min = adjusting.min,
-            modifier = Modifier.padding(horizontal = 20.dp),
-        )
-    }
 }
 
 @StringRes

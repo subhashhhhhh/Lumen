@@ -135,11 +135,16 @@ class PhotoEditTest {
         matrix[row * 5] * r + matrix[row * 5 + 1] * g + matrix[row * 5 + 2] * b + matrix[row * 5 + 4]
     }
 
+    /** An sRGB colour (0–255) through [edit]'s per-pixel steps ([EditColor]), back as 0–255. */
+    private fun pixel(edit: PhotoEdit, r: Float, g: Float, b: Float): FloatArray =
+        EditColor.pixel(EditColor.params(edit), EditColor.toLinear(r / 255f), EditColor.toLinear(g / 255f), EditColor.toLinear(b / 255f))
+            .map { it * 255f }.toFloatArray()
+
     @Test
     fun adjustmentsMoveColoursTheRightWay() {
-        val grey = floatArrayOf(100f, 100f, 100f)
-        fun after(edit: PhotoEdit) = apply(edit.colorMatrix()!!, grey[0], grey[1], grey[2])
-        assertTrue(after(PhotoEdit().with(Adjustment.Exposure, 1f))[0] > 190f)
+        fun after(edit: PhotoEdit) = pixel(edit, 100f, 100f, 100f)
+        // Two stops brighter.
+        assertTrue(after(PhotoEdit().with(Adjustment.Exposure, 1f))[0] > 180f)
         assertTrue(after(PhotoEdit().with(Adjustment.Brightness, -1f))[1] < 50f)
         // Contrast pushes away from mid grey; a darker grey gets darker.
         assertTrue(after(PhotoEdit().with(Adjustment.Contrast, 1f))[2] < 100f)
@@ -147,8 +152,8 @@ class PhotoEditTest {
         assertTrue(warm[0] > warm[1] && warm[1] > warm[2])
         // Grey has no colour to strengthen.
         val saturated = after(PhotoEdit().with(Adjustment.Saturation, 1f))
-        assertEquals(100f, saturated[0], 0.01f)
-        assertEquals(100f, saturated[2], 0.01f)
+        assertEquals(100f, saturated[0], 0.05f)
+        assertEquals(100f, saturated[2], 0.05f)
     }
 
     @Test
@@ -171,9 +176,9 @@ class PhotoEditTest {
     @Test
     fun filtersApplyAfterAdjustments() {
         // Exposure then Mono: still grey, and brighter than Mono alone.
-        val both = apply(PhotoEdit(filter = PhotoFilter.Mono).with(Adjustment.Exposure, 1f).colorMatrix()!!, 80f, 20f, 40f)
-        val mono = apply(PhotoEdit(filter = PhotoFilter.Mono).colorMatrix()!!, 80f, 20f, 40f)
+        val both = pixel(PhotoEdit(filter = PhotoFilter.Mono).with(Adjustment.Exposure, 1f), 80f, 20f, 40f)
+        val mono = pixel(PhotoEdit(filter = PhotoFilter.Mono), 80f, 20f, 40f)
         assertEquals(both[0], both[2], 0.01f)
-        assertEquals(mono[0] * 2f, both[0], 0.05f)
+        assertTrue(both[0] > mono[0] + 20f)
     }
 }
