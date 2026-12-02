@@ -62,7 +62,7 @@ class PaddingTest {
             assertEquals(edit, PhotoEdit.decode(edit.encode()))
         }
         assertEquals(PhotoEdit(), PhotoEdit.decode(PhotoEdit().encode()))
-        assertTrue(PhotoEdit().encode().startsWith("4|"))
+        assertTrue(PhotoEdit().encode().startsWith("5|"))
         assertFalse(PhotoEdit(padding = Padding(1f)).isUnchanged)
     }
 

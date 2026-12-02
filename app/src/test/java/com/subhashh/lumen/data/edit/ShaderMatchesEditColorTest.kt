@@ -28,14 +28,14 @@ class ShaderMatchesEditColorTest {
     fun theToneStepsAreTheSame() {
         // Each line of EditColor.tone, with the shader's uniform names.
         for ((kotlin, glsl) in listOf(
-            "val shadows = p.shadows + 0.5f * p.brilliance" to "float shadows = uTone1.y + 0.5 * uTone2.y",
-            "val highlights = p.highlights - 0.35f * p.brilliance" to "float highlights = uTone1.x - 0.35 * uTone2.y",
+            "val shadows = p.shadows + 0.5f * p.brilliance" to "float shadows = tone1.y + 0.5 * tone2.y",
+            "val highlights = p.highlights - 0.35f * p.brilliance" to "float highlights = tone1.x - 0.35 * tone2.y",
             "x += shadows * 0.3f * shadowWeight * (if (shadows > 0f) 1f - x else x)" to "x += shadows * 0.3 * shadowWeight * (shadows > 0.0 ? 1.0 - x : x)",
             "x += highlights * 0.3f * highlightWeight * (if (highlights > 0f) 1f - x else x)" to "x += highlights * 0.3 * highlightWeight * (highlights > 0.0 ? 1.0 - x : x)",
-            "x += p.whites * 0.12f * x * x * x" to "x += uTone1.z * 0.12 * x * x * x",
-            "x += p.blacks * 0.12f * dark * dark * dark" to "x += uTone1.w * 0.12 * dark * dark * dark",
-            "mix(x, x * x * (3f - 2f * x), p.contrast * 0.7f)" to "mix(x, x * x * (3.0 - 2.0 * x), uTone2.x * 0.7)",
-            "mix(x, 0.5f + (x - 0.5f) * 0.55f, -p.contrast * 0.8f)" to "mix(x, 0.5 + (x - 0.5) * 0.55, -uTone2.x * 0.8)",
+            "x += p.whites * 0.12f * x * x * x" to "x += tone1.z * 0.12 * x * x * x",
+            "x += p.blacks * 0.12f * dark * dark * dark" to "x += tone1.w * 0.12 * dark * dark * dark",
+            "mix(x, x * x * (3f - 2f * x), p.contrast * 0.7f)" to "mix(x, x * x * (3.0 - 2.0 * x), tone2.x * 0.7)",
+            "mix(x, 0.5f + (x - 0.5f) * 0.55f, -p.contrast * 0.8f)" to "mix(x, 0.5 + (x - 0.5) * 0.55, -tone2.x * 0.8)",
             "smoothstep(0f, 0.6f, x)" to "smoothstep(0.0, 0.6, x)",
             "smoothstep(0.4f, 1f, x)" to "smoothstep(0.4, 1.0, x)",
         )) {
@@ -52,8 +52,10 @@ class ShaderMatchesEditColorTest {
             "hsv.x = mod(hsv.x + shift.x * 30.0, 360.0)",
             "hsv.y = clamp(hsv.y * (1.0 + shift.y), 0.0, 1.0)",
             "hsv.z = clamp(hsv.z * (1.0 + 0.5 * shift.z * hsv.y), 0.0, 1.0)",
-            "float amount = (1.0 + uVibSat.y) * (1.0 + uVibSat.x * (1.0 - chroma))",
-            "float t = toLinear1(tone(toSrgb1(max(l, 0.0))))",
+            "float amount = (1.0 + tone2.w) * (1.0 + tone2.z * (1.0 - chroma))",
+            "float t = toLinear1(tone(toSrgb1(max(l, 0.0)), tone1, tone2.xy))"
+            , "vec4 tone1 = uTone1"
+            , "vec4 tone2 = vec4(uTone2, uVibSat)",
         )) assertTrue("the shader doesn't match: $glsl", norm(shader).contains(norm(glsl)))
         // White balance and exposure reach the shader only through EditColor's own gains.
         assertTrue(shader.contains("glUniform3f(uGain, colors.gain[0], colors.gain[1], colors.gain[2])"))

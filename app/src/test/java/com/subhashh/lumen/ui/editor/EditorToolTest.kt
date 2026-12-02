@@ -12,7 +12,9 @@ class EditorToolTest {
 
     @Test
     fun everySliderIsInExactlyOneTool() {
-        val shown = EditorTool.entries.flatMap { it.adjustments }
+        // Masks (afd2a05) repeats Light, Colour and Detail on purpose: those are the mask's own.
+        assertEquals(com.subhashh.lumen.data.edit.MaskAdjustments, EditorTool.Masks.adjustments)
+        val shown = EditorTool.entries.filter { it != EditorTool.Masks }.flatMap { it.adjustments }
         assertEquals("a slider in two tools", shown.size, shown.toSet().size)
         assertEquals("a slider with no tool", Adjustment.entries.toSet() - Adjustment.Brightness, shown.toSet())
     }

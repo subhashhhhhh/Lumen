@@ -49,11 +49,15 @@ class MaskedRenderTest {
             val out = PhotoEditRenderer.render(photo(), edit)
             val (mx, my) = marker(out)
             // Grey just around the marker (well inside the mask's 20-pixel radius): a stop brighter.
-            for ((dx, dy) in listOf(7 to 0, -7 to 0, 0 to 7, 0 to -7)) {
+            var near = 0
+            for ((dx, dy) in listOf(7 to 0, -7 to 0, 0 to 7, 0 to -7, 5 to 5, -5 to -5, 5 to -5, -5 to 5)) {
                 val x = (mx + dx).toInt(); val y = (my + dy).toInt()
+                if (x !in 0 until out.width || y !in 0 until out.height) continue
+                near++
                 val g = Color.green(out.getPixel(x, y))
                 assertTrue("$what: next to the marker at $x,$y green=$g", g > 160)
             }
+            assertTrue("$what: marker at $mx,$my in ${out.width}x${out.height}", near >= 4)
             // Grey far from it (over 60 pixels away): untouched.
             var far = 0
             for (x in 0 until out.width step 5) for (y in 0 until out.height step 5) {
