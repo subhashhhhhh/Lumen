@@ -14,6 +14,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
+import com.subhashh.lumen.data.edit.EditOriginals.Placed
 import java.io.File
 import java.util.Properties
 
@@ -76,7 +77,7 @@ class RevertSurvivesHidingTest {
         throughTheVault()
         // Shown again under a new id at the same place; the library loads.
         val shown = photo.copy(id = 77)
-        EditOriginals.prune(folder, setOf(77L), now, places = mapOf(photo.relativePath + photo.name to 77L))
+        EditOriginals.prune(folder, setOf(77L), now, places = mapOf(photo.relativePath + photo.name to Placed(77, photo.size, photo.modified)))
         val original = EditOriginals.original(context, shown)
         assertNotNull("Revert lost after hide and unhide", original)
         assertArrayEquals("not the camera's picture", camera, original!!.readBytes())
@@ -91,7 +92,7 @@ class RevertSurvivesHidingTest {
         // A photo whose folder is itself hidden comes back in Pictures/Restored, maybe renamed.
         editedWithReplaceOriginal()
         throughTheVault("Pictures/Restored/", "IMG_1 (1).jpg")
-        EditOriginals.prune(folder, setOf(88L), now, places = mapOf("Pictures/Restored/IMG_1 (1).jpg" to 88L))
+        EditOriginals.prune(folder, setOf(88L), now, places = mapOf("Pictures/Restored/IMG_1 (1).jpg" to Placed(88, photo.size, photo.modified)))
         assertNotNull(EditOriginals.original(folder, 88))
     }
 
@@ -117,9 +118,15 @@ class RevertSurvivesHidingTest {
     fun anAlreadyHiddenDotFileIsFoundByItsPlace() {
         // Encrypt Hidden turned on later: the hidden file has no id, only its dot name.
         editedWithReplaceOriginal()
-        assertEquals(photo.id, EditOriginals.findByPlace(folder, photo.relativePath, ".IMG_1.jpg"))
-        assertEquals(photo.id, EditOriginals.pack(context, null, photo.relativePath, ".IMG_1.jpg")!!.first)
-        assertNull(EditOriginals.findByPlace(folder, "DCIM/Other/", "IMG_1.jpg"))
+        val same = Placed(0, photo.size, photo.modified)
+        assertEquals(photo.id, EditOriginals.findByPlace(folder, photo.relativePath, ".IMG_1.jpg", same))
+        assertEquals(photo.id, EditOriginals.pack(context, null, photo.relativePath, ".IMG_1.jpg", photo.size, photo.modified)!!.first)
+        assertNull(EditOriginals.findByPlace(folder, "DCIM/Other/", "IMG_1.jpg", same))
+        // Same name and folder but another file: not its original.
+        assertNull(EditOriginals.findByPlace(folder, photo.relativePath, ".IMG_1.jpg", Placed(0, photo.size, photo.modified + 1)))
+        assertNull(EditOriginals.pack(context, null, photo.relativePath, ".IMG_1.jpg", photo.size, photo.modified + 1))
+        // Without an identity it never searches by place.
+        assertNull(EditOriginals.pack(context, null, photo.relativePath, ".IMG_1.jpg"))
     }
 
     @Test
@@ -131,7 +138,7 @@ class RevertSurvivesHidingTest {
         assertEquals("true", details(photo.id).getProperty("hidden"))
         assertNull(details(photo.id).getProperty("missingSince"))
         // Shown again under a new id.
-        EditOriginals.prune(folder, setOf(31L), now + 61 * day, places = mapOf(photo.relativePath + photo.name to 31L))
+        EditOriginals.prune(folder, setOf(31L), now + 61 * day, places = mapOf(photo.relativePath + photo.name to Placed(31, photo.size, photo.modified)))
         assertNotNull(EditOriginals.original(folder, 31))
         assertNull(details(31).getProperty("hidden"))
         assertTrue(File(folder, "31.recipe").exists())
@@ -159,7 +166,7 @@ class RevertSurvivesHidingTest {
     fun movedByLumenItFollowsTheNewPlace() {
         editedWithReplaceOriginal()
         EditOriginals.moved(context, photo.id, "Pictures/Trips/", "IMG_1.jpg")
-        EditOriginals.prune(folder, setOf(55L), now, places = mapOf("Pictures/Trips/IMG_1.jpg" to 55L, photo.relativePath + photo.name to 99L))
+        EditOriginals.prune(folder, setOf(55L), now, places = mapOf("Pictures/Trips/IMG_1.jpg" to Placed(55, photo.size, photo.modified), photo.relativePath + photo.name to Placed(99, photo.size, photo.modified)))
         assertNotNull(EditOriginals.original(folder, 55))
         assertNull(EditOriginals.original(folder, 99))
     }
@@ -184,5 +191,61 @@ class RevertSurvivesHidingTest {
         EditOriginals.prune(context, listOf(stranger), emptySet())
         assertNull("an unrelated photo got Revert to someone else's picture", EditOriginals.original(folder, stranger.id))
         assertFalse(EditOriginals.opening(context, stranger).hasOriginal)
+    }
+
+    @Test
+    fun sameSizeButAnotherTimeIsAnotherPhoto() {
+        editedWithReplaceOriginal()
+        EditOriginals.prune(folder, setOf(61L), now, places = mapOf(photo.relativePath + photo.name to Placed(61, photo.size, photo.modified + 3600)))
+        assertNull(EditOriginals.original(folder, 61))
+        assertNotNull("the old entry was rekeyed or dropped instead of waiting", EditOriginals.original(folder, photo.id))
+        assertEquals(now.toString(), details(photo.id).getProperty("missingSince"))
+    }
+
+    @Test
+    fun sameTimeButAnotherSizeIsAnotherPhoto() {
+        editedWithReplaceOriginal()
+        EditOriginals.prune(folder, setOf(62L), now, places = mapOf(photo.relativePath + photo.name to Placed(62, photo.size + 1, photo.modified)))
+        assertNull(EditOriginals.original(folder, 62))
+    }
+
+    @Test
+    fun anUnknownSizeStillMatchesOnTime() {
+        // MediaStore sometimes has no size yet; the modified time alone decides.
+        editedWithReplaceOriginal()
+        EditOriginals.prune(folder, setOf(63L), now, places = mapOf(photo.relativePath + photo.name to Placed(63, 0, photo.modified)))
+        assertNotNull(EditOriginals.original(folder, 63))
+    }
+
+    @Test
+    fun noRecordedIdentityNeverMoves() {
+        // Originals kept before this fix have no fileModified: they never move, they wait out the timer.
+        EditOriginals.keep(folder, 40, "jpg", File.createTempFile("old", ".jpg", context.cacheDir).apply { writeBytes(camera) }, mapOf("relativePath" to photo.relativePath, "name" to photo.name))
+        EditOriginals.prune(folder, setOf(41L), now, places = mapOf(photo.relativePath + photo.name to Placed(41, 0, 0)))
+        assertNull(EditOriginals.original(folder, 41))
+        assertNotNull(EditOriginals.original(folder, 40))
+    }
+
+    @Test
+    fun afterReplaceOriginalTheSavedFileIsTheOneThatMatches() {
+        // keep() records the camera file; saved() must record the rewritten file instead.
+        EditOriginals.keep(context, photo, File.createTempFile("cam", ".jpg", context.cacheDir).apply { writeBytes(camera) })
+        EditOriginals.saved(context, photo, edit, fromOriginal = true, modified = 5555, size = 4321)
+        assertEquals("5555", details(photo.id).getProperty("fileModified"))
+        assertEquals("4321", details(photo.id).getProperty("fileSize"))
+        EditOriginals.prune(folder, setOf(71L), now, places = mapOf(photo.relativePath + photo.name to Placed(71, photo.size, photo.modified)))
+        assertNull("matched the file as it was before the save", EditOriginals.original(folder, 71))
+        EditOriginals.prune(folder, setOf(72L), now, places = mapOf(photo.relativePath + photo.name to Placed(72, 4321, 5555)))
+        assertNotNull(EditOriginals.original(folder, 72))
+    }
+
+    @Test
+    fun keptAsACopyTheUntouchedFileStillMatches() {
+        // Save as Copy: the photo itself isn't rewritten, keep()'s record of it stands.
+        EditOriginals.keep(context, photo, File.createTempFile("cam", ".jpg", context.cacheDir).apply { writeBytes(camera) })
+        assertEquals(photo.modified.toString(), details(photo.id).getProperty("fileModified"))
+        assertEquals(photo.size.toString(), details(photo.id).getProperty("fileSize"))
+        EditOriginals.prune(context, listOf(photo.copy(id = 73)), emptySet())
+        assertNotNull(EditOriginals.original(folder, 73))
     }
 }
