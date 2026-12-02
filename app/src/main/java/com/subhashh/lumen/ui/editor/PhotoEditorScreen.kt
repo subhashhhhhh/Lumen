@@ -901,7 +901,9 @@ private fun LookTile(label: String, thumbnail: ImageBitmap?, selected: Boolean, 
             color = if (selected) accent else if (Lumen.material) MaterialTheme.colorScheme.onSurfaceVariant else Color.White.copy(alpha = 0.75f),
             fontSize = 12.sp,
             maxLines = 1,
-            modifier = Modifier.widthIn(max = 76.dp),
+            softWrap = false,
+            overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+            modifier = Modifier.widthIn(max = 96.dp),
         )
     }
 }
