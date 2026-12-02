@@ -288,4 +288,43 @@ class RedactionStrictTest {
             }
         }
     }
+
+    @Test
+    fun noRecipeCanMakeAFaceCoverWeakerThanTheSafeMinimum() {
+        // Hand-edited or broken strengths: clamped to 0 at worst, which is still 8 blocks and a 0.16 blur.
+        val base = Redaction.box(Redaction.Target.Face, 0.25f, 0.25f, 0.75f, 0.75f, fill = Redaction.Fill.Pixelate).encode()
+        val weakest = Redaction.decode(base.substringBeforeLast(":") + ":-9")!!
+        assertEquals(0f, weakest.strength, 0f)
+        assertNull(Redaction.decode(base.substringBeforeLast(":") + ":NaN"))
+        val bmp = noise(140, 140, 9)
+        Redactor.apply(bmp, listOf(weakest), toPhoto(140, 140))
+        for (y in 40 until 100 step 7) {
+            val row = (36 until 104).map { bmp.getPixel(it, y) }
+            var changes = 0
+            for (i in 1 until row.size) if (row[i] != row[i - 1]) changes++
+            assertTrue("row $y: $changes colour changes at the weakest strength", changes <= 8)
+        }
+        // The weakest blur still flattens a 2-pixel checkerboard.
+        val n = 120
+        val board = Bitmap.createBitmap(n, n, Bitmap.Config.ARGB_8888)
+        for (y in 0 until n) for (x in 0 until n) board.setPixel(x, y, if ((x / 2 + y / 2) % 2 == 0) Color.WHITE else Color.BLACK)
+        val blur = Redaction.box(Redaction.Target.Face, 0.2f, 0.2f, 0.8f, 0.8f, fill = Redaction.Fill.Blur).copy(strength = 0f)
+        Redactor.apply(board, listOf(blur), toPhoto(n, n))
+        var min = 255; var max = 0
+        for (y in 40 until 80) for (x in 40 until 80) { val g = Color.green(board.getPixel(x, y)); min = minOf(min, g); max = maxOf(max, g) }
+        assertTrue("weakest blur left $min..$max", max - min <= 10)
+    }
+
+    @Test
+    fun olderRecipesKeepTheCoverTheyWereMadeWithAndTextIgnoresStrength() {
+        val old = "Face:0.1,0.1,0.9,0.1,0.1,0.9:1:Pixelate:ff000000"
+        assertEquals(Redaction.DefaultStrength, Redaction.decode(old)!!.strength, 0f)
+        assertEquals(7f, Redactor.blocks(Redaction.DefaultStrength), 1e-4f)
+        assertEquals(0.22f, Redactor.blurShare(Redaction.DefaultStrength), 1e-4f)
+        val text = Redaction.box(Redaction.Target.Text, 0.2f, 0.2f, 0.8f, 0.8f, fill = Redaction.Fill.Blur).copy(strength = 0f)
+        val bmp = noise(60, 60, 10)
+        Redactor.apply(bmp, listOf(text), toPhoto(60, 60))
+        assertEquals(Redaction.Black, bmp.getPixel(30, 30))
+        assertEquals(Redaction.Black, bmp.getPixel(14, 45))
+    }
 }
