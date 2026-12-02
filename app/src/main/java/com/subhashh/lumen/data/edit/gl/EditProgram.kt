@@ -133,6 +133,15 @@ class EditProgram {
         GLES30.glClearColor(0f, 0f, 0f, 0f)
         GLES30.glClear(GLES30.GL_COLOR_BUFFER_BIT)
         GLES30.glUseProgram(program)
+        // The curve tables go on unit 1 first: uploading them binds a texture, which must not be
+        // the photo's unit (it replaced the photo with the tables on the first frame).
+        val tables = frame.colors.curves
+        if (tables != null) {
+            GLES30.glActiveTexture(GLES30.GL_TEXTURE1)
+            bindCurves(tables)
+            GLES30.glBindTexture(GLES30.GL_TEXTURE_2D, curveTexture)
+            GLES30.glUniform1i(uCurves, 1)
+        }
         GLES30.glActiveTexture(GLES30.GL_TEXTURE0)
         GLES30.glBindTexture(GLES30.GL_TEXTURE_2D, source.id)
         GLES30.glUniform1i(uSource, 0)
@@ -152,14 +161,6 @@ class EditProgram {
         GLES30.glUniform1f(uImageDiag, frame.imageDiag)
         GLES30.glUniform2f(uTexOrigin, frame.texOrigin[0], frame.texOrigin[1])
         GLES30.glUniform2f(uGrain, frame.grain[0], frame.grain[1])
-        val tables = colors.curves
-        if (tables != null) {
-            bindCurves(tables)
-            GLES30.glActiveTexture(GLES30.GL_TEXTURE1)
-            GLES30.glBindTexture(GLES30.GL_TEXTURE_2D, curveTexture)
-            GLES30.glUniform1i(uCurves, 1)
-            GLES30.glActiveTexture(GLES30.GL_TEXTURE0)
-        }
         GLES30.glUniform1f(uUseCurves, if (tables != null) 1f else 0f)
         val matrix = colors.matrix
         if (matrix != null) {
@@ -205,7 +206,10 @@ class EditProgram {
         }
     }
 
-    /** Uploads the curve tables as a 256×1 half-float texture (red, green, blue), unless already there. */
+    /**
+     * Uploads the curve tables as a 256×1 half-float texture (red, green, blue), unless already
+     * there. Binds to the active texture unit: call with unit 1 active.
+     */
     private fun bindCurves(tables: Array<FloatArray>) {
         if (curveTables === tables && curveTexture != 0) return
         if (curveTexture == 0) {

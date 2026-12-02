@@ -1,6 +1,5 @@
 package com.subhashh.lumen.data.edit
 
-import kotlin.math.abs
 import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.sqrt
@@ -16,8 +15,12 @@ object ToneCurve {
     /** Size of each table: one entry per 8-bit value. */
     const val Size = 256
 
-    fun isStraight(points: List<CurvePoint>): Boolean =
-        points.all { abs(it.x - it.y) < 1e-4f } && points.firstOrNull()?.x == 0f && points.lastOrNull()?.x == 1f
+    /**
+     * Whether [points] are the untouched curve: just its two ends, where they started. Points
+     * added on the line are kept, even though the line is still straight: they're handles to
+     * drag next.
+     */
+    fun isStraight(points: List<CurvePoint>): Boolean = points == Straight
 
     /** [points] (sorted by x) as a table of [Size] outputs for inputs 0, 1/255 … 1. */
     fun lut(points: List<CurvePoint>): FloatArray {
