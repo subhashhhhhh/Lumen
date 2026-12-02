@@ -38,7 +38,11 @@ internal class RedactFound(val faces: List<Redaction>, val lines: List<Redaction
          */
         suspend fun of(context: Context, item: MediaItem, source: MediaItem, fromOriginal: Boolean): RedactFound = withContext(Dispatchers.IO) {
             val faces = if (fromOriginal) emptyList() else runCatching {
-                FaceStore.of(context).facesIn(item.id).filter { it.atMs == null }.map { face ->
+                val store = FaceStore.of(context)
+                // Only faces found in the file as it is now: if it changed since (edited in another
+                // app), the boxes could sit beside the faces and leave them showing.
+                if (store.indexed()[item.id] != item.modified) return@runCatching emptyList()
+                store.facesIn(item.id).filter { it.atMs == null }.map { face ->
                     val (l, t, r, b) = face.box
                     // A little bigger than the detector's box: hair, ears and the chin's edge.
                     val gx = (r - l) * FaceGrow
@@ -70,7 +74,7 @@ internal class RedactFound(val faces: List<Redaction>, val lines: List<Redaction
         private const val FaceGrow = 0.12f
 
         /** Email addresses, and UPI IDs (name@okaxis, 98xxxxxx@ybl), which have no dot after the @. */
-        private val Email = Regex("""[\w.+-]+@[A-Za-z][\w-]+(\.[\w-]+)*""")
+        private val Email = Regex("""[\w.+-]+@[A-Za-z][\w-]*(\.[\w-]+)*""")
         /** A run of digits with the separators numbers are written with: phones, cards, accounts. */
         private val Digits = Regex("""\+?\d[\d \-.()/]*\d""")
 

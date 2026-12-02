@@ -163,6 +163,8 @@ class RedactionTest {
         assertEquals(listOf("sam.taylor@example.com"), found("mail sam.taylor@example.com now"))
         assertEquals(listOf("ravi.k@okaxis"), found("Pay to ravi.k@okaxis"))
         assertEquals(listOf("9876543210@ybl"), found("UPI 9876543210@ybl"))
+        assertEquals(listOf("elon@x.com"), found("dm elon@x.com"))
+        assertEquals(listOf("a@b.io"), found("a@b.io"))
         // A mention alone isn't private; a short price isn't either.
         assertEquals(emptyList<String>(), found("thanks @sam, it was 450"))
     }
