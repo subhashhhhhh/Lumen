@@ -98,4 +98,32 @@ class SkyMaskPlainTest {
             assertFalse("$code: left a part", File(target.path + ".part").exists())
         }
     }
+
+    @Test(timeout = 30_000)
+    fun aServerSendingFarMoreThanTheModelIsCutOff() {
+        // A broken or hostile mirror (Settings → mirror) streaming endlessly: the download stops
+        // just past the model's size, keeps nothing, and the server can't push 200 MB.
+        val expected = 100_000L
+        val sent = java.util.concurrent.atomic.AtomicLong()
+        val server = HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0)
+        server.createContext("/m") { ex ->
+            ex.sendResponseHeaders(200, 0) // chunked, no length
+            val chunk = ByteArray(64 * 1024)
+            runCatching { ex.responseBody.use { out -> while (sent.get() < 200L shl 20) { out.write(chunk); sent.addAndGet(chunk.size.toLong()) } } }
+        }
+        server.executor = java.util.concurrent.Executors.newSingleThreadExecutor()
+        server.start()
+        val target = File(dir(), "sky.tflite")
+        val error = try {
+            runCatching { runBlocking { PinnedDownload.fetch("http://127.0.0.1:${server.address.port}/m", target, sha(ByteArray(expected.toInt())), expected) {} } }.exceptionOrNull()
+        } finally {
+            Thread.sleep(500)
+            server.stop(0)
+        }
+        assertTrue("should fail", error != null)
+        assertFalse(target.exists())
+        assertFalse(File(target.path + ".part").exists())
+        // Socket buffers hold a few MB at most; endless streaming would reach 200 MB.
+        assertTrue("server pushed ${sent.get() shr 20} MB", sent.get() < 32L shl 20)
+    }
 }
