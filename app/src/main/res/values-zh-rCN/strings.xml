@@ -680,7 +680,6 @@
     <string name="editor_brightness">亮度</string>
     <string name="editor_contrast">对比度</string>
     <string name="editor_saturation">饱和度</string>
-    <string name="editor_warmth">色温</string>
     <string name="editor_tint">色调</string>
     <string name="editor_vignette">晕影</string>
     <string name="editor_filter_none">原图</string>

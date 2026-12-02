@@ -32,7 +32,6 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.input.pointer.positionChange
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -170,8 +169,10 @@ private fun ChipRow(content: @Composable () -> Unit) {
 private fun amountText(amount: Int): String? = if (amount != 0) (if (amount > 0) "+$amount" else "$amount") else null
 
 /**
- * A point curve over the photo's histogram. Tap to add a point on the line; drag a point to move
- * it (the ends only up and down); drag a middle point off the top or bottom to take it away.
+ * A point curve over the photo's histogram. Press anywhere and drag: the nearest point moves,
+ * or, away from the points, a new one appears on the line under the finger and follows it. A tap
+ * adds a point on the line. The ends move only up and down; a middle point dragged off the top or
+ * bottom goes away.
  */
 @Composable
 private fun CurveEditor(
@@ -207,35 +208,39 @@ private fun CurveEditor(
                     val p = start[i]
                     abs(p.x * size.width - down.position.x) < reach && abs((1f - p.y) * size.height - down.position.y) < reach
                 }
+                // A new point on the line under the finger, unless one is already that close.
+                val downX = (down.position.x / size.width).coerceIn(0f, 1f)
+                val added = if (nearest == null && start.none { abs(it.x - downX) < MinGap * 2 }) {
+                    CurvePoint(downX, ToneCurve.read(ToneCurve.lut(start), downX))
+                } else {
+                    null
+                }
+                var points = start
+                var index = nearest
                 var moved = false
-                var removing = false
                 while (true) {
                     val event = awaitPointerEvent()
                     val change = event.changes.firstOrNull { it.id == down.id } ?: break
                     if (!change.pressed) break
-                    if (!moved && (change.position - down.position).getDistance() > slop) moved = true
-                    if (moved && nearest != null) {
-                        change.consume()
-                        val i = nearest
-                        val end = i == 0 || i == start.lastIndex
-                        val p = toPoint(change.position)
-                        removing = !end && (change.position.y < -reach || change.position.y > size.height + reach)
-                        val x = when {
-                            end -> start[i].x
-                            else -> p.x.coerceIn(start[i - 1].x + MinGap, start[i + 1].x - MinGap)
+                    if (!moved && (change.position - down.position).getDistance() > slop) {
+                        moved = true
+                        if (index == null && added != null) {
+                            points = (start + added).sortedBy { it.x }
+                            index = points.indexOf(added)
                         }
-                        val next = start.toMutableList().apply { if (removing) removeAt(i) else set(i, CurvePoint(x, p.y)) }
-                        currentOnChange(next, true)
-                    } else if (change.positionChange() != Offset.Zero && moved) {
+                    }
+                    val i = index
+                    if (moved && i != null) {
                         change.consume()
+                        val end = i == 0 || i == points.lastIndex
+                        val p = toPoint(change.position)
+                        val removing = !end && (change.position.y < -reach || change.position.y > size.height + reach)
+                        val x = if (end) points[i].x else p.x.coerceIn(points[i - 1].x + MinGap, points[i + 1].x - MinGap)
+                        val next = points.toMutableList().apply { if (removing) removeAt(i) else set(i, CurvePoint(x, p.y)) }
+                        currentOnChange(next, true)
                     }
                 }
-                if (!moved && nearest == null) {
-                    // A tap on the line's column adds a point there, on the line.
-                    val x = (down.position.x / size.width).coerceIn(0f, 1f)
-                    val tooClose = start.any { abs(it.x - x) < MinGap * 2 }
-                    if (!tooClose) currentOnChange(start + CurvePoint(x, ToneCurve.read(lut, x)), false)
-                }
+                if (!moved && added != null) currentOnChange((start + added).sortedBy { it.x }, false)
             }
         },
     ) {
