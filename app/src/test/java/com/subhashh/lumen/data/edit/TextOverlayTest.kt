@@ -55,4 +55,12 @@ class TextOverlayTest {
         assertEquals(0xFF000000.toInt(), TextOverlay.onColor(0xFFFFCC00.toInt()))
         assertEquals(TextOverlay.White, TextOverlay.onColor(0xFF0A84FF.toInt()))
     }
+
+    @Test
+    fun longTextNeverEndsInHalfAnEmoji() {
+        val text = "a".repeat(TextOverlay.MaxLength - 1) + "🌅🌅"
+        val clipped = TextOverlay.decode(TextOverlay(text).encode())!!.text
+        assertEquals("a".repeat(TextOverlay.MaxLength - 1), clipped)
+        assertEquals("ab", TextOverlay.clip("ab"))
+    }
 }

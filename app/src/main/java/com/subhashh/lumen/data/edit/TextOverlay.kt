@@ -68,7 +68,7 @@ data class TextOverlay(
             if (p.size != 9) return null
             val numbers = p.subList(5, 9).map { it.toFloat().takeIf(Float::isFinite) ?: return null }
             TextOverlay(
-                text = String(Base64.getUrlDecoder().decode(p[0]), Charsets.UTF_8).take(MaxLength),
+                text = clip(String(Base64.getUrlDecoder().decode(p[0]), Charsets.UTF_8)),
                 font = TextFont.valueOf(p[1]),
                 color = p[2].toLong(16).toInt(),
                 style = TextStyle.valueOf(p[3]),
@@ -79,6 +79,13 @@ data class TextOverlay(
                 rotation = numbers[3] % 360f,
             )
         }.getOrNull()
+
+        /** [text] cut to [MaxLength] characters, never through the middle of an emoji. */
+        fun clip(text: String): String {
+            if (text.length <= MaxLength) return text
+            val end = if (Character.isHighSurrogate(text[MaxLength - 1])) MaxLength - 1 else MaxLength
+            return text.substring(0, end)
+        }
 
         /** Black or white text on a box of [color], whichever reads better. */
         fun onColor(color: Int): Int {
