@@ -99,4 +99,18 @@ class RawDecoderTest {
         assertTrue(wrapper.contains("libraw/libraw.h") || wrapper.contains("libraw.h"))
         assertFalse("the wrapper uses LibRaw's C++ class", Regex("new\\s+LibRaw\\b|\\bLibRaw\\s*[*&]|\\bLibRaw\\s+\\w+\\s*[;(]").containsMatchIn(wrapper))
     }
+
+    @Test
+    fun theLgplTextAndCopyrightShipInTheApp() {
+        // LGPL 2.1 §6: the library comes with a copy of the licence (5416064).
+        val folder = File(app, "src/main/assets/licenses")
+        val lgpl = File(folder, "LibRaw-LICENSE.LGPL.txt")
+        val copyright = File(folder, "LibRaw-COPYRIGHT.txt")
+        assertTrue(lgpl.readText().contains("GNU LESSER GENERAL PUBLIC LICENSE") && lgpl.readText().contains("Version 2.1"))
+        assertTrue(lgpl.length() > 20_000)
+        assertTrue(copyright.readText().contains("LibRaw LLC"))
+        val notice = File(repo, "NOTICE").readText()
+        assertTrue("NOTICE doesn't say where the LGPL text is", notice.contains(lgpl.name))
+        assertTrue("NOTICE doesn't say where the copyright is", notice.contains(copyright.name))
+    }
 }
