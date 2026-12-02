@@ -23,7 +23,7 @@ class EditorToolTest {
             val tool = EditorTool.entries.single { it.adjustments == group.adjustments }
             assertTrue("$tool has no sliders", tool.sliders)
         }
-        for (tool in listOf(EditorTool.Crop, EditorTool.Curves, EditorTool.Looks)) assertFalse("$tool", tool.sliders)
+        for (tool in listOf(EditorTool.Crop, EditorTool.Curves, EditorTool.Filters)) assertFalse("$tool", tool.sliders)
         assertEquals(EditorTool.Crop, EditorTool.entries.first())
     }
 
