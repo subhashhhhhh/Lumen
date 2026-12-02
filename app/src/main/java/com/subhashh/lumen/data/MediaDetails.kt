@@ -196,8 +196,16 @@ object MediaDetailsLoader {
                         ?.let(::parseIso6709)
                     val frames = retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_VIDEO_FRAME_COUNT)
                         ?.toLongOrNull()
-                    if (frames != null && item.durationMs > 0) frameRate = frames * 1000f / item.durationMs
-                    val bitrate = retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_BITRATE)?.toLongOrNull()
+                    // MediaStore says 0 for some files (fragmented MP4s from ffmpeg): ask the file.
+                    val durationMs = item.durationMs.takeIf { it > 0 }
+                        ?: retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION)?.toLongOrNull()?.takeIf { it > 0 }
+                        ?: trackDurationMs(context, sourceUri)
+                        ?: 0L
+                    if (frames != null && durationMs > 0) frameRate = frames * 1000f / durationMs
+                    val bitrate = sensibleBitrate(
+                        retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_BITRATE)?.toLongOrNull(),
+                        item.size, durationMs,
+                    )
                     val capture = retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_CAPTURE_FRAMERATE)?.toFloatOrNull()
                     video = readTracks(context, sourceUri, item, bitrate)
                         .copy(captureFps = capture?.takeIf { c -> frameRate?.let { c > it * 1.5f } ?: (c > 60f) })
@@ -290,6 +298,33 @@ object MediaDetailsLoader {
     }
 
     /** Each stream's format, from the file's track list. */
+    /**
+     * A video's bitrate in bits a second: the file's own figure when it makes sense, else its size
+     * over its length. Fragmented MP4s with no length in their header report Long.MAX_VALUE.
+     */
+    internal fun sensibleBitrate(reported: Long?, sizeBytes: Long, durationMs: Long): Long? {
+        reported?.takeIf { it in 1..MaxBitrate }?.let { return it }
+        if (sizeBytes <= 0 || durationMs <= 0) return null
+        return (sizeBytes * 8_000.0 / durationMs).toLong().takeIf { it in 1..MaxBitrate }
+    }
+
+    /** No real video is faster than this (10 Gbps). */
+    private const val MaxBitrate = 10_000_000_000L
+
+    /** The longest track's length, from the file's own tracks; null if it doesn't say. */
+    private fun trackDurationMs(context: Context, uri: android.net.Uri): Long? = runCatching {
+        val extractor = MediaExtractor()
+        try {
+            extractor.setDataSource(context, uri, null)
+            (0 until extractor.trackCount).maxOfOrNull { i ->
+                val format = extractor.getTrackFormat(i)
+                if (format.containsKey(MediaFormat.KEY_DURATION)) format.getLong(MediaFormat.KEY_DURATION) / 1000 else 0L
+            }?.takeIf { it > 0 }
+        } finally {
+            extractor.release()
+        }
+    }.getOrNull()
+
     private fun readTracks(context: Context, uri: android.net.Uri, item: MediaItem, bitrate: Long?): VideoInfo {
         var codec: String? = null
         var hdr: String? = null
