@@ -772,6 +772,7 @@ private fun ImageGroup(item: MediaItem, d: MediaDetails, colors: SheetColors) {
         d.bitDepth?.let { stringResource(R.string.viewer_bit_depth, it) },
         stringResource(R.string.viewer_motion_photo).takeIf { d.motionPhoto },
         "RAW".takeIf { item.isRaw },
+        d.ai?.let { stringResource(aiLabel(it)) },
     )
     if (chips.isNotEmpty()) {
         Spacer(Modifier.height(10.dp))
@@ -1065,6 +1066,7 @@ private fun MaterialDetails(
                     d.bitDepth?.let { stringResource(R.string.viewer_bit_depth, it) },
                     stringResource(R.string.viewer_motion_photo).takeIf { d.motionPhoto },
                     "RAW".takeIf { item.isRaw },
+                    d.ai?.let { stringResource(aiLabel(it)) },
                 ),
             )
         }
@@ -1119,4 +1121,9 @@ private fun MaterialDetails(
             AllMetadataGroup(item, d.locationReadable, colors, onEditMetadata)
         }
     }
+}
+
+private fun aiLabel(label: com.subhashh.lumen.data.AiLabel): Int = when (label) {
+    com.subhashh.lumen.data.AiLabel.Made -> R.string.viewer_made_with_ai
+    com.subhashh.lumen.data.AiLabel.Edited -> R.string.viewer_edited_with_ai
 }

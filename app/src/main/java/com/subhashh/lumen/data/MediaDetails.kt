@@ -82,6 +82,8 @@ data class MediaDetails(
     val hdr: String? = null,
     /** A photo with a short video inside (Google and Samsung Motion Photos). */
     val motionPhoto: Boolean = false,
+    /** What the file says about AI having made or changed it (its own labels only). */
+    val ai: AiLabel? = null,
     val video: VideoInfo? = null,
     /** Where the file is, as a full path, and the storage it's on ("Internal storage", an SD card's name). */
     val path: String? = null,
@@ -258,6 +260,7 @@ object MediaDetailsLoader {
             }
         }
         val hdr = if (item.isVideo) null else UltraHdr.fullHdrRatio(context, item)?.let { "Ultra HDR" }
+        val ai = AiLabel.read(context, item.uri)
 
         MediaDetails(
             fileName = name,
@@ -277,6 +280,7 @@ object MediaDetailsLoader {
             bitDepth = bitDepth,
             hdr = hdr,
             motionPhoto = motionPhoto,
+            ai = ai,
             video = video,
             path = path,
             volume = volumeLabel(context, volumeName),
