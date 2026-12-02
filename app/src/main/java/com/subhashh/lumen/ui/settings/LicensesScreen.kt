@@ -112,6 +112,8 @@ private val Credits = listOf(
     ),
     Credit("Silero VAD", "Silero Team", "MIT", R.string.licenses_used_silero, "https://github.com/snakers4/silero-vad"),
     Credit("ONNX Runtime", "Microsoft", "MIT", R.string.licenses_used_onnx_runtime, "https://github.com/microsoft/onnxruntime"),
+    // LGPL: Lumen ships it unmodified as its own library (libraw.so); this is its exact source.
+    Credit("LibRaw 0.22.3", "LibRaw LLC", "LGPL 2.1 (or CDDL 1.0)", R.string.licenses_used_libraw, "https://github.com/LibRaw/LibRaw/archive/refs/tags/0.22.3.tar.gz"),
     Credit("LiteRT", "Google", "Apache 2.0", R.string.licenses_used_litert, "https://github.com/google-ai-edge/LiteRT"),
     Credit("Recognize Anything", "The Recognize Anything authors", "Apache 2.0", R.string.licenses_used_ram, "https://github.com/xinyu1205/recognize-anything"),
     Credit("MapLibre Native", "MapLibre contributors", "BSD 2-Clause", R.string.licenses_used_maplibre, "https://github.com/maplibre/maplibre-native"),

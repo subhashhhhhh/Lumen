@@ -1200,6 +1200,7 @@
     <string name="licenses_used_whistle">Subtitles: speech to text on the phone</string>
     <string name="licenses_used_silero">Subtitles: finding where people speak</string>
     <string name="licenses_used_onnx_runtime">Runs most of Lumen\'s models on the phone</string>
+    <string name="licenses_used_libraw">Develops camera RAW photos for the editor</string>
     <string name="licenses_used_litert">Runs models on the phone\'s GPU</string>
     <string name="licenses_used_ram">The words for \"Looks like\" and search suggestions</string>
     <string name="licenses_used_maplibre">Draws the maps in photo details</string>

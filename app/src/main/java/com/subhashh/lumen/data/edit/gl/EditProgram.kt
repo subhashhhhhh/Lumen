@@ -106,21 +106,32 @@ class EditProgram {
         }
     }
 
-    /** Uploads [bitmap] (ARGB_8888, sRGB) as a mipmapped sRGB texture. */
+    /**
+     * Uploads [bitmap] as a texture the shader reads in linear light: ARGB_8888 sRGB as an sRGB
+     * texture (decoded on sampling), or a linear RGBA_F16 (a developed RAW) as half floats, values
+     * above 1 kept. Mipmapped where the GPU can (half-float mipmaps need EXT_color_buffer_half_float).
+     */
     fun upload(bitmap: Bitmap): Texture {
-        require(bitmap.config == Bitmap.Config.ARGB_8888) { "Needs ARGB_8888, got ${bitmap.config}" }
+        val half = isLinearHalf(bitmap)
+        require(half || bitmap.config == Bitmap.Config.ARGB_8888) { "Needs ARGB_8888 or linear RGBA_F16, got ${bitmap.config}" }
         val pixels = ByteBuffer.allocateDirect(bitmap.byteCount).order(ByteOrder.nativeOrder())
         bitmap.copyPixelsToBuffer(pixels)
         pixels.position(0)
         val ids = IntArray(1)
         GLES30.glGenTextures(1, ids, 0)
         GLES30.glBindTexture(GLES30.GL_TEXTURE_2D, ids[0])
+        val bytesPerPixel = if (half) 8 else 4
         GLES30.glPixelStorei(GLES30.GL_UNPACK_ALIGNMENT, 4)
-        GLES30.glPixelStorei(GLES30.GL_UNPACK_ROW_LENGTH, bitmap.rowBytes / 4)
-        GLES30.glTexImage2D(GLES30.GL_TEXTURE_2D, 0, GLES30.GL_SRGB8_ALPHA8, bitmap.width, bitmap.height, 0, GLES30.GL_RGBA, GLES30.GL_UNSIGNED_BYTE, pixels)
+        GLES30.glPixelStorei(GLES30.GL_UNPACK_ROW_LENGTH, bitmap.rowBytes / bytesPerPixel)
+        if (half) {
+            GLES30.glTexImage2D(GLES30.GL_TEXTURE_2D, 0, GLES30.GL_RGBA16F, bitmap.width, bitmap.height, 0, GLES30.GL_RGBA, GLES30.GL_HALF_FLOAT, pixels)
+        } else {
+            GLES30.glTexImage2D(GLES30.GL_TEXTURE_2D, 0, GLES30.GL_SRGB8_ALPHA8, bitmap.width, bitmap.height, 0, GLES30.GL_RGBA, GLES30.GL_UNSIGNED_BYTE, pixels)
+        }
         GLES30.glPixelStorei(GLES30.GL_UNPACK_ROW_LENGTH, 0)
-        GLES30.glGenerateMipmap(GLES30.GL_TEXTURE_2D)
-        GLES30.glTexParameteri(GLES30.GL_TEXTURE_2D, GLES30.GL_TEXTURE_MIN_FILTER, GLES30.GL_LINEAR_MIPMAP_LINEAR)
+        val mipmaps = !half || halfFloatMipmaps
+        if (mipmaps) GLES30.glGenerateMipmap(GLES30.GL_TEXTURE_2D)
+        GLES30.glTexParameteri(GLES30.GL_TEXTURE_2D, GLES30.GL_TEXTURE_MIN_FILTER, if (mipmaps) GLES30.GL_LINEAR_MIPMAP_LINEAR else GLES30.GL_LINEAR)
         GLES30.glTexParameteri(GLES30.GL_TEXTURE_2D, GLES30.GL_TEXTURE_MAG_FILTER, GLES30.GL_LINEAR)
         GLES30.glTexParameteri(GLES30.GL_TEXTURE_2D, GLES30.GL_TEXTURE_WRAP_S, GLES30.GL_CLAMP_TO_EDGE)
         GLES30.glTexParameteri(GLES30.GL_TEXTURE_2D, GLES30.GL_TEXTURE_WRAP_T, GLES30.GL_CLAMP_TO_EDGE)
@@ -244,6 +255,12 @@ class EditProgram {
         checkGl("curves")
     }
 
+    /** Whether this GPU can make mipmaps of half-float textures. */
+    private val halfFloatMipmaps: Boolean by lazy {
+        val extensions = GLES30.glGetString(GLES30.GL_EXTENSIONS).orEmpty()
+        "GL_EXT_color_buffer_half_float" in extensions || "GL_EXT_color_buffer_float" in extensions
+    }
+
     fun release() {
         GLES30.glDeleteProgram(program)
         if (curveTexture != 0) GLES30.glDeleteTextures(1, intArrayOf(curveTexture), 0)
@@ -252,6 +269,11 @@ class EditProgram {
     private fun uniform(name: String) = GLES30.glGetUniformLocation(program, name)
 
     companion object {
+        /** A developed RAW: half floats in linear light. */
+        fun isLinearHalf(bitmap: Bitmap): Boolean =
+            bitmap.config == Bitmap.Config.RGBA_F16 &&
+                bitmap.colorSpace.let { it == android.graphics.ColorSpace.get(android.graphics.ColorSpace.Named.LINEAR_EXTENDED_SRGB) || it == android.graphics.ColorSpace.get(android.graphics.ColorSpace.Named.LINEAR_SRGB) }
+
         /** The largest texture side this GPU takes. GL thread only. */
         fun maxTextureSize(): Int = IntArray(1).also { GLES30.glGetIntegerv(GLES30.GL_MAX_TEXTURE_SIZE, it, 0) }[0]
 

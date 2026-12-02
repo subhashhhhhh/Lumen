@@ -222,6 +222,8 @@ object PhotoEditSaver {
      * bitmap that can be drawn anywhere. Through Coil, so every format Lumen shows can be edited.
      */
     suspend fun decode(context: Context, item: MediaItem, maxSide: Int): Bitmap? {
+        // Camera RAW: developed by LibRaw at 16 bits when it's there (see RawDecoder).
+        if (RawDecoder.isRaw(item)) RawDecoder.decode(context, item, maxSide)?.let { return it }
         val longest = max(item.width, item.height)
         val request = ImageRequest.Builder(context)
             .data(item.uri)
