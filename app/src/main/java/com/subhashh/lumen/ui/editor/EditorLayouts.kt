@@ -558,7 +558,7 @@ private fun MaterialTopBar(ui: EditorUi, compare: Boolean) {
 }
 
 @Composable
-private fun MaterialIconButton(icon: ImageVector, label: String, enabled: Boolean, onClick: () -> Unit) {
+internal fun MaterialIconButton(icon: ImageVector, label: String, enabled: Boolean, onClick: () -> Unit) {
     val scheme = MaterialTheme.colorScheme
     Box(
         Modifier.size(48.dp).clip(CircleShape).pressable(onClick, enabled = enabled, shape = CircleShape)

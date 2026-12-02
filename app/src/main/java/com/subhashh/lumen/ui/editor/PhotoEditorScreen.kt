@@ -1288,7 +1288,7 @@ private fun LookTile(label: String, thumbnail: ImageBitmap?, selected: Boolean, 
                 .then(if (glassFrame != null) Modifier.glass(glassFrame, RoundedCornerShape(14.dp)).padding(4.dp) else Modifier)
                 .size(68.dp)
                 .clip(RoundedCornerShape(10.dp))
-                .background(Color(0xFF1C1C1E)),
+                .background(if (Lumen.material) MaterialTheme.colorScheme.surfaceContainerHigh else Color(0xFF1C1C1E)),
         ) {
             thumbnail?.let { drawImage(it, dstSize = androidx.compose.ui.unit.IntSize(size.width.toInt(), size.height.toInt())) }
             if (selected) drawRoundRect(accent, style = Stroke(3.dp.toPx()), cornerRadius = androidx.compose.ui.geometry.CornerRadius(10.dp.toPx()))

@@ -105,6 +105,24 @@ internal fun EditorTopBar(
     canUndo: Boolean = false,
     canRedo: Boolean = false,
 ) {
+    if (Lumen.material) {
+        // Material: close, title, then Reset, undo and redo, and a filled Save, as the photo editor's bar.
+        val scheme = MaterialTheme.colorScheme
+        Row(
+            modifier.fillMaxWidth().statusBarsPadding().height(64.dp).padding(start = 4.dp, end = 16.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            MaterialIconButton(EditorIcons.Close, stringResource(R.string.common_cancel), true, onCancel)
+            Text(stringResource(R.string.editor_edit), color = scheme.onSurface, fontSize = 22.sp, modifier = Modifier.weight(1f).padding(start = 4.dp))
+            if (showReset) androidx.compose.material3.TextButton(onClick = onReset) { Text(resetLabel) }
+            if (onUndo != null) MaterialIconButton(EditorIcons.Undo, stringResource(R.string.editor_undo), canUndo, onUndo)
+            if (onRedo != null) MaterialIconButton(EditorIcons.Redo, stringResource(R.string.editor_redo), canRedo, onRedo)
+            androidx.compose.material3.Button(onClick = onSave, enabled = changed, modifier = Modifier.padding(start = 8.dp)) {
+                Text(stringResource(R.string.common_save), fontWeight = FontWeight.SemiBold)
+            }
+        }
+        return
+    }
     Box(modifier.fillMaxWidth().statusBarsPadding().height(56.dp).padding(horizontal = 8.dp)) {
         EditorTextButton(stringResource(R.string.common_cancel), Color.White, onCancel, Modifier.align(Alignment.CenterStart))
         if (showReset) {
@@ -495,13 +513,17 @@ internal fun EditorBusy(label: String, progress: Float? = null, onCancel: (() ->
         contentAlignment = Alignment.Center,
     ) {
         Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(14.dp)) {
+            val ink = if (Lumen.material) MaterialTheme.colorScheme.primary else Color.White
             if (progress != null) {
-                com.subhashh.lumen.ui.components.ProgressRing(progress = { progress }, color = Color.White, trackColor = Color.White.copy(alpha = 0.2f))
+                com.subhashh.lumen.ui.components.ProgressRing(progress = { progress }, color = ink, trackColor = ink.copy(alpha = 0.2f))
             } else {
-                Spinner(color = Color.White)
+                Spinner(color = ink)
             }
             Text(label, color = Color.White, fontSize = 15.sp)
-            if (onCancel != null) EditorTextButton(stringResource(R.string.common_cancel), EditorAccent, onCancel)
+            if (onCancel != null) {
+                if (Lumen.material) androidx.compose.material3.TextButton(onClick = onCancel) { Text(stringResource(R.string.common_cancel)) }
+                else EditorTextButton(stringResource(R.string.common_cancel), EditorAccent, onCancel)
+            }
         }
     }
 }

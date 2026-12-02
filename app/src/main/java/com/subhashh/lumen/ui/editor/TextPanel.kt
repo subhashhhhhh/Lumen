@@ -191,7 +191,11 @@ internal fun TextEntry(typing: TextTyping, onDone: (TextOverlay) -> Unit) {
                     overlay = overlay.copy(style = TextStyle.entries[(overlay.style.ordinal + 1) % TextStyle.entries.size])
                 }) { StyleGlyph(overlay.style) }
                 Spacer(Modifier.weight(1f))
-                EditorTextButton(stringResource(R.string.common_done), Color.White, finish)
+                if (com.subhashh.lumen.ui.theme.Lumen.material) {
+                    androidx.compose.material3.Button(onClick = finish) { Text(stringResource(R.string.common_done)) }
+                } else {
+                    EditorTextButton(stringResource(R.string.common_done), Color.White, finish)
+                }
             }
             Box(Modifier.weight(1f).fillMaxWidth().padding(horizontal = 24.dp), contentAlignment = Alignment.Center) {
                 val family = remember(overlay.font) { FontFamily(TextOverlays.typeface(context, overlay.font)) }
@@ -236,14 +240,29 @@ internal fun TextEntry(typing: TextTyping, onDone: (TextOverlay) -> Unit) {
                 for (font in TextFont.entries) {
                     val family = remember(font) { FontFamily(TextOverlays.typeface(context, font)) }
                     val chosen = font == overlay.font
+                    val material = com.subhashh.lumen.ui.theme.Lumen.material
+                    val scheme = androidx.compose.material3.MaterialTheme.colorScheme
+                    val onFill = when {
+                        material && chosen -> scheme.onPrimary
+                        material -> scheme.onSurface
+                        chosen -> Color.Black
+                        else -> Color.White
+                    }
                     Box(
                         Modifier
                             .clip(RoundedCornerShape(50))
-                            .background(if (chosen) Color.White else Color.White.copy(alpha = 0.14f))
+                            .background(
+                                when {
+                                    material && chosen -> scheme.primary
+                                    material -> scheme.surfaceContainerHigh
+                                    chosen -> Color.White
+                                    else -> Color.White.copy(alpha = 0.14f)
+                                },
+                            )
                             .pressable({ overlay = overlay.copy(font = font) }, pressedScale = 0.94f, shape = RoundedCornerShape(50))
                             .padding(horizontal = 14.dp, vertical = 8.dp),
                     ) {
-                        Text(stringResource(fontLabel(font)), color = if (chosen) Color.Black else Color.White, fontFamily = family, fontSize = 16.sp, maxLines = 1)
+                        Text(stringResource(fontLabel(font)), color = onFill, fontFamily = family, fontSize = 16.sp, maxLines = 1)
                     }
                 }
             }
@@ -271,7 +290,10 @@ private fun RoundButton(label: String, onClick: () -> Unit, content: @Composable
     Box(
         Modifier
             .size(40.dp)
-            .background(Color.White.copy(alpha = 0.14f), CircleShape)
+            .background(
+                if (com.subhashh.lumen.ui.theme.Lumen.material) androidx.compose.material3.MaterialTheme.colorScheme.surfaceContainerHigh else Color.White.copy(alpha = 0.14f),
+                CircleShape,
+            )
             .pressable(onClick, shape = CircleShape)
             .semantics { contentDescription = label },
         contentAlignment = Alignment.Center,
