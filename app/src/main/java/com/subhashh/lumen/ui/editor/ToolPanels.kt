@@ -293,7 +293,9 @@ internal fun Histogram(histogram: IntArray?, modifier: Modifier = Modifier) {
 @Composable
 internal fun EditorUi.dials(): List<Dial> = buildList {
     val auto = onAuto
-    if (tool == EditorTool.Light && auto != null) add(Dial(EditorIcons.Auto, stringResource(R.string.editor_auto), null, false, auto))
+    if (tool == EditorTool.Light && auto != null) {
+        add(Dial(EditorIcons.Auto, stringResource(R.string.editor_auto), edit.level(Adjustment.Auto).takeIf { it > 0f }, !mixing && adjusting == Adjustment.Auto, auto))
+    }
     for (adjustment in tool.adjustments) {
         add(
             Dial(

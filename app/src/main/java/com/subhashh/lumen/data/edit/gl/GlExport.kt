@@ -39,10 +39,15 @@ object GlExport {
      */
     suspend fun render(context: Context, item: MediaItem, edit: PhotoEdit): Bitmap {
         val budget = pixelBudget(context)
+        val auto = if (edit.level(com.subhashh.lumen.data.edit.Adjustment.Auto) > 0f) {
+            com.subhashh.lumen.data.edit.SmartAuto.weights(context)?.let { weights ->
+                com.subhashh.lumen.data.edit.SmartAuto.gridFor(context, item)?.let { it to weights }
+            }
+        } else null
         EditSource.open(context, item).use { source ->
             val gl = GlThread.open("LumenEditExport")
             try {
-                val out = gl.run { renderTiles(source, edit, budget) }
+                val out = gl.run { renderTiles(source, edit, budget, auto) }
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
                     runCatching { source.gainmap(edit, out.width, out.height) }
                         .onFailure { Log.w(Tag, "Gain map not carried over", it) }
@@ -55,7 +60,10 @@ object GlExport {
         }
     }
 
-    private fun renderTiles(source: EditSource, edit: PhotoEdit, budget: Long): Bitmap {
+    private fun renderTiles(
+        source: EditSource, edit: PhotoEdit, budget: Long,
+        auto: Pair<com.subhashh.lumen.data.edit.SmartAuto.Grid, com.subhashh.lumen.data.edit.SmartAuto.Weights>?,
+    ): Bitmap {
         val program = EditProgram()
         try {
             val maxTexture = EditProgram.maxTextureSize()
@@ -106,6 +114,13 @@ object GlExport {
                         imageDiag = (diagonal / sample).toFloat(),
                         finished = true,
                         texOrigin = floatArrayOf(region.left.toFloat() / sample, region.top.toFloat() / sample),
+                        // Whole-picture pixels (at 1/sample) to stored pixels, upright, then 0 to 1.
+                        auto = auto?.let { (grid, weights) ->
+                            EditProgram.AutoLayer(
+                                grid, weights, edit.level(com.subhashh.lumen.data.edit.Adjustment.Auto),
+                                Affine(a = sample.toDouble(), e = sample.toDouble()).then(source.toUpright).scaled(1.0 / uprightWidth, 1.0 / uprightHeight),
+                            )
+                        },
                     )
                     val drawn = program.drawToBitmap(texture, frame, tile.width, tile.height)
                     canvas.drawBitmap(drawn, tile.left.toFloat(), tile.top.toFloat(), null)
