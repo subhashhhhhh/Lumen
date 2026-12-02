@@ -15,7 +15,7 @@ import android.util.Log
 import androidx.annotation.RequiresApi
 import androidx.exifinterface.media.ExifInterface
 import com.subhashh.lumen.data.MediaItem
-import com.subhashh.lumen.data.edit.Adjustment
+import com.subhashh.lumen.data.edit.EditColor
 import com.subhashh.lumen.data.edit.PhotoEdit
 import com.subhashh.lumen.data.edit.PhotoEditRenderer
 import com.subhashh.lumen.data.edit.PhotoEditSaver
@@ -71,19 +71,25 @@ object GlExport {
             val toOutput = source.toUpright.then(Affine.of(edit, uprightWidth, uprightHeight, edit.crop, width.toDouble(), height.toDouble()))
             val fromOutput = toOutput.inverted()
             var sample = Tiles.sampleSize(toOutput.scale)
-            val colors = edit.colorMatrix()
-            val vignette = edit.level(Adjustment.Vignette)
+            val colors = EditColor.params(edit)
             val box = floatArrayOf(0f, 0f, width.toFloat(), height.toFloat())
+            val diagonal = kotlin.math.hypot(uprightWidth, uprightHeight)
+            // Clarity and noise reduction read neighbours this far away (stored pixels).
+            val reach = kotlin.math.ceil(EditProgram.Frame.reach(edit) * diagonal).toInt()
 
             val out = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
             val canvas = Canvas(out)
             for (tile in Tiles.of(width, height, tileSize)) {
                 // The stored pixels this tile needs, with a margin for filtering.
-                val region = fromOutput.bounds(tile.left.toDouble(), tile.top.toDouble(), tile.right.toDouble(), tile.bottom.toDouble())
-                    .expanded(2 * sample + 2)
+                var region = fromOutput.bounds(tile.left.toDouble(), tile.top.toDouble(), tile.right.toDouble(), tile.bottom.toDouble())
+                    .expanded(2 * sample + 2 + reach)
                     .clamped(source.rawWidth, source.rawHeight)
                 if (region.isEmpty) continue
                 while (max(region.width, region.height) / sample > maxTexture) sample *= 2
+                // Starting on a multiple of 64 decoded pixels lines every tile's mipmaps (the blurs)
+                // up with the whole picture's, so tiles join without seams.
+                val align = MipAlign * sample
+                region = PixelBox((region.left / align) * align, (region.top / align) * align, region.right, region.bottom)
                 val decoded = source.decode(region, sample)
                 val texture = program.upload(decoded)
                 val decodedToRaw = Affine(a = region.width.toDouble() / decoded.width, c = region.left.toDouble(), e = region.height.toDouble() / decoded.height, f = region.top.toDouble())
@@ -92,11 +98,13 @@ object GlExport {
                     val tileToTexture = Affine(c = tile.left.toDouble(), f = tile.top.toDouble())
                         .then(fromOutput)
                         .then(decodedToRaw.inverted())
-                    val frame = EditProgram.Frame(
+                    val frame = EditProgram.Frame.of(
+                        edit, colors,
                         targetToSource = tileToTexture,
                         box = floatArrayOf(-tile.left.toFloat(), -tile.top.toFloat(), box[2], box[3]),
-                        colorMatrix = colors,
-                        vignette = vignette,
+                        imageDiag = (diagonal / sample).toFloat(),
+                        finished = true,
+                        texOrigin = floatArrayOf(region.left.toFloat() / sample, region.top.toFloat() / sample),
                     )
                     val drawn = program.drawToBitmap(texture, frame, tile.width, tile.height)
                     canvas.drawBitmap(drawn, tile.left.toFloat(), tile.top.toFloat(), null)
@@ -123,6 +131,7 @@ object GlExport {
 
     private const val Tag = "GlExport"
     private const val TileSize = 2048
+    private const val MipAlign = 64
     private const val MaxPixels = 100_000_000L
 }
 

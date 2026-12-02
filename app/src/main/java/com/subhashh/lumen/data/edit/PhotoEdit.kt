@@ -27,6 +27,10 @@ data class PhotoEdit(
     /** Only the ones that were moved. */
     val adjustments: Map<Adjustment, Float> = emptyMap(),
     val filter: PhotoFilter = PhotoFilter.None,
+    /** Colour Mixer: hue, saturation and luminance per colour band, -1 to 1; only the moved ones. */
+    val mixer: Map<MixerKey, Float> = emptyMap(),
+    /** Point curves per channel, sorted by x; a channel left straight isn't here. */
+    val curves: Map<CurveChannel, List<CurvePoint>> = emptyMap(),
 ) {
     val isUnchanged: Boolean get() = this == PhotoEdit()
 
@@ -35,6 +39,22 @@ data class PhotoEdit(
     fun with(adjustment: Adjustment, value: Float): PhotoEdit {
         val clamped = value.coerceIn(adjustment.min, 1f)
         return copy(adjustments = if (clamped == 0f) adjustments - adjustment else adjustments + (adjustment to clamped))
+    }
+
+    fun level(key: MixerKey): Float = mixer[key] ?: 0f
+
+    fun with(key: MixerKey, value: Float): PhotoEdit {
+        val clamped = value.coerceIn(-1f, 1f)
+        return copy(mixer = if (clamped == 0f) mixer - key else mixer + (key to clamped))
+    }
+
+    /** [channel]'s curve, ends included; a straight line when it was never moved. */
+    fun curve(channel: CurveChannel): List<CurvePoint> = curves[channel] ?: ToneCurve.Straight
+
+    /** [channel]'s curve set to [points] (sorted here); a straight line is forgotten. */
+    fun with(channel: CurveChannel, points: List<CurvePoint>): PhotoEdit {
+        val sorted = points.map { CurvePoint(it.x.coerceIn(0f, 1f), it.y.coerceIn(0f, 1f)) }.sortedBy { it.x }
+        return copy(curves = if (ToneCurve.isStraight(sorted)) curves - channel else curves + (channel to sorted))
     }
 
     /** A quarter turn to the left of what is on screen; the crop turns with it. */
@@ -74,19 +94,15 @@ data class PhotoEdit(
     }
 
     /**
-     * The colour change as a 4×5 matrix (Android's layout: red, green, blue and alpha rows, the
-     * fifth column added on a 0–255 scale), or null when colours are left alone.
+     * The look's colour change as a 4×5 matrix (Android's layout: red, green, blue and alpha rows,
+     * the fifth column added on a 0–255 scale), applied after the sliders, curves and mixer
+     * ([EditColor]); null when there's none. Only the filter and the older Brightness slider.
      */
     fun colorMatrix(): FloatArray? {
         if (filter == PhotoFilter.None && Adjustment.entries.none { it.inMatrix && level(it) != 0f }) return null
         var matrix = Identity
         fun then(next: FloatArray) { matrix = concat(next, matrix) }
-        level(Adjustment.Exposure).let { if (it != 0f) then(gain(2f.pow(it))) }
         level(Adjustment.Brightness).let { if (it != 0f) then(offset(it * 64f)) }
-        level(Adjustment.Contrast).let { if (it != 0f) then(contrast(1f + it * 0.5f)) }
-        level(Adjustment.Saturation).let { if (it != 0f) then(saturation(1f + it)) }
-        level(Adjustment.Warmth).let { if (it != 0f) then(gain(1f + 0.18f * it, 1f, 1f - 0.18f * it)) }
-        level(Adjustment.Tint).let { if (it != 0f) then(gain(1f + 0.06f * it, 1f - 0.12f * it, 1f + 0.06f * it)) }
         filter.matrix?.let(::then)
         return matrix
     }
@@ -96,22 +112,25 @@ data class PhotoEdit(
      * switched, font size changed). [decode] reads it back.
      */
     fun encode(): String = listOf(
-        "1",
+        "2",
         quarterTurns.toString(),
         if (flipped) "1" else "0",
         straighten.toString(),
         listOf(crop.left, crop.top, crop.right, crop.bottom).joinToString(","),
         filter.name,
         adjustments.entries.joinToString(",") { (adjustment, value) -> "${adjustment.name}=$value" },
+        mixer.entries.joinToString(",") { (key, value) -> "${key.band.name}.${key.channel.name}=$value" },
+        curves.entries.joinToString(";") { (channel, points) -> "${channel.name}:" + points.joinToString(" ") { "${it.x},${it.y}" } },
     ).joinToString("|")
 
     companion object {
         const val MaxStraighten = 45f
 
-        /** An edit from [encode]; null if [text] isn't one (from a newer or older version). */
+        /** An edit from [encode] (this version or the first); null if [text] isn't one. */
         fun decode(text: String): PhotoEdit? = runCatching {
             val parts = text.split("|")
-            if (parts.size != 7 || parts[0] != "1") return null
+            val known = (parts.size == 7 && parts[0] == "1") || (parts.size == 9 && parts[0] == "2")
+            if (!known) return null
             val crop = parts[4].split(",").map { it.toFloat() }
             PhotoEdit(
                 quarterTurns = parts[1].toInt().mod(4),
@@ -124,6 +143,18 @@ data class PhotoEdit(
                     adjustment to value.toFloat().coerceIn(adjustment.min, 1f)
                 },
                 filter = PhotoFilter.valueOf(parts[5]),
+                mixer = if (parts.size < 9 || parts[7].isEmpty()) emptyMap() else parts[7].split(",").associate { entry ->
+                    val (name, value) = entry.split("=")
+                    val (band, channel) = name.split(".")
+                    MixerKey(ColorBand.valueOf(band), MixerChannel.valueOf(channel)) to value.toFloat().coerceIn(-1f, 1f)
+                },
+                curves = if (parts.size < 9 || parts[8].isEmpty()) emptyMap() else parts[8].split(";").associate { entry ->
+                    val (channel, points) = entry.split(":")
+                    CurveChannel.valueOf(channel) to points.split(" ").map { point ->
+                        val (x, y) = point.split(",").map { it.toFloat().coerceIn(0f, 1f) }
+                        CurvePoint(x, y)
+                    }.sortedBy { it.x }
+                },
             )
         }.getOrNull()
 
@@ -188,11 +219,45 @@ data class PhotoEdit(
     }
 }
 
-/** The sliders under Adjust. All run -1 to 1 with 0 as "unchanged", except those whose [min] is 0. */
-enum class Adjustment(val min: Float = -1f, /** Part of [PhotoEdit.colorMatrix]; the rest are drawn on top. */ val inMatrix: Boolean = true) {
-    Exposure, Brightness, Contrast, Saturation, Warmth, Tint,
-    Vignette(min = 0f, inMatrix = false),
+/**
+ * The sliders. All run -1 to 1 with 0 as "unchanged", except those whose [min] is 0. What each
+ * does is in [EditColor] (and the GPU shader that mirrors it).
+ */
+enum class Adjustment(val min: Float = -1f, /** Part of [PhotoEdit.colorMatrix]; the rest are in [EditColor]. */ val inMatrix: Boolean = false) {
+    // Light
+    Exposure, Brilliance, Highlights, Shadows, Contrast, Whites, Blacks,
+    /** From the first editor; no slider now, but edits saved with it still open as they were. */
+    Brightness(inMatrix = true),
+    // Colour (Warmth is shown as Temperature)
+    Warmth, Tint, Vibrance, Saturation,
+    // Detail
+    Clarity, Texture, Sharpen(min = 0f), NoiseReduction(min = 0f),
+    // Effects
+    Vignette(min = 0f), Grain(min = 0f), GrainSize(min = 0f),
 }
+
+/** The sliders grouped as the editor shows them, in order. */
+enum class AdjustGroup(val adjustments: List<Adjustment>) {
+    Light(listOf(Adjustment.Exposure, Adjustment.Brilliance, Adjustment.Highlights, Adjustment.Shadows, Adjustment.Contrast, Adjustment.Whites, Adjustment.Blacks)),
+    Colour(listOf(Adjustment.Warmth, Adjustment.Tint, Adjustment.Vibrance, Adjustment.Saturation)),
+    Detail(listOf(Adjustment.Clarity, Adjustment.Texture, Adjustment.Sharpen, Adjustment.NoiseReduction)),
+    Effects(listOf(Adjustment.Vignette, Adjustment.Grain, Adjustment.GrainSize)),
+}
+
+/** The Colour Mixer's bands, by the hue they centre on (degrees). */
+enum class ColorBand(val hue: Float) {
+    Red(0f), Orange(30f), Yellow(60f), Green(120f), Aqua(180f), Blue(240f), Purple(270f), Magenta(300f),
+}
+
+enum class MixerChannel { Hue, Saturation, Luminance }
+
+data class MixerKey(val band: ColorBand, val channel: MixerChannel)
+
+/** Rgb moves all three channels together, before each one's own curve. */
+enum class CurveChannel { Rgb, Red, Green, Blue }
+
+/** A point on a curve: input [x] to output [y], both 0 to 1 (sRGB-encoded values). */
+data class CurvePoint(val x: Float, val y: Float)
 
 /** One-tap looks. Each is a fixed colour matrix applied after the adjustments. */
 enum class PhotoFilter(val matrix: FloatArray?) {

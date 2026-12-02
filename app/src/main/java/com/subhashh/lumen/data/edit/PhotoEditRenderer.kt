@@ -73,20 +73,43 @@ object PhotoEditRenderer {
         canvas.save()
         canvas.clipRect(0f, 0f, width, height)
         canvas.drawBitmap(source, matrix, paint)
-        val vignette = edit.level(Adjustment.Vignette)
-        if (finished && vignette > 0f) {
-            val radius = hypot(width, height) / 2f
-            val dark = Paint().apply {
-                shader = RadialGradient(
-                    width / 2f, height / 2f, radius,
-                    intArrayOf(Color.TRANSPARENT, Color.TRANSPARENT, Color.argb((vignette * 215).toInt(), 0, 0, 0)),
-                    floatArrayOf(0f, 0.45f, 1f),
-                    Shader.TileMode.CLAMP,
-                )
-            }
-            canvas.drawRect(0f, 0f, width, height, dark)
-        }
+        if (finished) drawVignette(canvas, edit, width, height)
         canvas.restore()
+    }
+
+    private fun drawVignette(canvas: Canvas, edit: PhotoEdit, width: Float, height: Float) {
+        val vignette = edit.level(Adjustment.Vignette)
+        if (vignette <= 0f) return
+        val radius = hypot(width, height) / 2f
+        val dark = Paint().apply {
+            shader = RadialGradient(
+                width / 2f, height / 2f, radius,
+                intArrayOf(Color.TRANSPARENT, Color.TRANSPARENT, Color.argb((vignette * 215).toInt(), 0, 0, 0)),
+                floatArrayOf(0f, 0.45f, 1f),
+                Shader.TileMode.CLAMP,
+            )
+        }
+        canvas.drawRect(0f, 0f, width, height, dark)
+    }
+
+    /**
+     * [EditColor]'s per-pixel steps over a whole picture, on the CPU. For the fallback save only:
+     * slow on big photos, and without the local effects (clarity, sharpening, grain…).
+     */
+    private fun applyColors(bitmap: Bitmap, params: EditColor.Params) {
+        val toLinear = FloatArray(256) { EditColor.toLinear(it / 255f) }
+        val row = IntArray(bitmap.width)
+        for (y in 0 until bitmap.height) {
+            bitmap.getPixels(row, 0, bitmap.width, 0, y, bitmap.width, 1)
+            for (x in row.indices) {
+                val c = row[x]
+                val a = c ushr 24
+                if (a == 0) continue
+                val out = EditColor.pixel(params, toLinear[(c shr 16) and 0xFF], toLinear[(c shr 8) and 0xFF], toLinear[c and 0xFF])
+                row[x] = (a shl 24) or ((out[0] * 255f + 0.5f).toInt() shl 16) or ((out[1] * 255f + 0.5f).toInt() shl 8) or (out[2] * 255f + 0.5f).toInt()
+            }
+            bitmap.setPixels(row, 0, bitmap.width, 0, y, bitmap.width, 1)
+        }
     }
 
     /**
@@ -96,7 +119,12 @@ object PhotoEditRenderer {
     fun render(source: Bitmap, edit: PhotoEdit): Bitmap {
         val (width, height) = edit.outputSize(source.width, source.height)
         val out = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
-        draw(Canvas(out), source, edit, edit.crop, width.toFloat(), height.toFloat(), paint(edit), finished = true)
+        // Geometry first, then the colours pixel by pixel (getPixels gives unpremultiplied
+        // colours), then the vignette, as the GPU path does.
+        val canvas = Canvas(out)
+        draw(canvas, source, edit, edit.crop, width.toFloat(), height.toFloat(), Paint(Paint.FILTER_BITMAP_FLAG or Paint.ANTI_ALIAS_FLAG), finished = false)
+        applyColors(out, EditColor.params(edit))
+        drawVignette(canvas, edit, width.toFloat(), height.toFloat())
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE && source.hasGainmap()) {
             // Without it the photo is saved as plain SDR, as before.
             runCatching { editedGainmap(source, edit, width, height) }.getOrNull()?.let { out.gainmap = it }
