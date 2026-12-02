@@ -1,5 +1,6 @@
 package com.subhashh.lumen.ui.components
 
+import androidx.compose.material3.PlainTooltip
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
@@ -72,4 +73,19 @@ fun Modifier.placedAt(at: Offset, margin: Int = 0): Modifier = layout { measurab
         val y = (if (y0 + p.height + margin > h) y0 - p.height else y0).coerceIn(margin, (h - p.height - margin).coerceAtLeast(margin))
         p.place(IntOffset(x, y))
     }
+}
+
+/**
+ * [label] in a small tooltip while a mouse rests on [content] (or a finger holds it), for
+ * buttons that show only an icon.
+ */
+@OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
+@androidx.compose.runtime.Composable
+fun HoverTooltip(label: String, content: @androidx.compose.runtime.Composable () -> Unit) {
+    androidx.compose.material3.TooltipBox(
+        positionProvider = androidx.compose.material3.TooltipDefaults.rememberPlainTooltipPositionProvider(),
+        tooltip = { PlainTooltip { androidx.compose.material3.Text(label) } },
+        state = androidx.compose.material3.rememberTooltipState(),
+        content = content,
+    )
 }
