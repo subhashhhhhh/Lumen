@@ -236,14 +236,14 @@ class SafeOverwriteTest {
         val now = System.currentTimeMillis()
         leftover(folder, "w1", "content://a/1", old, now - 60_000)
         var asked: Pair<String, Throwable>? = null
-        SafeOverwrite.recover(folder, now, gone = { name, error -> asked = name to error; false }) { failing(java.io.FileNotFoundException("card out")) }
+        SafeOverwrite.recover(folder, now, gone = { name, _, error -> asked = name to error; false }) { failing(java.io.FileNotFoundException("card out")) }
         assertEquals("content://a/1", asked!!.first)
         assertTrue(asked!!.second is java.io.FileNotFoundException)
         assertTrue(File(folder, "w1.note").exists())
         assertArrayEquals(old, File(folder, "w1.bak").readBytes())
         // Still out after a week: given up.
         leftover(folder, "w2", "content://a/2", old, now - SafeOverwrite.GiveUpDays * 86_400_000L - 60_000)
-        SafeOverwrite.recover(folder, now, gone = { _, _ -> false }) { failing(java.io.FileNotFoundException("card out")) }
+        SafeOverwrite.recover(folder, now, gone = { _, _, _ -> false }) { failing(java.io.FileNotFoundException("card out")) }
         assertFalse(File(folder, "w2.bak").exists())
         assertTrue(File(folder, "w1.bak").exists())
     }
@@ -254,7 +254,58 @@ class SafeOverwriteTest {
         val now = System.currentTimeMillis()
         leftover(folder, "w1", "content://a/1", old, now - 60_000)
         val photo = Photo(new)
-        SafeOverwrite.recover(folder, now, gone = { _, _ -> fail("asked"); true }) { photo }
+        SafeOverwrite.recover(folder, now, gone = { _, _, _ -> fail("asked"); true }) { photo }
         assertArrayEquals(old, photo.bytes)
+    }
+
+    // ---- The volume travels in the note (d258923) ----
+
+    @Test
+    fun theNoteNamesThePhotosVolume() {
+        val folder = temp.newFolder("overwrite")
+        var note: java.util.Properties? = null
+        val photo = object : SafeOverwrite.Target {
+            var bytes = old
+            override val name = "content://media/external/images/media/42"
+            override val volume = "1A2B-3C4D"
+            override fun read(): InputStream = ByteArrayInputStream(bytes)
+            override fun write(from: File): Long {
+                // While the photo is being written, the note on disk says where it lives.
+                if (note == null) note = java.util.Properties().apply { folder.listFiles { f -> f.name.endsWith(".note") }!!.single().inputStream().use { load(it) } }
+                bytes = from.readBytes()
+                return bytes.size.toLong()
+            }
+        }
+        SafeOverwrite.replace(folder, photo, file(new))
+        assertEquals("content://media/external/images/media/42", note!!.getProperty("target"))
+        assertEquals("1A2B-3C4D", note!!.getProperty("volume"))
+        assertTrue(folder.list().isNullOrEmpty())
+    }
+
+    @Test
+    fun aTargetWithoutAVolumeWritesNone() {
+        val folder = temp.newFolder("overwrite")
+        val photo = Photo(old).apply { failWritesAfter = 10; failRestores = true }
+        runCatching { SafeOverwrite.replace(folder, photo, file(new)) }
+        val note = java.util.Properties().apply { folder.listFiles { f -> f.name.endsWith(".note") }!!.single().inputStream().use { load(it) } }
+        assertEquals(photo.name, note.getProperty("target"))
+        assertFalse("a made-up volume", note.containsKey("volume"))
+    }
+
+    @Test
+    fun recoverHandsTheNotesVolumeToGone() {
+        val folder = temp.newFolder("overwrite")
+        val now = System.currentTimeMillis()
+        File(folder, "w1.note").apply { writeText("target=content://a/1\nvolume=external_primary\n"); setLastModified(now - 60_000) }
+        File(folder, "w1.bak").apply { writeBytes(old); setLastModified(now - 60_000) }
+        leftover(folder, "w2", "content://a/2", old, now - 60_000) // an old note: no volume
+        val seen = HashMap<String, String?>()
+        SafeOverwrite.recover(folder, now, gone = { name, volume, _ -> seen[name] = volume; volume == "external_primary" }) {
+            failing(java.io.FileNotFoundException("deleted"))
+        }
+        assertEquals(mapOf("content://a/1" to "external_primary", "content://a/2" to null), seen)
+        assertFalse("a deleted photo's copy was kept", File(folder, "w1.bak").exists())
+        assertFalse(File(folder, "w1.note").exists())
+        assertTrue("an old note's copy went before its week", File(folder, "w2.bak").exists())
     }
 }
