@@ -122,8 +122,7 @@ internal fun PhoneGlassEditor(ui: EditorUi, photo: @Composable (Modifier) -> Uni
 private fun PhoneGlassTool(ui: EditorUi, backdrop: Backdrop) {
     Column(Modifier.fillMaxWidth().padding(top = 8.dp), horizontalAlignment = Alignment.CenterHorizontally) {
         when (ui.tool) {
-            EditorTool.Crop -> Box(Modifier.height(132.dp), contentAlignment = Alignment.Center) { CropControls(ui) }
-            EditorTool.Fit -> Box(Modifier.heightIn(min = 132.dp), contentAlignment = Alignment.Center) { FitPanel(ui.edit, ui.change) }
+            EditorTool.Crop, EditorTool.Fit -> Box(Modifier.heightIn(min = 132.dp), contentAlignment = Alignment.Center) { FrameTool(ui) }
             EditorTool.Redact -> Box(Modifier.heightIn(min = 132.dp), contentAlignment = Alignment.Center) { RedactPanel(ui) }
             EditorTool.Text -> Box(Modifier.heightIn(min = 132.dp), contentAlignment = Alignment.Center) { TextPanel(ui) }
             EditorTool.Filters -> Box(Modifier.heightIn(min = 132.dp), contentAlignment = Alignment.Center) { FilterPanel(ui.bitmap, ui.edit, ui.change) }
@@ -165,14 +164,14 @@ private fun PhoneGlassTool(ui: EditorUi, backdrop: Backdrop) {
  */
 @Composable
 private fun GlassToolBar(ui: EditorUi, backdrop: Backdrop) {
-    val tools = EditorTool.entries
+    val tools = EditorTool.Bar
     val colors = LocalGlassColors.current
     val haptics = LocalHapticFeedback.current
     val density = LocalDensity.current
     val onTool by rememberUpdatedState(ui.onTool)
     val current by rememberUpdatedState(ui.tool)
-    val pill = rememberLiquidPillState(ui.tool.ordinal)
-    LaunchedEffect(ui.tool) { pill.moveTo(ui.tool.ordinal) }
+    val pill = rememberLiquidPillState(ui.tool.barIndex)
+    LaunchedEffect(ui.tool) { pill.moveTo(ui.tool.barIndex) }
     val barGlass = rememberLayerBackdrop()
     val row = rememberLayerBackdrop()
     val shape = RoundedCornerShape(50)
@@ -185,7 +184,7 @@ private fun GlassToolBar(ui: EditorUi, backdrop: Backdrop) {
             val step = with(density) { (itemWidth + ToolSpacing).toPx() }
             val item = with(density) { itemWidth.toPx() }
             val inset = with(density) { ToolPillInset.toPx() }
-            val target = (inset + ui.tool.ordinal * step + item / 2f - viewport / 2f).toInt()
+            val target = (inset + ui.tool.barIndex * step + item / 2f - viewport / 2f).toInt()
             scroll.animateScrollTo(target.coerceIn(0, scroll.maxValue))
         }
         val geometry = remember(itemWidth, density) {
@@ -216,7 +215,7 @@ private fun GlassToolBar(ui: EditorUi, backdrop: Backdrop) {
                                 .width(itemWidth)
                                 .fillMaxHeight()
                                 .pressable({
-                                    if (tool != current) haptics.performHapticFeedback(HapticFeedbackType.SegmentTick)
+                                    if (tool != current.barTool) haptics.performHapticFeedback(HapticFeedbackType.SegmentTick)
                                     onTool(tool)
                                 }, pressedScale = 0.9f)
                                 .semantics { role = Role.Tab },
@@ -283,8 +282,8 @@ internal fun WideGlassEditor(ui: EditorUi, photo: @Composable (Modifier) -> Unit
                 ) {
                     // Ten tools are wider than the panel: the row scrolls.
                     Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                        for (tool in EditorTool.entries) {
-                            val chosen = tool == ui.tool
+                        for (tool in EditorTool.Bar) {
+                            val chosen = tool == ui.tool.barTool
                             val label = stringResource(tool.label)
                             Box(
                                 Modifier
@@ -301,7 +300,7 @@ internal fun WideGlassEditor(ui: EditorUi, photo: @Composable (Modifier) -> Unit
                         Histogram(ui.histogram, Modifier.fillMaxWidth().height(92.dp))
                     }
                     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                        Text(stringResource(ui.tool.label), color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
+                        Text(stringResource(ui.tool.barTool.label), color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
                         val auto = ui.onAuto
                         if (ui.tool == EditorTool.Light && auto != null) {
                             Row(
@@ -365,8 +364,7 @@ internal fun PhoneMaterialEditor(ui: EditorUi, photo: @Composable (Modifier) -> 
 @Composable
 private fun MaterialPhoneTool(ui: EditorUi) {
     when (ui.tool) {
-        EditorTool.Crop -> CropControls(ui)
-        EditorTool.Fit -> FitPanel(ui.edit, ui.change)
+        EditorTool.Crop, EditorTool.Fit -> FrameTool(ui)
         EditorTool.Redact -> RedactPanel(ui)
         EditorTool.Text -> TextPanel(ui)
         EditorTool.Filters -> FilterPanel(ui.bitmap, ui.edit, ui.change)
@@ -420,8 +418,8 @@ private fun FloatingToolBar(ui: EditorUi, modifier: Modifier = Modifier) {
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(2.dp),
     ) {
-        for (tool in EditorTool.entries) {
-            val chosen = tool == ui.tool
+        for (tool in EditorTool.Bar) {
+            val chosen = tool == ui.tool.barTool
             val label = stringResource(tool.label)
             if (chosen) {
                 Row(
@@ -471,7 +469,7 @@ internal fun WideMaterialEditor(ui: EditorUi, photo: @Composable (Modifier) -> U
                 verticalArrangement = Arrangement.spacedBy(14.dp),
             ) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(stringResource(ui.tool.label), color = scheme.onSurface, fontSize = 24.sp, fontWeight = FontWeight.Medium, modifier = Modifier.weight(1f))
+                    Text(stringResource(ui.tool.barTool.label), color = scheme.onSurface, fontSize = 24.sp, fontWeight = FontWeight.Medium, modifier = Modifier.weight(1f))
                     val auto = ui.onAuto
                     if (ui.tool == EditorTool.Light && auto != null) {
                         Row(
@@ -496,8 +494,8 @@ internal fun WideMaterialEditor(ui: EditorUi, photo: @Composable (Modifier) -> U
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.spacedBy(14.dp),
             ) {
-                for (tool in EditorTool.entries) {
-                    val chosen = tool == ui.tool
+                for (tool in EditorTool.Bar) {
+                    val chosen = tool == ui.tool.barTool
                     Column(
                         Modifier.pressable({ ui.onTool(tool) }).semantics { role = Role.Tab },
                         horizontalAlignment = Alignment.CenterHorizontally,
@@ -575,8 +573,7 @@ private fun MaterialIconButton(icon: ImageVector, label: String, enabled: Boolea
 private fun WideToolContent(ui: EditorUi, modifier: Modifier = Modifier) {
     Column(modifier.fillMaxWidth().verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(18.dp)) {
         when (ui.tool) {
-            EditorTool.Crop -> CropControls(ui)
-            EditorTool.Fit -> FitPanel(ui.edit, ui.change)
+            EditorTool.Crop, EditorTool.Fit -> FrameTool(ui)
             EditorTool.Redact -> RedactPanel(ui)
             EditorTool.Text -> TextPanel(ui)
             EditorTool.Filters -> FilterPanel(ui.bitmap, ui.edit, ui.change)
@@ -654,6 +651,22 @@ private fun CurveBox(ui: EditorUi, modifier: Modifier = Modifier, height: androi
         modifier = modifier.fillMaxWidth().height(height).padding(horizontal = side)
             .then(if (backdrop != null) Modifier.glass(backdrop, RoundedCornerShape(16.dp)) else Modifier),
     )
+}
+
+/** Crop and Fit share a tab: a switch between them over the chosen one's controls. */
+@Composable
+private fun FrameTool(ui: EditorUi) {
+    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(10.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+        val modes = listOf(EditorTool.Crop, EditorTool.Fit)
+        if (com.subhashh.lumen.ui.theme.Lumen.material) {
+            SegmentedRow(modes, ui.tool, { stringResource(it.label) }, ui.onTool, Modifier.padding(horizontal = 16.dp))
+        } else {
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                for (mode in modes) EditorChip(stringResource(mode.label), selected = mode == ui.tool, onClick = { ui.onTool(mode) })
+            }
+        }
+        if (ui.tool == EditorTool.Fit) FitPanel(ui.edit, ui.change) else CropControls(ui)
+    }
 }
 
 @Composable
