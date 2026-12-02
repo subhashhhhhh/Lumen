@@ -1,6 +1,17 @@
 package com.subhashh.lumen.ui.editor
 
 import androidx.compose.foundation.background
+import com.subhashh.lumen.ui.components.rememberLiquidPillState
+import com.subhashh.lumen.ui.components.liquidPillDrag
+import com.subhashh.lumen.ui.components.LiquidPillLens
+import com.subhashh.lumen.ui.components.LiquidPillGeometry
+import com.subhashh.lumen.ui.components.LiquidPillFill
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -140,54 +151,91 @@ private fun PhoneGlassTool(ui: EditorUi, backdrop: Backdrop) {
 }
 
 /**
- * The glass capsule of tools along the bottom: every tool at once, evenly spaced (nothing
- * scrolls or gets cut off), and a lighter pill that slides to the chosen one on a spring.
+ * The glass capsule of tools along the bottom, made like the home screen's tab bar (GlassTabBar)
+ * so the two look and move alike: every tool at once, white icons on the same soft fill, and the
+ * same Liquid Glass pill, which lifts into a lens as it travels to the chosen tool and can be
+ * dragged along the bar, ticking at each tool.
  */
 @Composable
 private fun GlassToolBar(ui: EditorUi, backdrop: Backdrop) {
     val tools = EditorTool.entries
-    BoxWithConstraints(
-        Modifier
-            .padding(horizontal = 16.dp, vertical = 12.dp)
-            .fillMaxWidth()
-            .height(64.dp)
-            .glass(backdrop, RoundedCornerShape(32.dp))
-            .padding(4.dp),
-    ) {
-        val slot = maxWidth / tools.size
-        val pillAt by animateDpAsState(
-            slot * tools.indexOf(ui.tool),
-            spring(dampingRatio = 0.8f, stiffness = 380f),
-            label = "editorToolPill",
-        )
-        Box(
-            Modifier
-                .offset(x = pillAt)
-                .width(slot)
-                .fillMaxHeight()
-                .clip(RoundedCornerShape(28.dp))
-                .background(Color.White.copy(alpha = 0.16f)),
-        )
-        Row(Modifier.fillMaxSize(), verticalAlignment = Alignment.CenterVertically) {
-            for (tool in tools) {
-                val chosen = tool == ui.tool
-                val tint by animateColorAsState(if (chosen) EditorAccent else Color.White.copy(alpha = 0.85f), label = "editorToolTint")
-                Column(
-                    Modifier
-                        .weight(1f)
-                        .fillMaxHeight()
-                        .pressable({ ui.onTool(tool) }, pressedScale = 0.9f, shape = RoundedCornerShape(28.dp))
-                        .semantics { role = Role.Tab },
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.Center,
-                ) {
-                    Icon(tool.icon, null, tint = tint, modifier = Modifier.size(22.dp))
-                    Text(stringResource(tool.label), color = tint, fontSize = 10.sp, fontWeight = FontWeight.Medium, maxLines = 1)
+    val colors = LocalGlassColors.current
+    val haptics = LocalHapticFeedback.current
+    val density = LocalDensity.current
+    val onTool by rememberUpdatedState(ui.onTool)
+    val current by rememberUpdatedState(ui.tool)
+    val pill = rememberLiquidPillState(ui.tool.ordinal)
+    LaunchedEffect(ui.tool) { pill.moveTo(ui.tool.ordinal) }
+    val barGlass = rememberLayerBackdrop()
+    val row = rememberLayerBackdrop()
+    val shape = RoundedCornerShape(50)
+    BoxWithConstraints(Modifier.padding(horizontal = 16.dp, vertical = 12.dp).fillMaxWidth().height(ToolBarHeight)) {
+        val itemWidth = (maxWidth - ToolPillInset * 2 - ToolSpacing * (tools.size - 1)) / tools.size
+        val geometry = remember(itemWidth, density) {
+            with(density) {
+                val rest = androidx.compose.ui.geometry.Size(itemWidth.toPx(), (ToolBarHeight - ToolPillInset * 2).toPx())
+                val lifted = (ToolBarHeight + ToolPillLift).toPx()
+                val step = (itemWidth + ToolSpacing).toPx()
+                LiquidPillGeometry(
+                    restSize = rest,
+                    liftedSize = androidx.compose.ui.geometry.Size(rest.width * lifted / rest.height, lifted),
+                    center = { position -> androidx.compose.ui.geometry.Offset(position * step + rest.width / 2f, rest.height / 2f) },
+                    stepPx = step,
+                )
+            }
+        }
+        Box(Modifier.fillMaxSize().glass(backdrop, shape, exportedBackdrop = barGlass).clip(shape)) {
+            Box(
+                Modifier
+                    .fillMaxSize()
+                    .padding(ToolPillInset)
+                    .liquidPillDrag(
+                        state = pill,
+                        count = tools.size,
+                        stepPx = { geometry.stepPx },
+                        enabled = { true },
+                        onCross = { haptics.performHapticFeedback(HapticFeedbackType.SegmentTick) },
+                        onSelect = { onTool(tools[it]) },
+                    ),
+                contentAlignment = Alignment.CenterStart,
+            ) {
+                LiquidPillFill(pill, geometry, colors.selection, visible = { 1f }, Modifier.matchParentSize())
+                Row(horizontalArrangement = Arrangement.spacedBy(ToolSpacing), modifier = Modifier.layerBackdrop(row)) {
+                    for (tool in tools) {
+                        Column(
+                            Modifier
+                                .width(itemWidth)
+                                .fillMaxHeight()
+                                .pressable({
+                                    if (tool != current) haptics.performHapticFeedback(HapticFeedbackType.SegmentTick)
+                                    onTool(tool)
+                                }, pressedScale = 0.9f)
+                                .semantics { role = Role.Tab },
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.Center,
+                        ) {
+                            Icon(tool.icon, null, tint = colors.content, modifier = Modifier.size(24.dp))
+                            Spacer(Modifier.height(2.dp))
+                            Text(stringResource(tool.label), color = colors.content, fontSize = 10.sp, fontWeight = FontWeight.Medium, maxLines = 1)
+                        }
+                    }
                 }
             }
         }
+        // The lifted lens, above the bar and outside its clip, as on the home screen.
+        LiquidPillLens(
+            pill, geometry, page = backdrop, bar = barGlass, items = row, fillColor = colors.selection,
+            offset = with(density) { androidx.compose.ui.geometry.Offset(ToolPillInset.toPx(), ToolPillInset.toPx()) },
+            modifier = Modifier.matchParentSize(),
+        )
     }
 }
+
+// The home screen's tab bar measures (GlassTabBar): height, pill inset, lift and item spacing.
+private val ToolBarHeight = 66.dp
+private val ToolPillInset = 4.dp
+private val ToolPillLift = 12.dp
+private val ToolSpacing = 2.dp
 
 // --- Liquid Glass, wide ----------------------------------------------------------------------
 
