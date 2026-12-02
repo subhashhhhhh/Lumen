@@ -306,22 +306,11 @@ object SmartAuto {
         return Sliders.indices.associate { Sliders[it] to (Math.round(values[it] * 100f) / 100f).let { v -> if (kotlin.math.abs(v) < 0.03f) 0f else v } }
     }
 
-    /** EditColor's numbers for slider [values] in [Sliders] order, nothing else moved. */
+    /** EditColor's numbers for slider [values] in [Sliders] order, nothing else moved: the editor's own, so they can't drift. */
     private fun paramsOf(values: FloatArray): EditColor.Params {
-        val exposure = Math.pow(2.0, 2.0 * values[0]).toFloat()
-        val warmth = values[7]
-        val tint = values[8]
-        fun stops(x: Float) = Math.pow(2.0, x.toDouble()).toFloat()
-        return EditColor.Params(
-            gain = floatArrayOf(
-                exposure * stops(EditColor.WarmthStops * warmth + EditColor.TintStops / 2 * tint),
-                exposure * stops(-EditColor.TintStops * tint),
-                exposure * stops(-EditColor.WarmthStops * warmth + EditColor.TintStops / 2 * tint),
-            ),
-            brilliance = values[1], highlights = values[2], shadows = values[3], contrast = values[4],
-            whites = values[5], blacks = values[6], vibrance = values[9], saturation = values[10],
-            mixer = FloatArray(ColorBand.entries.size * 3), curves = null, matrix = null,
-        )
+        var edit = PhotoEdit()
+        for (k in values.indices) edit = edit.with(Sliders[k], values[k])
+        return EditColor.params(edit)
     }
 
     /**
