@@ -190,6 +190,9 @@ fun ViewerScreen(
     onResize: (MediaItem) -> Unit = {},
     /** Developer Options → Photo Reminders: ⋯ offers Remind Me of This…; null hides it. */
     onRemind: ((MediaItem) -> Unit)? = null,
+    /** Copy Edit / Paste Edit in ⋯; null leaves them out. */
+    onCopyEdit: ((MediaItem) -> Unit)? = null,
+    onPasteEdit: ((MediaItem) -> Unit)? = null,
     /** Hidden's Share: encrypted items need a decrypted copy first. */
     onShareHidden: (MediaItem) -> Unit = {},
     /** Everyone Faces found, with cover photos: the details sheet shows who's in this one. */
@@ -963,6 +966,8 @@ fun ViewerScreen(
                     onSetWallpaper = onSetWallpaper,
                     onResize = onResize,
                     onRemind = onRemind,
+                    onCopyEdit = onCopyEdit,
+                    onPasteEdit = onPasteEdit,
                 ),
                 origin = TransformOrigin(1f, 0f),
                 modifier = Modifier
@@ -1088,8 +1093,11 @@ private fun viewerMenu(
     onSetWallpaper: (MediaItem) -> Unit,
     onResize: (MediaItem) -> Unit,
     onRemind: ((MediaItem) -> Unit)?,
+    onCopyEdit: ((MediaItem) -> Unit)?,
+    onPasteEdit: ((MediaItem) -> Unit)?,
 ): List<List<MenuItem>> {
     val photo = !item.isVideo
+    val editable = photo && com.subhashh.lumen.data.edit.PhotoEditSaver.canEdit(item)
     return listOfNotNull(
         // A person's photos: their own options first.
         notPerson?.let { (label, action) ->
@@ -1108,6 +1116,10 @@ private fun viewerMenu(
             if (photo) MenuItem(context.getString(R.string.viewer_resize_convert)) { onResize(item) } else null,
             if (MediaFiles.canRotate(item)) rotateMenu(context) { degrees -> onRotate(item, degrees) } else null,
         ),
+        listOfNotNull(
+            if (editable && com.subhashh.lumen.data.edit.EditRecipes.has(context, item)) onCopyEdit?.let { MenuItem(context.getString(R.string.editor_copy_edit)) { it(item) } } else null,
+            if (editable && com.subhashh.lumen.data.edit.EditRecipes.copied(context) != null) onPasteEdit?.let { MenuItem(context.getString(R.string.editor_paste_edit_ellipsis)) { it(item) } } else null,
+        ).ifEmpty { null },
         listOfNotNull(
             MenuItem(context.getString(R.string.viewer_slideshow)) { onSlideshow() },
             onRemind?.let { MenuItem(context.getString(R.string.reminder_menu)) { it(item) } },

@@ -270,12 +270,33 @@ object PhotoEditSaver {
                     return@withContext false
                 }
                 resolver.update(uri, ContentValues().apply { put(MediaStore.MediaColumns.IS_PENDING, 0) }, null, null)
+                // For Copy Edit on the copy later.
+                runCatching { EditRecipes.savedCopy(context, android.content.ContentUris.parseId(uri), edit) }
                 return@withContext true
             }
             false
         } finally {
             file.delete()
         }
+    }
+
+    /**
+     * Paste Edit: [colors] onto each of [items], keeping each one's own crop and turn (and
+     * starting from its kept original when it has one). As new copies, or over the photos when
+     * [replace] (the caller holds write access; formats that can't be replaced get a copy).
+     * Returns how many worked.
+     */
+    suspend fun paste(context: Context, items: List<MediaItem>, colors: PhotoEdit, replace: Boolean): Int {
+        var done = 0
+        for (item in items) {
+            if (!canEdit(item)) continue
+            val opening = withContext(Dispatchers.IO) { runCatching { EditOriginals.opening(context, item) }.getOrNull() }
+                ?: EditOriginals.Opening(item, PhotoEdit(), hasOriginal = false)
+            val edit = opening.edit.withColorsOf(colors)
+            val ok = if (replace && canReplace(item)) replace(context, item, edit, opening) else saveCopy(context, item, edit, opening.source)
+            if (ok) done++
+        }
+        return done
     }
 
     /**

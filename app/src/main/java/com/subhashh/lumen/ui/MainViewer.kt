@@ -178,6 +178,16 @@ internal fun BoxScope.MainViewer(
                 onEdit = { editItem = it },
                 onResize = { resizeRequest = listOf(it) },
                 onRemind = if (PhotoReminders.enabled(context)) { item -> remindRequest = listOf(item) } else null,
+                onCopyEdit = { item ->
+                    scope.launch {
+                        val recipe = kotlinx.coroutines.withContext(Dispatchers.IO) { com.subhashh.lumen.data.edit.EditRecipes.of(context, item) }
+                        if (recipe != null) {
+                            com.subhashh.lumen.data.edit.EditRecipes.copy(context, recipe)
+                            toast(context.getString(R.string.editor_edit_copied))
+                        }
+                    }
+                },
+                onPasteEdit = { pasteRequest = listOf(it) },
                 // Inside a folder album: make this photo its cover, like iOS's Make Key Photo.
                 onMakeCover = when {
                     CollectionKeys.isFolder(source) -> { item ->

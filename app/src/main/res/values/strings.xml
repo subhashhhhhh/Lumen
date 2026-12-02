@@ -1169,6 +1169,23 @@
     <string name="editor_filter_cinema">Cinema</string>
     <string name="editor_filter_golden">Golden</string>
     <string name="editor_filter_strength">Strength</string>
+    <string name="editor_save_preset">Save Preset</string>
+    <string name="editor_preset">Preset</string>
+    <string name="editor_delete_preset">Delete Preset</string>
+    <string name="editor_copy_edit">Copy Edit</string>
+    <string name="editor_paste_edit">Paste Edit</string>
+    <string name="editor_paste_edit_ellipsis">Paste Edit…</string>
+    <string name="editor_edit_copied">Edit copied</string>
+    <string name="main_paste">Paste</string>
+    <string name="main_pasting">Pasting…</string>
+    <plurals name="main_paste_edit_message">
+        <item quantity="one">The copied edit goes on this photo.</item>
+        <item quantity="other">The copied edit goes on these %d photos.</item>
+    </plurals>
+    <plurals name="main_pasted">
+        <item quantity="one">Edited %d photo</item>
+        <item quantity="other">Edited %d photos</item>
+    </plurals>
     <string name="editor_filter_fade">Fade</string>
     <string name="editor_filter_mono">Mono</string>
     <string name="editor_filter_noir">Noir</string>
