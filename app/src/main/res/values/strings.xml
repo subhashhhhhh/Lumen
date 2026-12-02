@@ -633,6 +633,9 @@
     <string name="storage_clear_thumbnails">Clear Thumbnails</string>
     <string name="storage_clear_thumbnails_detail">Grid thumbnails are made again as you scroll (%1$s).</string>
     <string name="storage_clear">Clear</string>
+    <string name="storage_part_edit_originals">Originals of Edited Photos</string>
+    <string name="storage_edit_originals">Remove Originals of Edits</string>
+    <string name="storage_edit_originals_about">Kept so photos saved over with an edit can be reverted. Without them, Revert isn\'t possible (%1$s).</string>
     <string name="settings_summary_permissions">What Lumen may use on this phone</string>
     <string name="settings_summary_backup">Save or bring back settings and favourites</string>
     <string name="settings_summary_about">Version, updates, language and licences</string>
@@ -1145,6 +1148,13 @@
     <string name="editor_sound_off">Sound Off</string>
     <string name="editor_discard">Discard Changes</string>
     <string name="editor_keep_editing">Keep Editing</string>
+    <string name="editor_undo">Undo</string>
+    <string name="editor_redo">Redo</string>
+    <string name="editor_revert">Revert</string>
+    <string name="editor_revert_to_original">Revert to Original</string>
+    <string name="editor_reverted">Reverted to the original</string>
+    <string name="editor_revert_failed">Couldn\'t revert</string>
+    <string name="editor_compare_original">Original</string>
     <string name="licenses_used_jxl">JPEG XL photos</string>
     <string name="licenses_used_avif">AVIF photos, on phones whose own decoder can\'t show them</string>
     <string name="licenses_used_androidx">UI, video playback, EXIF and the rest of the platform pieces</string>

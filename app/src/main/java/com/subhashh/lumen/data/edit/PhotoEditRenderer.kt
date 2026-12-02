@@ -207,10 +207,13 @@ object PhotoEditSaver {
         return (SingletonImageLoader.get(context).execute(request).image as? BitmapImage)?.bitmap
     }
 
-    /** A new photo next to [item] (or in Pictures/Edited), named after it. Returns whether it was saved. */
-    suspend fun saveCopy(context: Context, item: MediaItem, edit: PhotoEdit): Boolean = withContext(Dispatchers.IO + NonCancellable) {
+    /**
+     * A new photo next to [item] (or in Pictures/Edited), named after it, made from [source] (its
+     * kept original, when the edit was made from that). Returns whether it was saved.
+     */
+    suspend fun saveCopy(context: Context, item: MediaItem, edit: PhotoEdit, source: MediaItem = item): Boolean = withContext(Dispatchers.IO + NonCancellable) {
         val output = output(context, item)
-        val file = encode(context, item, edit, output) ?: return@withContext false
+        val file = encode(context, source, edit, output) ?: return@withContext false
         try {
             val name = "${item.name.substringBeforeLast('.', item.name)}_edited.${output.extension}"
             val resolver = context.contentResolver
@@ -253,9 +256,15 @@ object PhotoEditSaver {
      * full disk or Lumen being killed part-way leaves the original as it was. Once started, the
      * write finishes even if the editor closes.
      */
-    suspend fun replace(context: Context, item: MediaItem, edit: PhotoEdit): Boolean = withContext(Dispatchers.IO + NonCancellable) {
+    suspend fun replace(
+        context: Context,
+        item: MediaItem,
+        edit: PhotoEdit,
+        opening: EditOriginals.Opening = EditOriginals.Opening(item, PhotoEdit(), hasOriginal = false),
+    ): Boolean = withContext(Dispatchers.IO + NonCancellable) {
         if (!canReplace(item)) return@withContext false
-        val file = encode(context, item, edit, output(context, item)) ?: return@withContext false
+        // From the original when the edit was made from it: saving again never loses quality.
+        val file = encode(context, opening.source, edit, output(context, item)) ?: return@withContext false
         try {
             val written = runCatching {
                 SafeOverwrite.replace(context, SafeOverwrite.ContentTarget(context.contentResolver, item.uri), file) { original ->
@@ -266,10 +275,32 @@ object PhotoEditSaver {
             // MediaStore reads the new size and modified time, which also refreshes every cached
             // image. After a failure too: the file is back as it was, but rewritten.
             runCatching { MediaFiles.rescan(context, item) }
+            if (written.isSuccess) {
+                // The first save keeps the original, so this edit is from it too.
+                val fromOriginal = opening.fromOriginal || !opening.hasOriginal
+                val (modified, size) = MediaFiles.stat(context, item) ?: (null to null)
+                runCatching { EditOriginals.saved(context, item, edit, fromOriginal, modified, size) }
+                    .onFailure { android.util.Log.w("PhotoEditSaver", "Edit not kept for ${item.name}", it) }
+            }
             written.isSuccess
         } finally {
             file.delete()
         }
+    }
+
+    /**
+     * Puts [item]'s kept original back over it (Revert), then lets the original go. The caller
+     * must hold write access. Returns whether it worked; the photo is as it was if not.
+     */
+    suspend fun revert(context: Context, item: MediaItem): Boolean = withContext(Dispatchers.IO + NonCancellable) {
+        val original = EditOriginals.original(context, item) ?: return@withContext false
+        val written = runCatching {
+            SafeOverwrite.replace(context, SafeOverwrite.ContentTarget(context.contentResolver, item.uri), original)
+        }
+        written.exceptionOrNull()?.let { android.util.Log.e("PhotoEditSaver", "Revert failed for ${item.name}", it) }
+        runCatching { MediaFiles.rescan(context, item) }
+        if (written.isSuccess) EditOriginals.forget(context, item.id)
+        written.isSuccess
     }
 
     /** The edited picture as a finished file in Lumen's cache, EXIF included; null if it couldn't be made. */
