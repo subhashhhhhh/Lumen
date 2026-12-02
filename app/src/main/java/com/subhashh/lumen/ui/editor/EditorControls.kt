@@ -381,7 +381,12 @@ internal fun EditorSlider(
 private val ThumbRadius = 11.dp
 
 /** One row of a [EditorChoices] sheet. */
-internal class EditorChoice(val label: String, val color: Color = Color.White, val onClick: () -> Unit)
+internal class EditorChoice(val label: String, val color: Color = Color.White, val onClick: () -> Unit) {
+    /** Throws something away (drawn in red). */
+    val destructive: Boolean get() = color == Color(0xFFFF453A)
+    /** Cancel, Not Now: drawn dim. */
+    val dismissive: Boolean get() = color.alpha < 1f
+}
 
 /**
  * A short list of big buttons rising from the bottom over a dimmed editor: how to save, or whether
@@ -409,7 +414,15 @@ internal fun EditorChoices(choices: List<EditorChoice>?, onDismiss: () -> Unit) 
     ) {
         Box(Modifier.fillMaxSize(), contentAlignment = if (wide) Alignment.Center else Alignment.BottomCenter) {
             Column(
-                if (wide) {
+                if (Lumen.material && !wide) {
+                    // Material: a bottom sheet, its top corners rounded, over the navigation bar.
+                    Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp))
+                        .background(MaterialTheme.colorScheme.surfaceContainerLow)
+                        .navigationBarsPadding()
+                        .padding(start = 24.dp, end = 24.dp, bottom = 16.dp)
+                } else if (wide) {
                     Modifier
                         .width(360.dp)
                         .clip(RoundedCornerShape(if (Lumen.material) 28.dp else 22.dp))
@@ -420,6 +433,10 @@ internal fun EditorChoices(choices: List<EditorChoice>?, onDismiss: () -> Unit) 
                 },
                 verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
+                if (Lumen.material) {
+                    MaterialChoices(shown[0].orEmpty(), wide)
+                    return@Column
+                }
                 for (choice in shown[0].orEmpty()) {
                     Box(
                         Modifier
@@ -434,6 +451,34 @@ internal fun EditorChoices(choices: List<EditorChoice>?, onDismiss: () -> Unit) 
                     }
                 }
             }
+        }
+    }
+}
+
+/**
+ * The choices as Material buttons: a drag handle (phones), then the main choice filled, others
+ * tonal, a destructive one in the error colours, and Cancel or Not Now as a text button.
+ */
+@Composable
+private fun MaterialChoices(choices: List<EditorChoice>, wide: Boolean) {
+    val scheme = MaterialTheme.colorScheme
+    if (!wide) {
+        Box(Modifier.fillMaxWidth().padding(top = 12.dp, bottom = 12.dp), contentAlignment = Alignment.Center) {
+            Box(Modifier.size(width = 32.dp, height = 4.dp).clip(CircleShape).background(scheme.onSurfaceVariant.copy(alpha = 0.4f)))
+        }
+    }
+    val main = choices.firstOrNull { !it.dismissive && !it.destructive }
+    for (choice in choices) {
+        val modifier = Modifier.fillMaxWidth().height(56.dp)
+        val label: @Composable () -> Unit = { Text(choice.label, fontSize = 16.sp, fontWeight = FontWeight.Medium) }
+        when {
+            choice.destructive -> androidx.compose.material3.Button(
+                onClick = choice.onClick, modifier = modifier,
+                colors = androidx.compose.material3.ButtonDefaults.buttonColors(containerColor = scheme.errorContainer, contentColor = scheme.onErrorContainer),
+            ) { label() }
+            choice.dismissive -> androidx.compose.material3.TextButton(onClick = choice.onClick, modifier = modifier) { label() }
+            choice === main -> androidx.compose.material3.Button(onClick = choice.onClick, modifier = modifier) { label() }
+            else -> androidx.compose.material3.FilledTonalButton(onClick = choice.onClick, modifier = modifier) { label() }
         }
     }
 }
