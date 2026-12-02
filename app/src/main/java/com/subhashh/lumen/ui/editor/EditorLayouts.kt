@@ -1,6 +1,12 @@
 package com.subhashh.lumen.ui.editor
 
 import androidx.compose.foundation.background
+import androidx.compose.runtime.getValue
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -64,7 +70,7 @@ internal fun PhoneGlassEditor(ui: EditorUi, photo: @Composable (Modifier) -> Uni
     // The editor is always black: its glass is the dark kind whatever the app's theme.
     CompositionLocalProvider(LocalGlassColors provides DarkGlass) {
         val backdrop = rememberLayerBackdrop()
-        Box(Modifier.fillMaxSize()) {
+        CompositionLocalProvider(LocalEditorBackdrop provides backdrop) { Box(Modifier.fillMaxSize()) {
             Box(Modifier.fillMaxSize().layerBackdrop(backdrop).background(Color.Black))
             Column(Modifier.fillMaxSize().navigationBarsPadding()) {
                 Row(
@@ -96,7 +102,7 @@ internal fun PhoneGlassEditor(ui: EditorUi, photo: @Composable (Modifier) -> Uni
                 PhoneGlassTool(ui, backdrop)
                 GlassToolBar(ui, backdrop)
             }
-        }
+        } }
     }
 }
 
@@ -106,7 +112,7 @@ private fun PhoneGlassTool(ui: EditorUi, backdrop: Backdrop) {
     Column(Modifier.fillMaxWidth().padding(top = 8.dp), horizontalAlignment = Alignment.CenterHorizontally) {
         when (ui.tool) {
             EditorTool.Crop -> Box(Modifier.height(132.dp), contentAlignment = Alignment.Center) { CropControls(ui) }
-            EditorTool.Looks -> Box(Modifier.height(132.dp), contentAlignment = Alignment.Center) { FilterPanel(ui.bitmap, ui.edit) { ui.change(it, false) } }
+            EditorTool.Filters -> Box(Modifier.height(132.dp), contentAlignment = Alignment.Center) { FilterPanel(ui.bitmap, ui.edit) { ui.change(it, false) } }
             EditorTool.Curves -> {
                 ChipRow {
                     for (channel in CurveChannel.entries) {
@@ -133,35 +139,51 @@ private fun PhoneGlassTool(ui: EditorUi, backdrop: Backdrop) {
     }
 }
 
-/** The glass capsule of tools along the bottom; the chosen one on a light pill in the accent. */
+/**
+ * The glass capsule of tools along the bottom: every tool at once, evenly spaced (nothing
+ * scrolls or gets cut off), and a lighter pill that slides to the chosen one on a spring.
+ */
 @Composable
 private fun GlassToolBar(ui: EditorUi, backdrop: Backdrop) {
-    Row(
+    val tools = EditorTool.entries
+    BoxWithConstraints(
         Modifier
             .padding(horizontal = 16.dp, vertical = 12.dp)
             .fillMaxWidth()
             .height(64.dp)
             .glass(backdrop, RoundedCornerShape(32.dp))
-            .horizontalScroll(rememberScrollState())
-            .padding(horizontal = 4.dp),
-        verticalAlignment = Alignment.CenterVertically,
+            .padding(4.dp),
     ) {
-        for (tool in EditorTool.entries) {
-            val chosen = tool == ui.tool
-            val tint = if (chosen) EditorAccent else Color.White.copy(alpha = 0.85f)
-            Column(
-                Modifier
-                    .width(62.dp)
-                    .height(56.dp)
-                    .clip(RoundedCornerShape(28.dp))
-                    .background(if (chosen) Color.White.copy(alpha = 0.16f) else Color.Transparent)
-                    .pressable({ ui.onTool(tool) }, shape = RoundedCornerShape(28.dp))
-                    .semantics { role = Role.Tab },
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.Center,
-            ) {
-                Icon(tool.icon, null, tint = tint, modifier = Modifier.size(24.dp))
-                Text(stringResource(tool.label), color = tint, fontSize = 10.sp, fontWeight = FontWeight.Medium, maxLines = 1)
+        val slot = maxWidth / tools.size
+        val pillAt by animateDpAsState(
+            slot * tools.indexOf(ui.tool),
+            spring(dampingRatio = 0.8f, stiffness = 380f),
+            label = "editorToolPill",
+        )
+        Box(
+            Modifier
+                .offset(x = pillAt)
+                .width(slot)
+                .fillMaxHeight()
+                .clip(RoundedCornerShape(28.dp))
+                .background(Color.White.copy(alpha = 0.16f)),
+        )
+        Row(Modifier.fillMaxSize(), verticalAlignment = Alignment.CenterVertically) {
+            for (tool in tools) {
+                val chosen = tool == ui.tool
+                val tint by animateColorAsState(if (chosen) EditorAccent else Color.White.copy(alpha = 0.85f), label = "editorToolTint")
+                Column(
+                    Modifier
+                        .weight(1f)
+                        .fillMaxHeight()
+                        .pressable({ ui.onTool(tool) }, pressedScale = 0.9f, shape = RoundedCornerShape(28.dp))
+                        .semantics { role = Role.Tab },
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.Center,
+                ) {
+                    Icon(tool.icon, null, tint = tint, modifier = Modifier.size(22.dp))
+                    Text(stringResource(tool.label), color = tint, fontSize = 10.sp, fontWeight = FontWeight.Medium, maxLines = 1)
+                }
             }
         }
     }
@@ -173,7 +195,7 @@ private fun GlassToolBar(ui: EditorUi, backdrop: Backdrop) {
 internal fun WideGlassEditor(ui: EditorUi, photo: @Composable (Modifier) -> Unit) {
     CompositionLocalProvider(LocalGlassColors provides DarkGlass) {
         val backdrop = rememberLayerBackdrop()
-        Box(Modifier.fillMaxSize()) {
+        CompositionLocalProvider(LocalEditorBackdrop provides backdrop) { Box(Modifier.fillMaxSize()) {
             Box(Modifier.fillMaxSize().layerBackdrop(backdrop).background(Color.Black))
             Row(Modifier.fillMaxSize()) {
                 Box(Modifier.weight(1f).fillMaxHeight()) {
@@ -215,7 +237,7 @@ internal fun WideGlassEditor(ui: EditorUi, photo: @Composable (Modifier) -> Unit
                             ) { Icon(tool.icon, null, tint = if (chosen) EditorAccent else Color.White.copy(alpha = 0.8f), modifier = Modifier.size(22.dp)) }
                         }
                     }
-                    if (ui.tool != EditorTool.Crop && ui.tool != EditorTool.Looks) {
+                    if (ui.tool != EditorTool.Crop && ui.tool != EditorTool.Filters) {
                         Histogram(ui.histogram, Modifier.fillMaxWidth().height(92.dp))
                     }
                     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
@@ -239,7 +261,7 @@ internal fun WideGlassEditor(ui: EditorUi, photo: @Composable (Modifier) -> Unit
                     WideToolContent(ui, Modifier.weight(1f))
                 }
             }
-        }
+        } }
     }
 }
 
@@ -284,7 +306,7 @@ internal fun PhoneMaterialEditor(ui: EditorUi, photo: @Composable (Modifier) -> 
 private fun MaterialPhoneTool(ui: EditorUi) {
     when (ui.tool) {
         EditorTool.Crop -> CropControls(ui)
-        EditorTool.Looks -> FilterPanel(ui.bitmap, ui.edit) { ui.change(it, false) }
+        EditorTool.Filters -> FilterPanel(ui.bitmap, ui.edit) { ui.change(it, false) }
         EditorTool.Curves -> {
             SegmentedRow(CurveChannel.entries, ui.curveChannel, { stringResource(curveLabel(it)) }, ui.onCurveChannel, Modifier.padding(horizontal = 16.dp))
             CurveBox(ui)
@@ -482,7 +504,7 @@ private fun WideToolContent(ui: EditorUi, modifier: Modifier = Modifier) {
     Column(modifier.fillMaxWidth().verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(18.dp)) {
         when (ui.tool) {
             EditorTool.Crop -> CropControls(ui)
-            EditorTool.Looks -> FilterPanel(ui.bitmap, ui.edit) { ui.change(it, false) }
+            EditorTool.Filters -> FilterPanel(ui.bitmap, ui.edit) { ui.change(it, false) }
             EditorTool.Curves -> {
                 if (com.subhashh.lumen.ui.theme.Lumen.material) {
                     SegmentedRow(CurveChannel.entries, ui.curveChannel, { stringResource(curveLabel(it)) }, ui.onCurveChannel)
@@ -493,13 +515,7 @@ private fun WideToolContent(ui: EditorUi, modifier: Modifier = Modifier) {
                         }
                     }
                 }
-                CurveEditor(
-                    points = ui.edit.curve(ui.curveChannel),
-                    color = curveColor(ui.curveChannel),
-                    histogram = ui.histogram,
-                    onChange = { points, continuous -> ui.change(ui.edit.with(ui.curveChannel, points), continuous) },
-                    modifier = Modifier.fillMaxWidth().height(300.dp),
-                )
+                CurveBox(ui, height = 300.dp, side = 0.dp)
             }
             else -> {
                 for (adjustment in ui.tool.adjustments) {
@@ -540,13 +556,17 @@ private fun MixerChips(ui: EditorUi) {
 
 /** The curve editor for the open channel, at the phone's size. */
 @Composable
-private fun CurveBox(ui: EditorUi, modifier: Modifier = Modifier) {
+private fun CurveBox(ui: EditorUi, modifier: Modifier = Modifier, height: androidx.compose.ui.unit.Dp = CurveHeight, side: androidx.compose.ui.unit.Dp = 20.dp) {
+    // Liquid Glass: the curve on a glass panel instead of its own dark box.
+    val backdrop = LocalEditorBackdrop.current?.takeIf { !com.subhashh.lumen.ui.theme.Lumen.material }
     CurveEditor(
         points = ui.edit.curve(ui.curveChannel),
         color = curveColor(ui.curveChannel),
         histogram = ui.histogram,
         onChange = { points, continuous -> ui.change(ui.edit.with(ui.curveChannel, points), continuous) },
-        modifier = modifier.fillMaxWidth().height(CurveHeight).padding(horizontal = 20.dp),
+        framed = backdrop == null,
+        modifier = modifier.fillMaxWidth().height(height).padding(horizontal = side)
+            .then(if (backdrop != null) Modifier.glass(backdrop, RoundedCornerShape(16.dp)) else Modifier),
     )
 }
 

@@ -75,6 +75,8 @@ internal fun CurveEditor(
     histogram: IntArray?,
     onChange: (List<CurvePoint>, Boolean) -> Unit,
     modifier: Modifier = Modifier,
+    /** Its own dark box and outline; off where it sits on glass. */
+    framed: Boolean = true,
 ) {
     val current by rememberUpdatedState(points)
     val currentOnChange by rememberUpdatedState(onChange)
@@ -140,7 +142,7 @@ internal fun CurveEditor(
     ) {
         val w = size.width
         val h = size.height
-        drawRoundRect(Color(0xFF111318), cornerRadius = CornerRadius(16.dp.toPx()))
+        if (framed) drawRoundRect(Color(0xFF111318), cornerRadius = CornerRadius(16.dp.toPx()))
         bars?.let { b ->
             val path = Path().apply {
                 moveTo(0f, h)
@@ -169,7 +171,7 @@ internal fun CurveEditor(
             drawCircle(Color.Black, 8.dp.toPx(), c)
             drawCircle(color, 6.dp.toPx(), c)
         }
-        drawRoundRect(Color.White.copy(alpha = 0.2f), size = Size(w, h), cornerRadius = CornerRadius(16.dp.toPx()), style = Stroke(1.dp.toPx()))
+        if (framed) drawRoundRect(Color.White.copy(alpha = 0.2f), size = Size(w, h), cornerRadius = CornerRadius(16.dp.toPx()), style = Stroke(1.dp.toPx()))
     }
 }
 

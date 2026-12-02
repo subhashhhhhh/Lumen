@@ -1,5 +1,6 @@
 package com.subhashh.lumen.ui.editor
 
+import com.subhashh.lumen.ui.components.glass
 import androidx.compose.material3.MaterialTheme
 import com.subhashh.lumen.ui.theme.Lumen
 import com.subhashh.lumen.ui.components.isWideWindow
@@ -567,6 +568,25 @@ internal fun CropPanel(
                 EditorChip(shapeLabel(option, tall), selected = option == shape, onClick = { onShape(option) })
             }
         }
+        if (LocalEditorBackdrop.current != null && !Lumen.material) {
+            // Liquid Glass: Straighten on the same ruler as the other sliders, its angle above it.
+            Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
+                Text(
+                    stringResource(R.string.editor_degrees, edit.straighten.roundToInt()),
+                    color = if (edit.straighten == 0f) Color.White.copy(alpha = 0.6f) else EditorAccent,
+                    fontSize = 15.sp,
+                    fontWeight = androidx.compose.ui.text.font.FontWeight.Medium,
+                )
+                Ruler(
+                    value = edit.straighten,
+                    min = -PhotoEdit.MaxStraighten,
+                    max = PhotoEdit.MaxStraighten,
+                    onChange = { onSlide(edit.copy(straighten = it)) },
+                    modifier = Modifier.padding(horizontal = 16.dp),
+                )
+            }
+            return@Column
+        }
         Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp), verticalAlignment = Alignment.CenterVertically) {
             EditorSlider(
                 value = edit.straighten,
@@ -632,8 +652,11 @@ internal fun FilterPanel(bitmap: Bitmap, edit: PhotoEdit, onEdit: (PhotoEdit) ->
                 val look = remember(edit, filter) { edit.copy(filter = filter) }
                 val paint = remember(look.adjustments, filter) { PhotoEditRenderer.paint(look) }
                 val accent = EditorAccent
+                // Liquid Glass: each look in a glass frame.
+                val glassFrame = LocalEditorBackdrop.current?.takeIf { !Lumen.material }
                 Canvas(
                     Modifier
+                        .then(if (glassFrame != null) Modifier.glass(glassFrame, RoundedCornerShape(14.dp)).padding(4.dp) else Modifier)
                         .size(68.dp)
                         .clip(RoundedCornerShape(10.dp))
                         .background(Color(0xFF1C1C1E)),
