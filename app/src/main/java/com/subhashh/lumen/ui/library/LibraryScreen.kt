@@ -507,7 +507,7 @@ internal fun Thumbnail(
             if (material && showDuration && item.isVideo) {
                 // Material: the length and a play mark at the top right, as Android galleries show videos.
                 Row(Modifier.align(Alignment.TopEnd).padding(6.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Text(formatDuration(item.durationMs), style = OverlayText)
+                    if (item.durationMs > 0) Text(formatDuration(item.durationMs), style = OverlayText)
                     Icon(
                         LumenIcons.Play,
                         contentDescription = null,
@@ -515,7 +515,7 @@ internal fun Thumbnail(
                         modifier = Modifier.padding(start = 3.dp).size(16.dp).shadow(3.dp, CircleShape, clip = false),
                     )
                 }
-            } else if (showDuration && (item.isVideo || item.mimeType == "image/gif" || item.isRaw)) {
+            } else if (showDuration && ((item.isVideo && item.durationMs > 0) || item.mimeType == "image/gif" || item.isRaw)) {
                 Text(
                     // GIFs move and RAW files are special; say so, as iOS does.
                     text = when {

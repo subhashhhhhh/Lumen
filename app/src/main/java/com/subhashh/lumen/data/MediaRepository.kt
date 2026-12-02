@@ -11,6 +11,11 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
 class MediaRepository(private val context: Context) {
+    private companion object {
+        /** [missingDuration]'s answers: id → (modified, length in ms). */
+        val DurationCache = java.util.concurrent.ConcurrentHashMap<Long, Pair<Long, Long>>()
+    }
+
 
     /** All photos and videos, oldest first — grids show the newest at the bottom, like iOS Photos. */
     suspend fun loadLibrary(): List<MediaItem> = query(trashed = false)
@@ -99,7 +104,8 @@ class MediaRepository(private val context: Context) {
                         modifiedSec = cursor.getLong(modifiedCol),
                         addedSec = cursor.getLong(addedCol),
                     ),
-                    durationMs = cursor.getLong(durationCol),
+                    durationMs = cursor.getLong(durationCol).takeIf { it > 0 || !isVideo }
+                        ?: missingDuration(id, cursor.getLong(modifiedCol)),
                     isFavorite = cursor.getInt(favoriteCol) == 1,
                     relativePath = cursor.getString(pathCol).orEmpty(),
                     bucketId = cursor.getLong(bucketIdCol),
@@ -115,6 +121,30 @@ class MediaRepository(private val context: Context) {
         }
         items.sortWith(compareBy<MediaItem> { it.takenAt }.thenBy { it.id })
         items
+    }
+
+    /**
+     * A video's length from its tracks, for the videos MediaStore says last 0 ms (fragmented MP4s,
+     * some screen recordings). Remembered per file version, so each is read once per run.
+     */
+    private fun missingDuration(id: Long, modifiedSec: Long): Long {
+        DurationCache[id]?.let { (modified, ms) -> if (modified == modifiedSec) return ms }
+        val ms = runCatching {
+            val extractor = android.media.MediaExtractor()
+            try {
+                extractor.setDataSource(context, ContentUris.withAppendedId(MediaStore.Video.Media.EXTERNAL_CONTENT_URI, id), null)
+                (0 until extractor.trackCount).maxOfOrNull { i ->
+                    val format = extractor.getTrackFormat(i)
+                    if (format.containsKey(MediaFormat.KEY_DURATION)) format.getLong(MediaFormat.KEY_DURATION) / 1000 else 0L
+                } ?: 0L
+            } finally {
+                extractor.release()
+            }
+        }.getOrDefault(0L).takeIf { it > 0 }
+            ?: FragmentedMp4.durationMs(context, ContentUris.withAppendedId(MediaStore.Video.Media.EXTERNAL_CONTENT_URI, id))
+            ?: 0L
+        DurationCache[id] = modifiedSec to ms
+        return ms
     }
 
     /**

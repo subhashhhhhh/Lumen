@@ -1526,7 +1526,7 @@ private fun rememberViewerPlayer(current: MediaItem?): Player? {
             val prefs = LumenPrefs(context)
             val active = p ?: ExoPlayer.Builder(context)
                 // Vault videos decrypt as they play; everything else reads as usual.
-                .setMediaSourceFactory(DefaultMediaSourceFactory(VaultDataSource.Factory(context)))
+                .setMediaSourceFactory(DefaultMediaSourceFactory(VaultDataSource.Factory(context), SeekableFragmentsFactory(context)))
                 .build()
                 .also {
                     player = it
