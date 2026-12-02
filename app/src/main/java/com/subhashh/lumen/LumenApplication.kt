@@ -35,6 +35,9 @@ class LumenApplication : Application(), SingletonImageLoader.Factory {
         // A restore staged before the restart goes in now, before any database is opened.
         val restoredFavorites = com.subhashh.lumen.data.backup.RestoreStaging.apply(this)
         AppLock.install(this)
+        // A photo whose edit or rotation was cut off part-way (Lumen killed, phone off) gets its
+        // old contents back. Off the main thread: it may write a file.
+        Thread({ com.subhashh.lumen.data.edit.SafeOverwrite.recover(this) }, "SafeOverwrite").start()
         val prefs = LumenPrefs(this)
         if (restoredFavorites.isNotEmpty()) prefs.pendingFavorites = restoredFavorites
         if (!prefs.aiMoved) {

@@ -57,9 +57,24 @@ data class VideoEdit(
 
     fun rotatedLeft(): VideoEdit = copy(quarterTurns = (quarterTurns + 3) % 4)
 
+    /** The edit as one line of text, kept when Android recreates the screen; [decode] reads it back. */
+    fun encode(): String = listOf("1", startMs.toString(), endMs?.toString().orEmpty(), if (muted) "1" else "0", quarterTurns.toString()).joinToString("|")
+
     companion object {
         /** The shortest clip the trim handles allow. */
         const val MinLengthMs = 500L
+
+        /** An edit from [encode]; null if [text] isn't one. */
+        fun decode(text: String): VideoEdit? = runCatching {
+            val parts = text.split("|")
+            if (parts.size != 5 || parts[0] != "1") return null
+            VideoEdit(
+                startMs = parts[1].toLong().coerceAtLeast(0L),
+                endMs = parts[2].takeIf { it.isNotEmpty() }?.toLong(),
+                muted = parts[3] == "1",
+                quarterTurns = parts[4].toInt().mod(4),
+            )
+        }.getOrNull()
     }
 }
 

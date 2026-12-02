@@ -15,7 +15,7 @@ import android.net.Uri
 import android.os.Environment
 import android.provider.MediaStore
 import androidx.exifinterface.media.ExifInterface
-import java.io.ByteArrayOutputStream
+import com.subhashh.lumen.data.edit.SafeOverwrite
 import java.io.File
 import java.nio.ByteBuffer
 import kotlin.coroutines.resume
@@ -129,7 +129,8 @@ object MediaFiles {
 
     /** Turns each item [degrees] clockwise (90, 180 or 270). */
     suspend fun rotate(context: Context, items: List<MediaItem>, degrees: Int): FileResult =
-        withContext(Dispatchers.IO) {
+        // Not cancelled half-way when the screen goes: each file is written over in one go.
+        withContext(Dispatchers.IO + kotlinx.coroutines.NonCancellable) {
             var done = 0
             var failed = 0
             for (item in items) {
@@ -184,15 +185,19 @@ object MediaFiles {
         val rotated = Bitmap.createBitmap(
             source, 0, 0, source.width, source.height, Matrix().apply { postRotate(degrees.toFloat()) }, true,
         )
-        // Encode fully before touching the file, so a failure can't leave it truncated.
-        val bytes = ByteArrayOutputStream().use { out ->
-            val format = if (item.mimeType == "image/png") Bitmap.CompressFormat.PNG else Bitmap.CompressFormat.WEBP_LOSSLESS
-            check(rotated.compress(format, 100, out))
-            out.toByteArray()
+        // Encode fully before touching the file; then write it over safely (see SafeOverwrite).
+        val temp = File.createTempFile("rotate", ".img", context.cacheDir)
+        try {
+            temp.outputStream().use { out ->
+                val format = if (item.mimeType == "image/png") Bitmap.CompressFormat.PNG else Bitmap.CompressFormat.WEBP_LOSSLESS
+                check(rotated.compress(format, 100, out))
+            }
+            source.recycle()
+            rotated.recycle()
+            SafeOverwrite.replace(context, SafeOverwrite.ContentTarget(resolver, item.uri), temp)
+        } finally {
+            temp.delete()
         }
-        resolver.openOutputStream(item.uri, "rwt").use { checkNotNull(it) { "Couldn't write ${item.name}" }.write(bytes) }
-        source.recycle()
-        rotated.recycle()
     }
 
     /**
@@ -237,7 +242,7 @@ object MediaFiles {
             muxer.stop()
             muxer.release()
             extractor.release()
-            resolver.openOutputStream(item.uri, "rwt").use { out -> temp.inputStream().use { it.copyTo(checkNotNull(out) { "Couldn't write ${item.name}" }) } }
+            SafeOverwrite.replace(context, SafeOverwrite.ContentTarget(resolver, item.uri), temp)
         } finally {
             temp.delete()
         }

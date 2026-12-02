@@ -91,8 +91,41 @@ data class PhotoEdit(
         return matrix
     }
 
+    /**
+     * The edit as one line of text, for keeping it when Android recreates the screen (dark mode
+     * switched, font size changed). [decode] reads it back.
+     */
+    fun encode(): String = listOf(
+        "1",
+        quarterTurns.toString(),
+        if (flipped) "1" else "0",
+        straighten.toString(),
+        listOf(crop.left, crop.top, crop.right, crop.bottom).joinToString(","),
+        filter.name,
+        adjustments.entries.joinToString(",") { (adjustment, value) -> "${adjustment.name}=$value" },
+    ).joinToString("|")
+
     companion object {
         const val MaxStraighten = 45f
+
+        /** An edit from [encode]; null if [text] isn't one (from a newer or older version). */
+        fun decode(text: String): PhotoEdit? = runCatching {
+            val parts = text.split("|")
+            if (parts.size != 7 || parts[0] != "1") return null
+            val crop = parts[4].split(",").map { it.toFloat() }
+            PhotoEdit(
+                quarterTurns = parts[1].toInt().mod(4),
+                flipped = parts[2] == "1",
+                straighten = parts[3].toFloat().coerceIn(-MaxStraighten, MaxStraighten),
+                crop = CropRect(crop[0], crop[1], crop[2], crop[3]),
+                adjustments = if (parts[6].isEmpty()) emptyMap() else parts[6].split(",").associate { entry ->
+                    val (name, value) = entry.split("=")
+                    val adjustment = Adjustment.valueOf(name)
+                    adjustment to value.toFloat().coerceIn(adjustment.min, 1f)
+                },
+                filter = PhotoFilter.valueOf(parts[5]),
+            )
+        }.getOrNull()
 
         private val Identity = floatArrayOf(
             1f, 0f, 0f, 0f, 0f,

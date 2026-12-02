@@ -34,6 +34,11 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.saveable.Saver
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -87,7 +92,8 @@ fun VideoEditorScreen(
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
-    var edit by remember { mutableStateOf(VideoEdit()) }
+    // Kept when Android recreates the screen (dark mode switched, font size or language changed).
+    var edit by rememberSaveable(stateSaver = VideoEditStateSaver) { mutableStateOf(VideoEdit()) }
     var choices by remember { mutableStateOf<List<EditorChoice>?>(null) }
     var export by remember { mutableStateOf<Job?>(null) }
     var progress by remember { mutableFloatStateOf(0f) }
@@ -99,6 +105,13 @@ fun VideoEditorScreen(
         }
     }
     DisposableEffect(player) { onDispose { player.release() } }
+    // Stops when Lumen goes to the background (Home, another app), as the viewer does.
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
+    DisposableEffect(lifecycle, player) {
+        val observer = LifecycleEventObserver { _, event -> if (event == Lifecycle.Event.ON_STOP) player.pause() }
+        lifecycle.addObserver(observer)
+        onDispose { lifecycle.removeObserver(observer) }
+    }
 
     // MediaStore's length until the player knows better (it can be missing or wrong there).
     var durationMs by remember { mutableLongStateOf(item.durationMs) }
@@ -386,6 +399,8 @@ private fun clock(ms: Long, durationMs: Long): String {
         else -> "%d:%02d".format(minutes, seconds)
     }
 }
+
+private val VideoEditStateSaver = Saver<VideoEdit, String>(save = { it.encode() }, restore = { VideoEdit.decode(it) })
 
 private const val FrameCount = 10
 private const val FrameSide = 160

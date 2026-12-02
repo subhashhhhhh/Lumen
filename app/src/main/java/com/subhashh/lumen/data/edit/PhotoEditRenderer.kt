@@ -6,12 +6,14 @@ import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.ColorMatrixColorFilter
+import android.graphics.Gainmap
 import android.graphics.Matrix
 import android.graphics.Paint
 import android.graphics.RadialGradient
 import android.graphics.Shader
 import android.os.Build
 import android.provider.MediaStore
+import androidx.annotation.RequiresApi
 import androidx.exifinterface.media.ExifInterface
 import coil3.BitmapImage
 import coil3.SingletonImageLoader
@@ -25,10 +27,12 @@ import com.subhashh.lumen.data.MediaFiles
 import com.subhashh.lumen.data.MediaItem
 import com.subhashh.lumen.data.vault.Vault
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.withContext
 import java.io.File
 import kotlin.math.hypot
 import kotlin.math.max
+import kotlin.math.roundToInt
 
 /** Draws a [PhotoEdit]. The editor's preview and the saved file both come from [draw]. */
 object PhotoEditRenderer {
@@ -84,27 +88,83 @@ object PhotoEditRenderer {
         canvas.restore()
     }
 
-    /** [source] with [edit] applied, cropped, at the source's own sharpness. */
+    /**
+     * [source] with [edit] applied, cropped, at the source's own sharpness. An Ultra HDR photo's
+     * gain map is cropped and turned the same way, so the saved JPEG stays Ultra HDR.
+     */
     fun render(source: Bitmap, edit: PhotoEdit): Bitmap {
         val (width, height) = edit.outputSize(source.width, source.height)
         val out = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
         draw(Canvas(out), source, edit, edit.crop, width.toFloat(), height.toFloat(), paint(edit), finished = true)
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE && source.hasGainmap()) {
+            // Without it the photo is saved as plain SDR, as before.
+            runCatching { editedGainmap(source, edit, width, height) }.getOrNull()?.let { out.gainmap = it }
+        }
         return out
+    }
+
+    /**
+     * [source]'s gain map with [edit]'s crop, turns, flip and straightening, at the gain map's own
+     * scale for a picture [width] by [height]. Colours aren't touched: the gain map says how much
+     * brighter each part gets on an HDR screen, which the colour sliders don't change.
+     */
+    @RequiresApi(Build.VERSION_CODES.UPSIDE_DOWN_CAKE)
+    private fun editedGainmap(source: Bitmap, edit: PhotoEdit, width: Int, height: Int): Gainmap? {
+        val original = source.gainmap ?: return null
+        val contents = original.gainmapContents
+        // Single-channel gain maps (ALPHA_8) can't be drawn through a Canvas as they are: as a
+        // grey ARGB picture, all three channels carry the same gain, which means the same.
+        val drawable = if (contents.config == Bitmap.Config.ALPHA_8) greyFromAlpha(contents) else contents
+        val scale = contents.width.toFloat() / source.width
+        val mapWidth = max(1, (width * scale).roundToInt())
+        val mapHeight = max(1, (height * scale).roundToInt())
+        val mapped = Bitmap.createBitmap(mapWidth, mapHeight, Bitmap.Config.ARGB_8888)
+        draw(
+            Canvas(mapped), drawable, edit, edit.crop, mapWidth.toFloat(), mapHeight.toFloat(),
+            Paint(Paint.FILTER_BITMAP_FLAG), finished = false,
+        )
+        if (drawable !== contents) drawable.recycle()
+        return Gainmap(mapped).apply {
+            original.ratioMin.let { setRatioMin(it[0], it[1], it[2]) }
+            original.ratioMax.let { setRatioMax(it[0], it[1], it[2]) }
+            original.gamma.let { setGamma(it[0], it[1], it[2]) }
+            original.epsilonSdr.let { setEpsilonSdr(it[0], it[1], it[2]) }
+            original.epsilonHdr.let { setEpsilonHdr(it[0], it[1], it[2]) }
+            displayRatioForFullHdr = original.displayRatioForFullHdr
+            minDisplayRatioForHdrTransition = original.minDisplayRatioForHdrTransition
+        }
+    }
+
+    private fun greyFromAlpha(alpha: Bitmap): Bitmap {
+        val bytes = java.nio.ByteBuffer.allocate(alpha.rowBytes * alpha.height)
+        alpha.copyPixelsToBuffer(bytes)
+        val pixels = IntArray(alpha.width * alpha.height)
+        val array = bytes.array()
+        for (y in 0 until alpha.height) {
+            for (x in 0 until alpha.width) {
+                val v = array[y * alpha.rowBytes + x].toInt() and 0xFF
+                pixels[y * alpha.width + x] = (0xFF shl 24) or (v shl 16) or (v shl 8) or v
+            }
+        }
+        return Bitmap.createBitmap(pixels, alpha.width, alpha.height, Bitmap.Config.ARGB_8888)
     }
 }
 
 /** Saves an edited photo: as a new file beside the original, or over it. */
 object PhotoEditSaver {
 
-    private data class Output(val mime: String, val extension: String, val format: Bitmap.CompressFormat)
+    private data class Output(val mime: String, val extension: String, val format: Bitmap.CompressFormat, val quality: Int = Quality)
 
-    @Suppress("DEPRECATION")
-    private fun output(item: MediaItem): Output = when (item.mimeType) {
-        "image/png" -> Output("image/png", "png", Bitmap.CompressFormat.PNG)
-        "image/webp" -> Output(
-            "image/webp", "webp",
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) Bitmap.CompressFormat.WEBP_LOSSY else Bitmap.CompressFormat.WEBP,
-        )
+    /** The original's own format where Android can write it; a lossless original stays lossless. */
+    private fun output(context: Context, item: MediaItem): Output = when (item.mimeType) {
+        "image/png" -> Output("image/png", "png", Bitmap.CompressFormat.PNG, 100)
+        "image/webp" -> {
+            val lossless = runCatching {
+                context.contentResolver.openInputStream(item.uri)?.use(EditFormats::isLosslessWebp)
+            }.getOrNull() == true
+            if (lossless) Output("image/webp", "webp", Bitmap.CompressFormat.WEBP_LOSSLESS, 100)
+            else Output("image/webp", "webp", Bitmap.CompressFormat.WEBP_LOSSY)
+        }
         // Everything Android can't write (HEIC, AVIF, JPEG XL, RAW…) is saved as JPEG.
         else -> Output("image/jpeg", "jpg", Bitmap.CompressFormat.JPEG)
     }
@@ -136,8 +196,8 @@ object PhotoEditSaver {
     }
 
     /** A new photo next to [item] (or in Pictures/Edited), named after it. Returns whether it was saved. */
-    suspend fun saveCopy(context: Context, item: MediaItem, edit: PhotoEdit): Boolean = withContext(Dispatchers.IO) {
-        val output = output(item)
+    suspend fun saveCopy(context: Context, item: MediaItem, edit: PhotoEdit): Boolean = withContext(Dispatchers.IO + NonCancellable) {
+        val output = output(context, item)
         val file = encode(context, item, edit, output) ?: return@withContext false
         try {
             val name = "${item.name.substringBeforeLast('.', item.name)}_edited.${output.extension}"
@@ -174,21 +234,27 @@ object PhotoEditSaver {
     }
 
     /**
-     * Writes the edit over [item]'s own file. The caller must hold write access to it. The new
-     * picture is fully made first, so a failure part-way leaves the original as it was.
+     * Writes the edit over [item]'s own file. The caller must hold write access to it.
+     *
+     * The new picture is fully made first. The original is then kept in Lumen's storage (the first
+     * time only: see [EditOriginals]) and written over through [SafeOverwrite], so a failure, a
+     * full disk or Lumen being killed part-way leaves the original as it was. Once started, the
+     * write finishes even if the editor closes.
      */
-    suspend fun replace(context: Context, item: MediaItem, edit: PhotoEdit): Boolean = withContext(Dispatchers.IO) {
+    suspend fun replace(context: Context, item: MediaItem, edit: PhotoEdit): Boolean = withContext(Dispatchers.IO + NonCancellable) {
         if (!canReplace(item)) return@withContext false
-        val file = encode(context, item, edit, output(item)) ?: return@withContext false
+        val file = encode(context, item, edit, output(context, item)) ?: return@withContext false
         try {
-            runCatching {
-                context.contentResolver.openOutputStream(item.uri, "rwt").use { out ->
-                    checkNotNull(out) { "Couldn't write ${item.name}" }
-                    file.inputStream().use { it.copyTo(out) }
+            val written = runCatching {
+                SafeOverwrite.replace(context, SafeOverwrite.ContentTarget(context.contentResolver, item.uri), file) { original ->
+                    EditOriginals.keep(context, item, original)
                 }
-                // MediaStore reads the new size and modified time, which also refreshes every cached image.
-                MediaFiles.rescan(context, item)
-            }.isSuccess
+            }
+            written.exceptionOrNull()?.let { android.util.Log.e("PhotoEditSaver", "Replace failed for ${item.name}", it) }
+            // MediaStore reads the new size and modified time, which also refreshes every cached
+            // image. After a failure too: the file is back as it was, but rewritten.
+            runCatching { MediaFiles.rescan(context, item) }
+            written.isSuccess
         } finally {
             file.delete()
         }
@@ -201,23 +267,34 @@ object PhotoEditSaver {
         val ok = runCatching {
             val edited = PhotoEditRenderer.render(source, edit)
             source.recycle()
-            file.outputStream().use { check(edited.compress(output.format, Quality, it)) }
+            file.outputStream().use { check(edited.compress(output.format, output.quality, it)) }
             val width = edited.width
             val height = edited.height
+            val ultraHdr = Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE && edited.hasGainmap() &&
+                output.format == Bitmap.CompressFormat.JPEG
             edited.recycle()
-            copyExif(context, item, file, width, height)
+            copyExif(context, item, file, width, height, keepXmp = !ultraHdr)
         }.isSuccess
         if (!ok) file.delete()
         return file.takeIf { ok }
     }
 
-    /** Camera, date and place carry over. The pixels are upright now, so the orientation resets. */
-    private fun copyExif(context: Context, item: MediaItem, file: File, width: Int, height: Int) {
+    /**
+     * Camera, lens, exposure, date, place and the photographer's own fields carry over, and the
+     * original's XMP (ratings, captions from other apps) unless it describes parts the edit drops.
+     * [keepXmp] is false for an Ultra HDR JPEG, whose own XMP describes its gain map. The pixels
+     * are upright now, so the orientation resets.
+     */
+    private fun copyExif(context: Context, item: MediaItem, file: File, width: Int, height: Int, keepXmp: Boolean) {
         runCatching {
             val source = context.contentResolver.openInputStream(item.uri)?.use { ExifInterface(it) }
             val exif = ExifInterface(file)
             if (source != null) {
                 for (tag in ImageExport.CopiedTags) source.getAttribute(tag)?.let { exif.setAttribute(tag, it) }
+                if (keepXmp) {
+                    source.getAttribute(ExifInterface.TAG_XMP)?.takeIf(EditFormats::xmpCanCarryOver)
+                        ?.let { exif.setAttribute(ExifInterface.TAG_XMP, it) }
+                }
             }
             // Without a date of its own, a rescan would date the photo to the moment it was edited.
             ImageExport.stampDate(exif, item.takenAt)

@@ -31,6 +31,8 @@ import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.saveable.Saver
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -91,10 +93,11 @@ fun PhotoEditorScreen(
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
-    var edit by remember { mutableStateOf(PhotoEdit()) }
-    var tab by remember { mutableStateOf(PhotoTab.Crop) }
-    var shape by remember { mutableStateOf(CropShape.Free) }
-    var adjusting by remember { mutableStateOf(Adjustment.Exposure) }
+    // Kept when Android recreates the screen (dark mode switched, font size or language changed).
+    var edit by rememberSaveable(stateSaver = PhotoEditStateSaver) { mutableStateOf(PhotoEdit()) }
+    var tab by rememberSaveable { mutableStateOf(PhotoTab.Crop) }
+    var shape by rememberSaveable { mutableStateOf(CropShape.Free) }
+    var adjusting by rememberSaveable { mutableStateOf(Adjustment.Exposure) }
     var choices by remember { mutableStateOf<List<EditorChoice>?>(null) }
     var saving by remember { mutableStateOf(false) }
 
@@ -506,6 +509,8 @@ private fun FilterPanel(bitmap: Bitmap, edit: PhotoEdit, onEdit: (PhotoEdit) -> 
         }
     }
 }
+
+private val PhotoEditStateSaver = Saver<PhotoEdit, String>(save = { it.encode() }, restore = { PhotoEdit.decode(it) })
 
 /** The preview's longest side: sharp on any phone screen, small enough to redraw on every drag. */
 private const val PreviewSide = 2048
