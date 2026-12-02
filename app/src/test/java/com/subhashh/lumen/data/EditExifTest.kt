@@ -20,7 +20,7 @@ class EditExifTest {
     @get:Rule
     val temp = TemporaryFolder()
 
-    private fun jpeg() = java.io.File.createTempFile("p", ".jpg", temp.root).apply {
+    private fun jpeg() = java.io.File.createTempFile("photo", ".jpg", temp.root).apply {
         writeBytes(javaClass.getResourceAsStream("/edit/tiny.jpg")!!.use { it.readBytes() })
     }
 
