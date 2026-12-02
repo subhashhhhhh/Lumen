@@ -1100,7 +1100,6 @@
     <string name="editor_brightness">Яркость</string>
     <string name="editor_contrast">Контраст</string>
     <string name="editor_saturation">Насыщенность</string>
-    <string name="editor_warmth">Теплота</string>
     <string name="editor_tint">Оттенок</string>
     <string name="editor_vignette">Виньетка</string>
     <string name="editor_filter_none">Оригинал</string>

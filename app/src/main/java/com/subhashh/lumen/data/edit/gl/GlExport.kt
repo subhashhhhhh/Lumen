@@ -75,7 +75,7 @@ object GlExport {
             val box = floatArrayOf(0f, 0f, width.toFloat(), height.toFloat())
             val diagonal = kotlin.math.hypot(uprightWidth, uprightHeight)
             // Clarity and noise reduction read neighbours this far away (stored pixels).
-            val reach = kotlin.math.ceil(EditProgram.Frame.reach(edit) * diagonal).toInt()
+            val reach = max(kotlin.math.ceil(EditProgram.Frame.reach(edit) * diagonal).toInt(), EditProgram.Frame.minReach(edit))
 
             val out = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
             val canvas = Canvas(out)

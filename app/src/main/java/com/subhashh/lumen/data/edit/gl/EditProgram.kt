@@ -93,11 +93,16 @@ class EditProgram {
             fun reach(edit: PhotoEdit): Float = when {
                 edit.level(Adjustment.Clarity) != 0f -> ClarityReach * 3f
                 edit.level(Adjustment.NoiseReduction) != 0f || edit.level(Adjustment.Texture) != 0f -> ChromaReach * 3f
+                edit.level(Adjustment.Sharpen) != 0f -> SharpenReach * 3f
                 else -> 0f
             }
 
+            /** In pixels: sharpening's blur is at least this wide on small pictures. */
+            fun minReach(edit: PhotoEdit): Int = if (edit.level(Adjustment.Sharpen) != 0f) 4 else 0
+
             const val ClarityReach = 0.012f
             const val ChromaReach = 0.004f
+            const val SharpenReach = 0.0006f
         }
     }
 
