@@ -69,7 +69,10 @@ object VaultMigration {
      * plain copy deleted. If it can't be encrypted, it stays where it was: Revert is never lost.
      */
     private suspend fun carryOriginal(context: Context, id: Long?, item: MediaItem, vaultFile: java.io.File) {
-        val (found, packed) = com.subhashh.lumen.data.edit.EditOriginals.pack(context, id, item.relativePath, item.name) ?: return
+        // By id (a visible photo), else by place, only if it's the same file (size and modified time).
+        val (found, packed) = com.subhashh.lumen.data.edit.EditOriginals.pack(
+            context, id, item.relativePath, item.name, size = item.size, modified = item.modified,
+        ) ?: return
         if (Vault.addOriginal(vaultFile, packed.header, packed.file)) {
             com.subhashh.lumen.data.edit.EditOriginals.forget(context, found)
         } else {
