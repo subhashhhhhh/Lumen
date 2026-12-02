@@ -1087,8 +1087,6 @@
     <string name="licenses_used_material_kolor">Цветовые схемы Material из выбранного вами цвета</string>
     <string name="editor_edit">Изменить</string>
     <string name="editor_crop">Обрезать</string>
-    <string name="editor_adjust">Настроить</string>
-    <string name="editor_filters">Фильтры</string>
     <string name="editor_reset">Сброс</string>
     <string name="editor_rotate">Повернуть влево</string>
     <string name="editor_flip">Отразить</string>

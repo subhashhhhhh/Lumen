@@ -1111,8 +1111,6 @@
     <string name="licenses_used_material_kolor">Material colour schemes from the colour you choose</string>
     <string name="editor_edit">Edit</string>
     <string name="editor_crop">Crop</string>
-    <string name="editor_adjust">Adjust</string>
-    <string name="editor_filters">Filters</string>
     <string name="editor_reset">Reset</string>
     <string name="editor_rotate">Rotate Left</string>
     <string name="editor_flip">Flip</string>
