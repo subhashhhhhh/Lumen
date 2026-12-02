@@ -61,7 +61,7 @@ class VaultDeviceTest {
             width = 4000, height = 3000, durationMs = 0, size = bytes.size.toLong(),
         )
 
-        assertTrue("add", Vault.add(context, source, details))
+        assertTrue("add", Vault.add(context, source, details) != null)
         assertFalse("original removed after verifying", source.exists())
 
         val items = Vault.list()
