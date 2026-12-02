@@ -1,0 +1,619 @@
+package com.subhashh.lumen.ui.editor
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.kyant.backdrop.Backdrop
+import com.kyant.backdrop.backdrops.layerBackdrop
+import com.kyant.backdrop.backdrops.rememberLayerBackdrop
+import com.subhashh.lumen.R
+import com.subhashh.lumen.data.edit.CurveChannel
+import com.subhashh.lumen.data.edit.MixerChannel
+import com.subhashh.lumen.data.edit.MixerKey
+import com.subhashh.lumen.ui.components.glass
+import com.subhashh.lumen.ui.components.pressable
+import com.subhashh.lumen.ui.theme.DarkGlass
+import com.subhashh.lumen.ui.theme.LocalGlassColors
+
+/*
+ * The photo editor's four layouts, as in the approved mockups (2026-12-02): phone or wide window,
+ * Liquid Glass or Material 3 Expressive. All draw from [EditorUi]; [photo] is the preview with
+ * its crop box, placed where each layout puts the picture.
+ */
+
+// --- Liquid Glass, phone ---------------------------------------------------------------------
+
+@Composable
+internal fun PhoneGlassEditor(ui: EditorUi, photo: @Composable (Modifier) -> Unit) {
+    // The editor is always black: its glass is the dark kind whatever the app's theme.
+    CompositionLocalProvider(LocalGlassColors provides DarkGlass) {
+        val backdrop = rememberLayerBackdrop()
+        Box(Modifier.fillMaxSize()) {
+            Box(Modifier.fillMaxSize().layerBackdrop(backdrop).background(Color.Black))
+            Column(Modifier.fillMaxSize().navigationBarsPadding()) {
+                Row(
+                    Modifier.fillMaxWidth().statusBarsPadding().padding(horizontal = 16.dp, vertical = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    GlassRound(backdrop, EditorIcons.Close, stringResource(R.string.common_cancel), ui.onCancel)
+                    Spacer(Modifier.weight(1f))
+                    GlassHistory(ui, backdrop, compare = false)
+                    Spacer(Modifier.weight(1f))
+                    SaveRound(ui)
+                }
+                Box(Modifier.weight(1f).fillMaxWidth()) {
+                    photo(Modifier.fillMaxSize())
+                    if (ui.tool != EditorTool.Crop) {
+                        val label = stringResource(R.string.editor_compare_original)
+                        Box(
+                            Modifier
+                                .align(Alignment.BottomEnd)
+                                .padding(16.dp)
+                                .size(40.dp)
+                                .glass(backdrop, CircleShape)
+                                .holdToCompare(ui.onCompare)
+                                .semantics { contentDescription = label },
+                            contentAlignment = Alignment.Center,
+                        ) { Icon(EditorIcons.Compare, null, tint = Color.White, modifier = Modifier.size(20.dp)) }
+                    }
+                }
+                PhoneGlassTool(ui, backdrop)
+                GlassToolBar(ui, backdrop)
+            }
+        }
+    }
+}
+
+/** The tool's controls on a glass phone: dials over a ruler, or the curve, crop or looks. */
+@Composable
+private fun PhoneGlassTool(ui: EditorUi, backdrop: Backdrop) {
+    Column(Modifier.fillMaxWidth().padding(top = 8.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+        when (ui.tool) {
+            EditorTool.Crop -> Box(Modifier.height(132.dp), contentAlignment = Alignment.Center) { CropControls(ui) }
+            EditorTool.Looks -> Box(Modifier.height(132.dp), contentAlignment = Alignment.Center) { FilterPanel(ui.bitmap, ui.edit) { ui.change(it, false) } }
+            EditorTool.Curves -> {
+                ChipRow {
+                    for (channel in CurveChannel.entries) {
+                        EditorChip(stringResource(curveLabel(channel)), selected = channel == ui.curveChannel, onClick = { ui.onCurveChannel(channel) })
+                    }
+                }
+                CurveBox(ui, Modifier.padding(top = 12.dp))
+            }
+            else -> {
+                val value = ui.currentValue()
+                Text(
+                    ui.currentName().uppercase(), color = Color.White.copy(alpha = 0.72f),
+                    fontSize = 12.sp, fontWeight = FontWeight.SemiBold, letterSpacing = 1.sp,
+                )
+                Text(shownValue(value), color = if (value != 0f) EditorAccent else Color.White.copy(alpha = 0.6f), fontSize = 17.sp, fontWeight = FontWeight.Medium)
+                if (ui.mixing) {
+                    SwatchRow(ui.band, ui.onBand, Modifier.padding(horizontal = 24.dp).padding(top = 10.dp))
+                    Box(Modifier.padding(top = 8.dp)) { MixerChips(ui) }
+                }
+                DialRow(ui.dials(), backdrop, Modifier.padding(top = 10.dp))
+                Ruler(value, ui.currentMin(), 1f, { ui.setCurrent(it) }, Modifier.padding(horizontal = 16.dp, vertical = 4.dp))
+            }
+        }
+    }
+}
+
+/** The glass capsule of tools along the bottom; the chosen one on a light pill in the accent. */
+@Composable
+private fun GlassToolBar(ui: EditorUi, backdrop: Backdrop) {
+    Row(
+        Modifier
+            .padding(horizontal = 16.dp, vertical = 12.dp)
+            .fillMaxWidth()
+            .height(64.dp)
+            .glass(backdrop, RoundedCornerShape(32.dp))
+            .horizontalScroll(rememberScrollState())
+            .padding(horizontal = 4.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        for (tool in EditorTool.entries) {
+            val chosen = tool == ui.tool
+            val tint = if (chosen) EditorAccent else Color.White.copy(alpha = 0.85f)
+            Column(
+                Modifier
+                    .width(62.dp)
+                    .height(56.dp)
+                    .clip(RoundedCornerShape(28.dp))
+                    .background(if (chosen) Color.White.copy(alpha = 0.16f) else Color.Transparent)
+                    .pressable({ ui.onTool(tool) }, shape = RoundedCornerShape(28.dp))
+                    .semantics { role = Role.Tab },
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.Center,
+            ) {
+                Icon(tool.icon, null, tint = tint, modifier = Modifier.size(24.dp))
+                Text(stringResource(tool.label), color = tint, fontSize = 10.sp, fontWeight = FontWeight.Medium, maxLines = 1)
+            }
+        }
+    }
+}
+
+// --- Liquid Glass, wide ----------------------------------------------------------------------
+
+@Composable
+internal fun WideGlassEditor(ui: EditorUi, photo: @Composable (Modifier) -> Unit) {
+    CompositionLocalProvider(LocalGlassColors provides DarkGlass) {
+        val backdrop = rememberLayerBackdrop()
+        Box(Modifier.fillMaxSize()) {
+            Box(Modifier.fillMaxSize().layerBackdrop(backdrop).background(Color.Black))
+            Row(Modifier.fillMaxSize()) {
+                Box(Modifier.weight(1f).fillMaxHeight()) {
+                    photo(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().padding(top = 72.dp))
+                    Row(
+                        Modifier.fillMaxWidth().statusBarsPadding().padding(horizontal = 24.dp, vertical = 16.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        GlassRound(backdrop, EditorIcons.Close, stringResource(R.string.common_cancel), ui.onCancel)
+                        Spacer(Modifier.weight(1f))
+                        GlassHistory(ui, backdrop, compare = true)
+                        Spacer(Modifier.weight(1f))
+                        SaveRound(ui)
+                    }
+                }
+                Column(
+                    Modifier
+                        .width(380.dp)
+                        .fillMaxHeight()
+                        .statusBarsPadding()
+                        .navigationBarsPadding()
+                        .padding(16.dp)
+                        .glass(backdrop, RoundedCornerShape(32.dp))
+                        .padding(horizontal = 20.dp, vertical = 16.dp),
+                    verticalArrangement = Arrangement.spacedBy(16.dp),
+                ) {
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                        for (tool in EditorTool.entries) {
+                            val chosen = tool == ui.tool
+                            val label = stringResource(tool.label)
+                            Box(
+                                Modifier
+                                    .size(40.dp)
+                                    .clip(CircleShape)
+                                    .background(if (chosen) Color.White.copy(alpha = 0.16f) else Color.Transparent)
+                                    .pressable({ ui.onTool(tool) }, shape = CircleShape)
+                                    .semantics { contentDescription = label; role = Role.Tab },
+                                contentAlignment = Alignment.Center,
+                            ) { Icon(tool.icon, null, tint = if (chosen) EditorAccent else Color.White.copy(alpha = 0.8f), modifier = Modifier.size(22.dp)) }
+                        }
+                    }
+                    if (ui.tool != EditorTool.Crop && ui.tool != EditorTool.Looks) {
+                        Histogram(ui.histogram, Modifier.fillMaxWidth().height(92.dp))
+                    }
+                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                        Text(stringResource(ui.tool.label), color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
+                        val auto = ui.onAuto
+                        if (ui.tool == EditorTool.Light && auto != null) {
+                            Row(
+                                Modifier
+                                    .height(36.dp)
+                                    .glass(backdrop, RoundedCornerShape(18.dp))
+                                    .pressable(auto, shape = RoundedCornerShape(18.dp))
+                                    .padding(start = 10.dp, end = 14.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            ) {
+                                Icon(EditorIcons.Auto, null, tint = Color.White, modifier = Modifier.size(18.dp))
+                                Text(stringResource(R.string.editor_auto), color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.Medium)
+                            }
+                        }
+                    }
+                    WideToolContent(ui, Modifier.weight(1f))
+                }
+            }
+        }
+    }
+}
+
+// --- Material 3 Expressive, phone ------------------------------------------------------------
+
+@Composable
+internal fun PhoneMaterialEditor(ui: EditorUi, photo: @Composable (Modifier) -> Unit) {
+    val scheme = MaterialTheme.colorScheme
+    Column(Modifier.fillMaxSize().background(scheme.surface).navigationBarsPadding()) {
+        MaterialTopBar(ui, compare = false)
+        Box(Modifier.weight(1f).fillMaxWidth()) {
+            photo(Modifier.fillMaxSize())
+            if (ui.tool != EditorTool.Crop) {
+                val label = stringResource(R.string.editor_compare_original)
+                Box(
+                    Modifier
+                        .align(Alignment.BottomEnd)
+                        .padding(20.dp)
+                        .size(48.dp)
+                        .clip(RoundedCornerShape(16.dp))
+                        .background(scheme.secondaryContainer)
+                        .holdToCompare(ui.onCompare)
+                        .semantics { contentDescription = label },
+                    contentAlignment = Alignment.Center,
+                ) { Icon(EditorIcons.Compare, null, tint = scheme.onSecondaryContainer) }
+            }
+        }
+        Column(
+            Modifier
+                .padding(horizontal = 16.dp)
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(28.dp))
+                .background(scheme.surfaceContainer)
+                .padding(vertical = 16.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) { MaterialPhoneTool(ui) }
+        FloatingToolBar(ui, Modifier.align(Alignment.CenterHorizontally).padding(vertical = 16.dp))
+    }
+}
+
+@Composable
+private fun MaterialPhoneTool(ui: EditorUi) {
+    when (ui.tool) {
+        EditorTool.Crop -> CropControls(ui)
+        EditorTool.Looks -> FilterPanel(ui.bitmap, ui.edit) { ui.change(it, false) }
+        EditorTool.Curves -> {
+            SegmentedRow(CurveChannel.entries, ui.curveChannel, { stringResource(curveLabel(it)) }, ui.onCurveChannel, Modifier.padding(horizontal = 16.dp))
+            CurveBox(ui)
+        }
+        else -> {
+            ChipRow {
+                val auto = ui.onAuto
+                if (ui.tool == EditorTool.Light && auto != null) EditorChip(stringResource(R.string.editor_auto), selected = false, onClick = auto)
+                for (adjustment in ui.tool.adjustments) {
+                    EditorChip(
+                        stringResource(adjustmentLabel(adjustment)),
+                        selected = !ui.mixing && adjustment == ui.adjusting,
+                        onClick = { ui.onAdjusting(adjustment) },
+                        detail = amountText((ui.edit.level(adjustment) * 100).toInt()),
+                    )
+                }
+                if (ui.tool == EditorTool.Colour) EditorChip(stringResource(R.string.editor_group_mixer), selected = ui.mixing, onClick = ui.onMixing)
+            }
+            if (ui.mixing) {
+                SwatchRow(ui.band, ui.onBand, Modifier.padding(horizontal = 20.dp))
+                SegmentedRow(MixerChannel.entries, ui.mixerChannel, { stringResource(mixerLabel(it)) }, ui.onMixerChannel, Modifier.padding(horizontal = 16.dp))
+            }
+            EditorSlider(value = ui.currentValue(), onValueChange = { ui.setCurrent(it) }, min = ui.currentMin(), modifier = Modifier.padding(horizontal = 20.dp))
+        }
+    }
+}
+
+/** Material's floating toolbar: icon buttons, the chosen tool widened into a pill with its name. */
+@Composable
+private fun FloatingToolBar(ui: EditorUi, modifier: Modifier = Modifier) {
+    val scheme = MaterialTheme.colorScheme
+    Row(
+        modifier
+            .height(64.dp)
+            .clip(RoundedCornerShape(32.dp))
+            .background(scheme.surfaceContainerHigh)
+            .horizontalScroll(rememberScrollState())
+            .padding(horizontal = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(2.dp),
+    ) {
+        for (tool in EditorTool.entries) {
+            val chosen = tool == ui.tool
+            val label = stringResource(tool.label)
+            if (chosen) {
+                Row(
+                    Modifier
+                        .height(48.dp)
+                        .clip(CircleShape)
+                        .background(scheme.primaryContainer)
+                        .padding(start = 12.dp, end = 16.dp)
+                        .semantics { role = Role.Tab },
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    Icon(tool.icon, null, tint = scheme.onPrimaryContainer)
+                    Text(label, color = scheme.onPrimaryContainer, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+                }
+            } else {
+                Box(
+                    Modifier
+                        .size(48.dp)
+                        .clip(CircleShape)
+                        .pressable({ ui.onTool(tool) }, shape = CircleShape)
+                        .semantics { contentDescription = label; role = Role.Tab },
+                    contentAlignment = Alignment.Center,
+                ) { Icon(tool.icon, null, tint = scheme.onSurfaceVariant) }
+            }
+        }
+    }
+}
+
+// --- Material 3 Expressive, wide -------------------------------------------------------------
+
+@Composable
+internal fun WideMaterialEditor(ui: EditorUi, photo: @Composable (Modifier) -> Unit) {
+    val scheme = MaterialTheme.colorScheme
+    Column(Modifier.fillMaxSize().background(scheme.surface).navigationBarsPadding()) {
+        MaterialTopBar(ui, compare = true)
+        Row(Modifier.weight(1f).fillMaxWidth().padding(start = 24.dp, bottom = 16.dp)) {
+            Box(Modifier.weight(1f).fillMaxHeight()) { photo(Modifier.fillMaxSize()) }
+            Column(
+                Modifier
+                    .padding(start = 16.dp)
+                    .width(368.dp)
+                    .fillMaxHeight()
+                    .clip(RoundedCornerShape(28.dp))
+                    .background(scheme.surfaceContainer)
+                    .padding(horizontal = 24.dp, vertical = 20.dp),
+                verticalArrangement = Arrangement.spacedBy(14.dp),
+            ) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(stringResource(ui.tool.label), color = scheme.onSurface, fontSize = 24.sp, fontWeight = FontWeight.Medium, modifier = Modifier.weight(1f))
+                    val auto = ui.onAuto
+                    if (ui.tool == EditorTool.Light && auto != null) {
+                        Row(
+                            Modifier
+                                .height(40.dp)
+                                .clip(CircleShape)
+                                .background(scheme.secondaryContainer)
+                                .pressable(auto, shape = CircleShape)
+                                .padding(start = 12.dp, end = 16.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        ) {
+                            Icon(EditorIcons.Auto, null, tint = scheme.onSecondaryContainer, modifier = Modifier.size(18.dp))
+                            Text(stringResource(R.string.editor_auto), color = scheme.onSecondaryContainer, fontSize = 14.sp, fontWeight = FontWeight.Medium)
+                        }
+                    }
+                }
+                WideToolContent(ui, Modifier.weight(1f))
+            }
+            Column(
+                Modifier.width(88.dp).padding(top = 8.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(14.dp),
+            ) {
+                for (tool in EditorTool.entries) {
+                    val chosen = tool == ui.tool
+                    Column(
+                        Modifier.pressable({ ui.onTool(tool) }).semantics { role = Role.Tab },
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(4.dp),
+                    ) {
+                        Box(
+                            Modifier.size(width = 56.dp, height = 32.dp).clip(CircleShape)
+                                .background(if (chosen) scheme.secondaryContainer else Color.Transparent),
+                            contentAlignment = Alignment.Center,
+                        ) { Icon(tool.icon, null, tint = if (chosen) scheme.onSecondaryContainer else scheme.onSurfaceVariant) }
+                        Text(stringResource(tool.label), color = if (chosen) scheme.onSurface else scheme.onSurfaceVariant, fontSize = 12.sp, fontWeight = FontWeight.Medium)
+                    }
+                }
+            }
+        }
+    }
+}
+
+/** Material's top app bar: close, the title, then Reset or Revert, undo, redo, (compare), Save. */
+@Composable
+private fun MaterialTopBar(ui: EditorUi, compare: Boolean) {
+    val scheme = MaterialTheme.colorScheme
+    Row(
+        Modifier.fillMaxWidth().statusBarsPadding().height(64.dp).padding(start = 4.dp, end = 16.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        MaterialIconButton(EditorIcons.Close, stringResource(R.string.common_cancel), true, ui.onCancel)
+        Text(stringResource(R.string.editor_edit), color = scheme.onSurface, fontSize = 22.sp, modifier = Modifier.weight(1f).padding(start = 4.dp))
+        ui.resetLabel?.let { label ->
+            Text(
+                label, color = scheme.primary, fontSize = 14.sp, fontWeight = FontWeight.Medium,
+                modifier = Modifier.clip(CircleShape).pressable(ui.onReset, shape = CircleShape).padding(horizontal = 12.dp, vertical = 10.dp),
+            )
+        }
+        MaterialIconButton(EditorIcons.Undo, stringResource(R.string.editor_undo), ui.canUndo, ui.onUndo)
+        MaterialIconButton(EditorIcons.Redo, stringResource(R.string.editor_redo), ui.canRedo, ui.onRedo)
+        if (compare) {
+            val label = stringResource(R.string.editor_compare_original)
+            Box(
+                Modifier.size(48.dp).holdToCompare(ui.onCompare).semantics { contentDescription = label },
+                contentAlignment = Alignment.Center,
+            ) { Icon(EditorIcons.Compare, null, tint = scheme.onSurfaceVariant) }
+        }
+        Text(
+            stringResource(R.string.common_save),
+            color = if (ui.changed) scheme.onPrimary else scheme.onSurface.copy(alpha = 0.38f),
+            fontSize = 14.sp,
+            fontWeight = FontWeight.SemiBold,
+            modifier = Modifier
+                .padding(start = 8.dp)
+                .height(40.dp)
+                .clip(CircleShape)
+                .background(if (ui.changed) scheme.primary else scheme.onSurface.copy(alpha = 0.12f))
+                .pressable(ui.onSave, enabled = ui.changed, shape = CircleShape)
+                .semantics { role = Role.Button }
+                .padding(horizontal = 20.dp, vertical = 10.dp),
+        )
+    }
+}
+
+@Composable
+private fun MaterialIconButton(icon: ImageVector, label: String, enabled: Boolean, onClick: () -> Unit) {
+    val scheme = MaterialTheme.colorScheme
+    Box(
+        Modifier.size(48.dp).clip(CircleShape).pressable(onClick, enabled = enabled, shape = CircleShape)
+            .semantics { contentDescription = label; role = Role.Button },
+        contentAlignment = Alignment.Center,
+    ) { Icon(icon, null, tint = if (enabled) scheme.onSurfaceVariant else scheme.onSurface.copy(alpha = 0.38f)) }
+}
+
+// --- Shared by the layouts -------------------------------------------------------------------
+
+/** A wide panel's tool: every slider listed (Colour with its mixer below), or the curve, crop or looks. */
+@Composable
+private fun WideToolContent(ui: EditorUi, modifier: Modifier = Modifier) {
+    Column(modifier.fillMaxWidth().verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(18.dp)) {
+        when (ui.tool) {
+            EditorTool.Crop -> CropControls(ui)
+            EditorTool.Looks -> FilterPanel(ui.bitmap, ui.edit) { ui.change(it, false) }
+            EditorTool.Curves -> {
+                if (com.subhashh.lumen.ui.theme.Lumen.material) {
+                    SegmentedRow(CurveChannel.entries, ui.curveChannel, { stringResource(curveLabel(it)) }, ui.onCurveChannel)
+                } else {
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        for (channel in CurveChannel.entries) {
+                            EditorChip(stringResource(curveLabel(channel)), selected = channel == ui.curveChannel, onClick = { ui.onCurveChannel(channel) })
+                        }
+                    }
+                }
+                CurveEditor(
+                    points = ui.edit.curve(ui.curveChannel),
+                    color = curveColor(ui.curveChannel),
+                    histogram = ui.histogram,
+                    onChange = { points, continuous -> ui.change(ui.edit.with(ui.curveChannel, points), continuous) },
+                    modifier = Modifier.fillMaxWidth().height(300.dp),
+                )
+            }
+            else -> {
+                for (adjustment in ui.tool.adjustments) {
+                    LabeledSlider(
+                        stringResource(adjustmentLabel(adjustment)), ui.edit.level(adjustment), adjustment.min,
+                        onChange = { ui.change(ui.edit.with(adjustment, it), true) },
+                    )
+                }
+                if (ui.tool == EditorTool.Colour) {
+                    HorizontalDivider(color = Color.White.copy(alpha = 0.12f))
+                    Text(stringResource(R.string.editor_group_mixer), color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.Medium)
+                    SwatchRow(ui.band, ui.onBand, size = 36.dp)
+                    for (channel in MixerChannel.entries) {
+                        val key = MixerKey(ui.band, channel)
+                        LabeledSlider(
+                            stringResource(mixerLabel(channel)), ui.edit.level(key), -1f,
+                            onChange = { ui.change(ui.edit.with(key, it), true) },
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+/** Hue, Saturation and Luminance for the open Colour Mixer band. */
+@Composable
+private fun MixerChips(ui: EditorUi) {
+    ChipRow {
+        for (channel in MixerChannel.entries) {
+            EditorChip(
+                stringResource(mixerLabel(channel)), selected = channel == ui.mixerChannel, onClick = { ui.onMixerChannel(channel) },
+                detail = amountText((ui.edit.level(MixerKey(ui.band, channel)) * 100).toInt()),
+            )
+        }
+    }
+}
+
+/** The curve editor for the open channel, at the phone's size. */
+@Composable
+private fun CurveBox(ui: EditorUi, modifier: Modifier = Modifier) {
+    CurveEditor(
+        points = ui.edit.curve(ui.curveChannel),
+        color = curveColor(ui.curveChannel),
+        histogram = ui.histogram,
+        onChange = { points, continuous -> ui.change(ui.edit.with(ui.curveChannel, points), continuous) },
+        modifier = modifier.fillMaxWidth().height(CurveHeight).padding(horizontal = 20.dp),
+    )
+}
+
+@Composable
+private fun CropControls(ui: EditorUi) = CropPanel(
+    edit = ui.edit,
+    shape = ui.shape,
+    tall = ui.tall,
+    onEdit = { ui.change(it, false) },
+    onSlide = { ui.change(it, true) },
+    onShape = ui.onShape,
+)
+
+@Composable
+private fun GlassRound(backdrop: Backdrop, icon: ImageVector, label: String, onClick: () -> Unit) {
+    Box(
+        Modifier.size(48.dp).pressable(onClick, shape = CircleShape).glass(backdrop, CircleShape)
+            .semantics { contentDescription = label; role = Role.Button },
+        contentAlignment = Alignment.Center,
+    ) { Icon(icon, null, tint = Color.White) }
+}
+
+/** The glass capsule with undo and redo (and compare, wide), and Reset or Revert when there is one. */
+@Composable
+private fun GlassHistory(ui: EditorUi, backdrop: Backdrop, compare: Boolean) {
+    Row(
+        Modifier.height(48.dp).glass(backdrop, RoundedCornerShape(24.dp)).padding(horizontal = 4.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        GlassCapsuleIcon(EditorIcons.Undo, stringResource(R.string.editor_undo), ui.canUndo, ui.onUndo)
+        GlassCapsuleIcon(EditorIcons.Redo, stringResource(R.string.editor_redo), ui.canRedo, ui.onRedo)
+        if (compare) {
+            val label = stringResource(R.string.editor_compare_original)
+            Box(
+                Modifier.size(44.dp).holdToCompare(ui.onCompare).semantics { contentDescription = label },
+                contentAlignment = Alignment.Center,
+            ) { Icon(EditorIcons.Compare, null, tint = Color.White) }
+        }
+        ui.resetLabel?.let { label ->
+            Text(
+                label, color = Color.White.copy(alpha = 0.8f), fontSize = 15.sp,
+                modifier = Modifier.clip(CircleShape).pressable(ui.onReset, shape = CircleShape).padding(horizontal = 12.dp, vertical = 10.dp),
+            )
+        }
+    }
+}
+
+@Composable
+private fun GlassCapsuleIcon(icon: ImageVector, label: String, enabled: Boolean, onClick: () -> Unit) {
+    Box(
+        Modifier.size(44.dp).clip(CircleShape).pressable(onClick, enabled = enabled, shape = CircleShape)
+            .semantics { contentDescription = label; role = Role.Button },
+        contentAlignment = Alignment.Center,
+    ) { Icon(icon, null, tint = if (enabled) Color.White else Color.White.copy(alpha = 0.35f)) }
+}
+
+/** Save: a round button in the accent with a check, dim until there's something to save. */
+@Composable
+private fun SaveRound(ui: EditorUi) {
+    val label = stringResource(R.string.common_save)
+    Box(
+        Modifier
+            .size(48.dp)
+            .clip(CircleShape)
+            .background(if (ui.changed) Color(0xFF0A84FF) else Color.White.copy(alpha = 0.14f))
+            .pressable(ui.onSave, enabled = ui.changed, shape = CircleShape)
+            .semantics { contentDescription = label; role = Role.Button },
+        contentAlignment = Alignment.Center,
+    ) { Icon(EditorIcons.Check, null, tint = if (ui.changed) Color.White else Color.White.copy(alpha = 0.4f)) }
+}

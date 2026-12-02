@@ -1,5 +1,8 @@
 package com.subhashh.lumen.ui.editor
 
+import androidx.compose.material3.MaterialTheme
+import com.subhashh.lumen.ui.theme.Lumen
+import com.subhashh.lumen.ui.components.isWideWindow
 import android.graphics.Bitmap
 import com.subhashh.lumen.ui.components.Spinner
 import androidx.activity.compose.BackHandler
@@ -91,9 +94,6 @@ import kotlin.math.abs
 import kotlin.math.min
 import kotlin.math.roundToInt
 
-private enum class PhotoTab(@StringRes val label: Int) {
-    Crop(R.string.editor_crop), Adjust(R.string.editor_adjust), Filters(R.string.editor_filters),
-}
 
 /**
  * The photo editor: crop, turn, flip and straighten; exposure, colour and vignette sliders; and
@@ -117,10 +117,11 @@ fun PhotoEditorScreen(
     // Set once the photo's saved edit (if any) was taken up; a recreated screen keeps its own.
     var started by rememberSaveable { mutableStateOf(false) }
     var history by remember { mutableStateOf(EditHistory.start(edit)) }
-    var tab by rememberSaveable { mutableStateOf(PhotoTab.Crop) }
+    var tool by rememberSaveable { mutableStateOf(EditorTool.Light) }
     var shape by rememberSaveable { mutableStateOf(CropShape.Free) }
     var adjusting by rememberSaveable { mutableStateOf(Adjustment.Exposure) }
-    var group by rememberSaveable { mutableStateOf(EditorGroup.Light) }
+    var mixing by rememberSaveable { mutableStateOf(false) }
+    var comparing by remember { mutableStateOf(false) }
     var band by rememberSaveable { mutableStateOf(ColorBand.Red) }
     var mixerChannel by rememberSaveable { mutableStateOf(MixerChannel.Hue) }
     var curveChannel by rememberSaveable { mutableStateOf(CurveChannel.Rgb) }
@@ -234,110 +235,100 @@ fun PhotoEditorScreen(
         }
     }
 
-    Box(Modifier.fillMaxSize().background(Color.Black)) {
+    Box(Modifier.fillMaxSize().background(if (Lumen.material) MaterialTheme.colorScheme.surface else Color.Black)) {
         val bitmap = preview
-        if (bitmap == null || opening == null) {
+        val start = opening
+        if (bitmap == null || start == null) {
             Spinner(Modifier.align(Alignment.Center), color = Color.White)
             return@Box
         }
         val frame = edit.frameSize(bitmap.width.toFloat(), bitmap.height.toFloat())
-        val aspect = shape.aspect(frame.first, frame.second)
-
-        Column(Modifier.fillMaxSize().navigationBarsPadding()) {
-            val hasOriginal = opening?.hasOriginal == true
-            EditorTopBar(
-                changed = changed,
-                onCancel = leave,
-                // A photo with a kept original offers Revert (saved at once, after asking); others
-                // Reset, which only clears the sliders.
-                onReset = if (hasOriginal) revert else {
-                    {
-                        change(PhotoEdit(), false)
-                        shape = CropShape.Free
-                    }
-                },
-                onSave = askSave,
-                resetLabel = stringResource(if (hasOriginal) R.string.editor_revert else R.string.editor_reset),
-                showReset = hasOriginal || !edit.isUnchanged,
-                onUndo = {
-                    history = history.undo()
-                    edit = history.current
-                },
-                onRedo = {
-                    history = history.redo()
-                    edit = history.current
-                },
-                canUndo = history.canUndo,
-                canRedo = history.canRedo,
-            )
+        val hasOriginal = start.hasOriginal
+        val ui = EditorUi(
+            bitmap = bitmap,
+            edit = edit,
+            tool = tool,
+            adjusting = adjusting,
+            mixing = mixing && tool == EditorTool.Colour,
+            band = band,
+            mixerChannel = mixerChannel,
+            curveChannel = curveChannel,
+            shape = shape,
+            aspect = shape.aspect(frame.first, frame.second),
+            tall = frame.second > frame.first,
+            histogram = histogram,
+            changed = changed,
+            canUndo = history.canUndo,
+            canRedo = history.canRedo,
+            // A photo with a kept original offers Revert (saved at once, after asking); others
+            // Reset, which only clears the sliders.
+            resetLabel = when {
+                hasOriginal -> stringResource(R.string.editor_revert)
+                !edit.isUnchanged -> stringResource(R.string.editor_reset)
+                else -> null
+            },
+            comparing = comparing,
+            change = change,
+            onTool = { picked ->
+                tool = picked
+                mixing = false
+                picked.adjustments.firstOrNull()?.let { if (adjusting !in picked.adjustments) adjusting = it }
+            },
+            onAdjusting = {
+                adjusting = it
+                mixing = false
+            },
+            onMixing = { mixing = true },
+            onBand = { band = it },
+            onMixerChannel = { mixerChannel = it },
+            onCurveChannel = { curveChannel = it },
+            onShape = { picked ->
+                shape = picked
+                picked.aspect(frame.first, frame.second)?.let { change(edit.copy(crop = CropRect.centered(it)), false) }
+            },
+            onCrop = { change(edit.copy(crop = it), true) },
+            onAuto = histogram?.let { h ->
+                {
+                    val auto = AutoLight.of(h)
+                    var next = edit
+                    for (adjustment in AdjustGroup.Light.adjustments) next = next.with(adjustment, auto[adjustment] ?: 0f)
+                    change(next, false)
+                }
+            },
+            onUndo = {
+                history = history.undo()
+                edit = history.current
+            },
+            onRedo = {
+                history = history.redo()
+                edit = history.current
+            },
+            onCancel = leave,
+            onSave = askSave,
+            onReset = if (hasOriginal) revert else {
+                {
+                    change(PhotoEdit(), false)
+                    shape = CropShape.Free
+                }
+            },
+            onCompare = { comparing = it },
+        )
+        val photo: @Composable (Modifier) -> Unit = { modifier ->
             EditPreview(
                 bitmap = bitmap,
                 edit = edit,
-                cropping = tab == PhotoTab.Crop,
-                aspect = aspect,
-                onCrop = { change(edit.copy(crop = it), true) },
-                modifier = Modifier.weight(1f).fillMaxWidth(),
+                cropping = tool == EditorTool.Crop,
+                aspect = ui.aspect,
+                onCrop = ui.onCrop,
+                forceOriginal = comparing,
+                modifier = modifier,
             )
-            val panelHeight = when {
-                tab == PhotoTab.Adjust && group == EditorGroup.Curves -> CurveHeight + 110.dp
-                tab == PhotoTab.Adjust -> 180.dp
-                else -> PanelHeight
-            }
-            Box(Modifier.fillMaxWidth().height(panelHeight), contentAlignment = Alignment.Center) {
-                when (tab) {
-                    PhotoTab.Crop -> CropPanel(
-                        edit = edit,
-                        shape = shape,
-                        tall = frame.second > frame.first,
-                        onEdit = { change(it, false) },
-                        onSlide = { change(it, true) },
-                        onShape = { picked ->
-                            shape = picked
-                            picked.aspect(frame.first, frame.second)?.let { change(edit.copy(crop = CropRect.centered(it)), false) }
-                        },
-                    )
-                    PhotoTab.Adjust -> AdjustPanel(
-                        edit = edit,
-                        group = group,
-                        onGroup = { picked ->
-                            group = picked
-                            picked.sliders?.adjustments?.first()?.let { adjusting = it }
-                        },
-                        adjusting = adjusting,
-                        onPick = { adjusting = it },
-                        band = band,
-                        onBand = { band = it },
-                        mixerChannel = mixerChannel,
-                        onMixerChannel = { mixerChannel = it },
-                        curveChannel = curveChannel,
-                        onCurveChannel = { curveChannel = it },
-                        histogram = histogram,
-                        onAuto = histogram?.let { h ->
-                            {
-                                val auto = AutoLight.of(h)
-                                var next = edit
-                                for (adjustment in AdjustGroup.Light.adjustments) next = next.with(adjustment, auto[adjustment] ?: 0f)
-                                change(next, false)
-                            }
-                        },
-                        onEdit = { next, continuous -> change(next, continuous) },
-                    )
-                    PhotoTab.Filters -> FilterPanel(bitmap, edit, onEdit = { change(it, false) })
-                }
-            }
-            EditorTabs(
-                tabs = PhotoTab.entries,
-                selected = tab,
-                icon = {
-                    when (it) {
-                        PhotoTab.Crop -> LumenIcons.Crop
-                        PhotoTab.Adjust -> LumenIcons.Adjust
-                        PhotoTab.Filters -> LumenIcons.Filters
-                    }
-                },
-                label = { stringResource(it.label) },
-                onSelect = { tab = it },
-            )
+        }
+        when {
+            isWideWindow() && Lumen.material -> WideMaterialEditor(ui, photo)
+            isWideWindow() -> WideGlassEditor(ui, photo)
+            Lumen.material -> PhoneMaterialEditor(ui, photo)
+            else -> PhoneGlassEditor(ui, photo)
         }
         EditorChoices(choices, onDismiss = { choices = null })
         if (saving) EditorBusy(stringResource(R.string.editor_saving))
@@ -355,12 +346,15 @@ private fun EditPreview(
     cropping: Boolean,
     aspect: Float?,
     onCrop: (CropRect) -> Unit,
+    /** A compare button is held: show the original. */
+    forceOriginal: Boolean = false,
     modifier: Modifier = Modifier,
 ) {
     // Holding the photo (outside Crop) shows the original until the finger lifts.
     var comparing by remember { mutableStateOf(false) }
     if (cropping && comparing) comparing = false
-    val shown = if (comparing) PhotoEdit() else edit
+    val showOriginal = comparing || (forceOriginal && !cropping)
+    val shown = if (showOriginal) PhotoEdit() else edit
     val paint = remember(shown.adjustments, shown.filter) { PhotoEditRenderer.paint(shown) }
     val colors = remember(shown) { EditColor.params(shown) }
     // The photo is drawn on the GPU behind the crop box; on the CPU if that can't start.
@@ -466,7 +460,7 @@ private fun EditPreview(
             }
             if (cropping) drawCropBox(box, cropBox(box, edit.crop), grid = dragging)
         }
-        if (comparing) {
+        if (showOriginal) {
             Text(
                 stringResource(R.string.editor_compare_original),
                 color = Color.White,
@@ -551,7 +545,7 @@ private fun DrawScope.drawCropBox(frame: Rect, box: Rect, grid: Boolean) {
 
 /** Turn and flip, the shapes, and the straighten slider. */
 @Composable
-private fun CropPanel(
+internal fun CropPanel(
     edit: PhotoEdit,
     shape: CropShape,
     tall: Boolean,
@@ -615,7 +609,7 @@ private fun filterLabel(filter: PhotoFilter): Int = when (filter) {
 
 /** Every filter as a small copy of the photo itself, crop and adjustments included. */
 @Composable
-private fun FilterPanel(bitmap: Bitmap, edit: PhotoEdit, onEdit: (PhotoEdit) -> Unit) {
+internal fun FilterPanel(bitmap: Bitmap, edit: PhotoEdit, onEdit: (PhotoEdit) -> Unit) {
     // A small copy: eight of these are drawn at once.
     val small by produceState<Bitmap?>(null, bitmap) {
         value = withContext(Dispatchers.Default) {
@@ -677,4 +671,3 @@ private val PreviewPadding = 20.dp
 
 /** How far from a corner or side of the crop box a touch still grabs it. */
 private val HandleReach = 26.dp
-private val PanelHeight = 132.dp

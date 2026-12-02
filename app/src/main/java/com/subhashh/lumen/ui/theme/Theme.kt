@@ -38,7 +38,8 @@ data class GlassColors(
     val selection: Color,
 )
 
-private val DarkGlass = GlassColors(
+/** The dark set, also for screens that are always dark (the photo editor). */
+internal val DarkGlass = GlassColors(
     tint = Color(0x33FFFFFF),
     fallbackTint = Color(0xE6262628),
     content = Color.White,
