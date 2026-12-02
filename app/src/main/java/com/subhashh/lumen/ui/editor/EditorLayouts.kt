@@ -59,7 +59,6 @@ import com.kyant.backdrop.Backdrop
 import com.kyant.backdrop.backdrops.layerBackdrop
 import com.kyant.backdrop.backdrops.rememberLayerBackdrop
 import com.subhashh.lumen.R
-import com.subhashh.lumen.data.edit.Adjustment
 import com.subhashh.lumen.data.edit.CurveChannel
 import com.subhashh.lumen.data.edit.MixerChannel
 import com.subhashh.lumen.data.edit.MixerKey
@@ -367,13 +366,7 @@ private fun MaterialPhoneTool(ui: EditorUi) {
         else -> {
             ChipRow {
                 val auto = ui.onAuto
-                if (ui.tool == EditorTool.Light && auto != null) {
-                    val level = ui.edit.level(Adjustment.Auto)
-                    EditorChip(
-                        stringResource(R.string.editor_auto), selected = ui.adjusting == Adjustment.Auto, onClick = auto,
-                        detail = if (level > 0f) amountText((level * 100).toInt()) else null,
-                    )
-                }
+                if (ui.tool == EditorTool.Light && auto != null) EditorChip(stringResource(R.string.editor_auto), selected = false, onClick = auto)
                 for (adjustment in ui.tool.adjustments) {
                     EditorChip(
                         stringResource(adjustmentLabel(adjustment)),
@@ -577,13 +570,6 @@ private fun WideToolContent(ui: EditorUi, modifier: Modifier = Modifier) {
                 CurveBox(ui, height = 300.dp, side = 0.dp)
             }
             else -> {
-                // Smart Auto's amount, once the Auto button has turned it on.
-                if (ui.tool == EditorTool.Light && ui.edit.level(Adjustment.Auto) > 0f) {
-                    LabeledSlider(
-                        stringResource(R.string.editor_auto), ui.edit.level(Adjustment.Auto), 0f,
-                        onChange = { ui.change(ui.edit.with(Adjustment.Auto, it), true) },
-                    )
-                }
                 for (adjustment in ui.tool.adjustments) {
                     LabeledSlider(
                         stringResource(adjustmentLabel(adjustment)), ui.edit.level(adjustment), adjustment.min,

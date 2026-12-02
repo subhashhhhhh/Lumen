@@ -19,10 +19,10 @@ import java.security.MessageDigest
  *
  * A small network looks at the photo at 256×256 and gives a 16×16×8 grid of colour formulas
  * ([Grid]): for each region of the picture and level of brightness, a 3×4 matrix that turns an
- * sRGB colour into the retouched one. The GPU shader applies it to the full-size photo, picking
- * each pixel's level with the learned guide ([Weights.ccm] … [Weights.mixBias]). The network runs
- * here in plain Kotlin (no ML runtime): its maths is checked against TensorFlow's by the export
- * script, and against the export's numbers by tests.
+ * sRGB colour into the retouched one. Auto doesn't apply that itself: [sliders] finds the Light
+ * and Colour slider values that come closest to it, so the person can adjust them. The network
+ * runs here in plain Kotlin (no ML runtime): its maths is checked against TensorFlow's by the
+ * export script, and against the export's numbers by tests.
  */
 object SmartAuto {
 
@@ -229,16 +229,142 @@ object SmartAuto {
 
     const val Input = 256
 
-    /**
-     * The longest side of the picture a grid is made from, in the editor and when saving: the same
-     * decode both times, so the saved photo gets exactly the grid the preview showed.
-     */
-    const val PhotoSide = 2048
+    /** The sliders Auto sets: Light's and Colour's. */
+    val Sliders = listOf(
+        Adjustment.Exposure, Adjustment.Brilliance, Adjustment.Highlights, Adjustment.Shadows, Adjustment.Contrast,
+        Adjustment.Whites, Adjustment.Blacks, Adjustment.Warmth, Adjustment.Tint, Adjustment.Vibrance, Adjustment.Saturation,
+    )
 
-    /** [item]'s grid, decoded as the editor's preview is; null if there's no model or no picture. */
-    suspend fun gridFor(context: Context, item: com.subhashh.lumen.data.MediaItem): Grid? = withContext(Dispatchers.Default) {
-        val weights = weights(context) ?: return@withContext null
-        val photo = PhotoEditSaver.decode(context, item, PhotoSide) ?: return@withContext null
-        try { grid(weights, photo) } finally { photo.recycle() }
+    /**
+     * The slider values that come closest to HDRNet's retouch of [photo] (upright, any size): it
+     * looks at the photo, retouches a sample of its pixels, then the sliders are searched for the
+     * edit that matches those best. Small values are preferred, and sliders working against each
+     * other (Vibrance up, Saturation down) are avoided, so the result reads like a person's edit.
+     * Off the main thread; about half a second.
+     */
+    fun sliders(weights: Weights, photo: Bitmap): Map<Adjustment, Float> {
+        val grid = grid(weights, photo)
+        // An even sample of pixels: the photo, its HDRNet retouch (both sRGB) and its linear colour.
+        val across = SampleSide
+        val down = maxOf(1, (SampleSide.toLong() * photo.height / photo.width).toInt())
+        val n = across * down
+        val linear = FloatArray(n * 3)
+        val target = FloatArray(n * 3)
+        for (j in 0 until down) for (i in 0 until across) {
+            val u = (i + 0.5f) / across
+            val v = (j + 0.5f) / down
+            val c = photo.getPixel((u * photo.width).toInt().coerceAtMost(photo.width - 1), (v * photo.height).toInt().coerceAtMost(photo.height - 1))
+            val r = ((c shr 16) and 0xFF) / 255f
+            val g = ((c shr 8) and 0xFF) / 255f
+            val b = (c and 0xFF) / 255f
+            val k = (j * across + i) * 3
+            linear[k] = EditColor.toLinear(r); linear[k + 1] = EditColor.toLinear(g); linear[k + 2] = EditColor.toLinear(b)
+            retouch(weights, grid, r, g, b, u, v, target, k)
+        }
+
+        fun cost(values: FloatArray): Float {
+            val p = paramsOf(values)
+            var err = 0.0
+            for (k in 0 until n) {
+                val out = EditColor.pixel(p, linear[k * 3], linear[k * 3 + 1], linear[k * 3 + 2])
+                for (c in 0 until 3) {
+                    val d = out[c] - target[k * 3 + c]
+                    err += d * d
+                }
+            }
+            var size = 0f
+            for (x in values) size += x * x
+            var fight = 0f
+            for ((a, b) in Opposed) fight += maxOf(0f, -values[a] * values[b])
+            return (err / (n * 3)).toFloat() + Lambda * size / values.size + Mu * fight
+        }
+
+        // Coordinate search: nudge one slider at a time, halving the step when nothing helps.
+        val values = FloatArray(Sliders.size)
+        var best = cost(values)
+        var step = 0.25f
+        while (step >= 0.01f) {
+            var improved = false
+            for (s in values.indices) {
+                for (direction in intArrayOf(1, -1)) {
+                    val old = values[s]
+                    val tried = (old + direction * step).coerceIn(-1f, 1f)
+                    if (tried == old) continue
+                    values[s] = tried
+                    val c = cost(values)
+                    if (c < best) {
+                        best = c
+                        improved = true
+                        break
+                    }
+                    values[s] = old
+                }
+            }
+            if (!improved) step /= 2f
+        }
+        // Whole percent, as the dials show them; the smallest left out.
+        return Sliders.indices.associate { Sliders[it] to (Math.round(values[it] * 100f) / 100f).let { v -> if (kotlin.math.abs(v) < 0.03f) 0f else v } }
     }
+
+    /** EditColor's numbers for slider [values] in [Sliders] order, nothing else moved. */
+    private fun paramsOf(values: FloatArray): EditColor.Params {
+        val exposure = Math.pow(2.0, 2.0 * values[0]).toFloat()
+        val warmth = values[7]
+        val tint = values[8]
+        fun stops(x: Float) = Math.pow(2.0, x.toDouble()).toFloat()
+        return EditColor.Params(
+            gain = floatArrayOf(
+                exposure * stops(EditColor.WarmthStops * warmth + EditColor.TintStops / 2 * tint),
+                exposure * stops(-EditColor.TintStops * tint),
+                exposure * stops(-EditColor.WarmthStops * warmth + EditColor.TintStops / 2 * tint),
+            ),
+            brilliance = values[1], highlights = values[2], shadows = values[3], contrast = values[4],
+            whites = values[5], blacks = values[6], vibrance = values[9], saturation = values[10],
+            mixer = FloatArray(ColorBand.entries.size * 3), curves = null, matrix = null,
+        )
+    }
+
+    /**
+     * HDRNet's retouch of one sRGB colour at [u], [v] (0 to 1 across the upright photo), into
+     * [out] at [at]: the learned guide gives its brightness level, and the formula there,
+     * interpolated between the nearest cells (centres at half a cell, edges clamped), its colour.
+     */
+    fun retouch(weights: Weights, grid: Grid, r: Float, g: Float, b: Float, u: Float, v: Float, out: FloatArray, at: Int) {
+        val ccm = weights.ccm
+        val bias = weights.ccmBias
+        // TensorFlow multiplies the colour as a row: input[i] × ccm[i][j].
+        val gIn = FloatArray(3) { j -> r * ccm[j] + g * ccm[3 + j] + b * ccm[6 + j] + bias[j] }
+        var level = weights.mixBias
+        for (ch in 0 until 3) {
+            var acc = 0f
+            for (k in 0 until 16) acc += weights.slopes[ch * 16 + k] * maxOf(gIn[ch] - weights.shifts[ch * 16 + k], 0f)
+            level += weights.mix[ch] * acc
+        }
+        val fx = u.coerceIn(0f, 1f) * Grid.Width - 0.5f
+        val fy = v.coerceIn(0f, 1f) * Grid.Height - 0.5f
+        val fz = level.coerceIn(0f, 1f) * Grid.Depth - 0.5f
+        val x0 = kotlin.math.floor(fx).toInt(); val y0 = kotlin.math.floor(fy).toInt(); val z0 = kotlin.math.floor(fz).toInt()
+        val tx = fx - x0; val ty = fy - y0; val tz = fz - z0
+        val coef = FloatArray(12)
+        for (dy in 0..1) for (dx in 0..1) for (dz in 0..1) {
+            val w = (if (dx == 1) tx else 1 - tx) * (if (dy == 1) ty else 1 - ty) * (if (dz == 1) tz else 1 - tz)
+            if (w == 0f) continue
+            val gx = (x0 + dx).coerceIn(0, Grid.Width - 1)
+            val gy = (y0 + dy).coerceIn(0, Grid.Height - 1)
+            val gz = (z0 + dz).coerceIn(0, Grid.Depth - 1)
+            val base = ((gy * Grid.Width + gx) * Grid.Depth + gz) * 12
+            for (k in 0 until 12) coef[k] += w * grid.values[base + k]
+        }
+        for (o in 0 until 3) {
+            out[at + o] = (coef[o * 4] * r + coef[o * 4 + 1] * g + coef[o * 4 + 2] * b + coef[o * 4 + 3]).coerceIn(0f, 1f)
+        }
+    }
+
+    /** Pixels across the sample Auto matches. */
+    private const val SampleSide = 48
+    /** How much small values are preferred, and sliders working against each other avoided. */
+    private const val Lambda = 0.004f
+    private const val Mu = 0.004f
+    /** Pairs (in [Sliders] order) that shouldn't pull opposite ways. */
+    private val Opposed = listOf(9 to 10, 2 to 5, 3 to 6, 1 to 3, 0 to 5)
 }

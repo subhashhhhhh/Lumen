@@ -234,8 +234,6 @@ enum class Adjustment(val min: Float = -1f, /** Part of [PhotoEdit.colorMatrix];
     Clarity, Texture, Sharpen(min = 0f), NoiseReduction(min = 0f),
     // Effects
     Vignette(min = 0f), Grain(min = 0f), GrainSize(min = 0f),
-    /** Smart Auto's amount (see [SmartAuto]): not in a group; its dial is Light's Auto. */
-    Auto(min = 0f),
 }
 
 /** The sliders grouped as the editor shows them, in order. */

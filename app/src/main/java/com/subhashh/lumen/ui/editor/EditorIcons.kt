@@ -71,7 +71,6 @@ internal object EditorIcons {
         Adjustment.Vignette -> Vignette
         Adjustment.Grain -> Grain
         Adjustment.GrainSize -> GrainSize
-        Adjustment.Auto -> Auto
     }
 
     private fun stroke(path: String, width: Float = 1.6f) = lazy {
