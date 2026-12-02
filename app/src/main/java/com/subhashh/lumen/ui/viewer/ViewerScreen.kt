@@ -133,6 +133,9 @@ import com.subhashh.lumen.ui.components.glass
 import com.subhashh.lumen.ui.theme.LocalGlassColors
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import androidx.compose.ui.input.pointer.isAltPressed
+import androidx.compose.ui.input.pointer.isCtrlPressed
+import androidx.compose.ui.input.pointer.isMetaPressed
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
@@ -559,12 +562,49 @@ fun ViewerScreen(
         val overControls = mouseY < edgeKeep || mouseY > viewerHeight - edgeKeep * 1.4f
         if (!overControls && !moreOpen && !sheetVisible) chromeVisible = false
     }
+    // The mouse wheel and a trackpad's two-finger swipe: Ctrl zooms around the pointer, a zoomed
+    // photo moves, otherwise one swipe or wheel turn is one photo (however hard it's flicked).
+    val wheelVideo by rememberUpdatedState(current?.isVideo == true)
+    var wheelLast by remember { androidx.compose.runtime.mutableLongStateOf(0L) }
+    var wheelSum by remember { androidx.compose.runtime.mutableFloatStateOf(0f) }
+    var wheelPaged by remember { mutableStateOf(false) }
     BoxWithConstraints(modifier.fillMaxSize()
         .onSizeChanged { viewerHeight = it.height.toFloat() }
         .pointerInput(Unit) {
             awaitPointerEventScope {
                 while (true) {
                     val event = awaitPointerEvent(androidx.compose.ui.input.pointer.PointerEventPass.Initial)
+                    if (event.type == androidx.compose.ui.input.pointer.PointerEventType.Scroll && !sheetVisible && !moreOpen) {
+                        val change = event.changes.firstOrNull() ?: continue
+                        val delta = change.scrollDelta
+                        val keys = event.keyboardModifiers
+                        // Alt + wheel is Telephoto's own zoom: leave it to it.
+                        if (keys.isAltPressed) continue
+                        val now = android.os.SystemClock.uptimeMillis()
+                        val zoom = currentZoom
+                        if (keys.isCtrlPressed || keys.isMetaPressed) {
+                            if (zoom != null && !wheelVideo) {
+                                val factor = kotlin.math.exp(-delta.y * WheelZoomStep)
+                                scope.launch { zoom.zoomBy(factor, change.position, androidx.compose.animation.core.snap()) }
+                            }
+                        } else if (zoomed && zoom != null) {
+                            val step = WheelPanStep.dp.toPx()
+                            scope.launch { zoom.panBy(Offset(-delta.x * step, -delta.y * step), androidx.compose.animation.core.snap()) }
+                        } else if (atRest && !motion.dragging && !panelTouch) {
+                            // A pause ends the gesture; until then, one page at most.
+                            if (now - wheelLast > WheelGestureGapMs) { wheelSum = 0f; wheelPaged = false }
+                            val along = if (abs(delta.x) > abs(delta.y)) delta.x else delta.y
+                            wheelSum += along
+                            if (!wheelPaged && abs(wheelSum) >= 1f) {
+                                wheelPaged = true
+                                val target = (pager.currentPage + if (wheelSum > 0f) 1 else -1).coerceIn(0, (pager.pageCount - 1).coerceAtLeast(0))
+                                if (target != pager.currentPage) scope.launch { pager.animateScrollToPage(target) }
+                            }
+                        }
+                        wheelLast = now
+                        change.consume()
+                        continue
+                    }
                     val mouse = event.changes.firstOrNull { it.type == androidx.compose.ui.input.pointer.PointerType.Mouse } ?: continue
                     if (event.type == androidx.compose.ui.input.pointer.PointerEventType.Move) {
                         mouseY = mouse.position.y
@@ -1662,3 +1702,9 @@ private fun AiPill(item: MediaItem, backdrop: Backdrop, onClick: () -> Unit, mod
 
 /** How long a resting mouse leaves the viewer's controls up. */
 private const val MouseIdleMs = 2500L
+/** Ctrl + one wheel notch zooms by e^0.15 (about 16%). */
+private const val WheelZoomStep = 0.15f
+/** One wheel notch moves a zoomed photo this far. */
+private const val WheelPanStep = 64
+/** Wheel or trackpad events further apart than this are separate gestures. */
+private const val WheelGestureGapMs = 220L

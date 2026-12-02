@@ -22,6 +22,8 @@ import androidx.compose.foundation.gestures.calculateCentroid
 import androidx.compose.foundation.gestures.calculatePan
 import androidx.compose.foundation.gestures.calculateRotation
 import androidx.compose.foundation.gestures.calculateZoom
+import androidx.compose.ui.input.pointer.isCtrlPressed
+import androidx.compose.ui.input.pointer.isMetaPressed
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -773,6 +775,30 @@ private fun EditPreview(
         }
         Canvas(
             Modifier.fillMaxSize().onGloballyPositioned { placed = it.boundsInRoot() }
+                .pointerInput(cropping) {
+                    if (cropping) return@pointerInput
+                    // A mouse: Ctrl + wheel zooms around the pointer; the wheel moves a zoomed photo.
+                    awaitPointerEventScope {
+                        while (true) {
+                            val event = awaitPointerEvent()
+                            if (event.type != androidx.compose.ui.input.pointer.PointerEventType.Scroll) continue
+                            val change = event.changes.firstOrNull() ?: continue
+                            val keys = event.keyboardModifiers
+                            val ctrl = keys.isCtrlPressed || keys.isMetaPressed
+                            if (!ctrl && zoom.isFitted) continue
+                            val canvas = Size(size.width.toFloat(), size.height.toFloat())
+                            val fitted = fittedBoxes(canvas, bitmap, currentEdit, currentEdit.crop, PreviewPadding.toPx(), currentEdit.padding).second.size
+                            val delta = change.scrollDelta
+                            zoom = if (ctrl) {
+                                zoom.step(change.position, kotlin.math.exp(-delta.y * 0.15f), Offset.Zero, fitted, canvas)
+                            } else {
+                                val step = 64.dp.toPx()
+                                zoom.step(change.position, 1f, Offset(-delta.x * step, -delta.y * step), fitted, canvas)
+                            }
+                            change.consume()
+                        }
+                    }
+                }
                 .pointerInput(cropping) {
                     if (cropping) return@pointerInput
                     // Holding shows the original; two fingers zoom and move it, one finger moves it
