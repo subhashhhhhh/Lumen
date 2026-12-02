@@ -56,6 +56,44 @@ object EditOriginals {
         check(part.renameTo(File(folder, "$id.$extension"))) { "Couldn't keep the original of $id" }
     }
 
+    /** Deletes [id]'s kept original, if any (its photo went into the encrypted vault). */
+    fun forget(context: Context, id: Long) = forget(folder(context), id)
+
+    internal fun forget(folder: File, id: Long) {
+        folder.listFiles { file -> file.name.startsWith("$id.") }?.forEach { it.delete() }
+    }
+
+    /**
+     * Lets go of originals whose photo is gone: deleted for good, hidden, or moved out of Lumen's
+     * sight. A photo must be missing from [present] (the library and Recently Deleted) for
+     * [MissingDays] in a row first, so an SD card taken out for a day loses nothing. Call only
+     * with the whole library (never with "Select photos" access, which shows only some).
+     */
+    fun prune(context: Context, present: Set<Long>) = prune(folder(context), present, System.currentTimeMillis())
+
+    internal fun prune(folder: File, present: Set<Long>, now: Long) {
+        val details = folder.listFiles { file -> file.name.endsWith(".properties") } ?: return
+        for (file in details) {
+            val id = file.name.removeSuffix(".properties").toLongOrNull() ?: continue
+            val properties = runCatching { file.inputStream().use { Properties().apply { load(it) } } }.getOrNull() ?: continue
+            val missingSince = properties.getProperty(KeyMissingSince)?.toLongOrNull()
+            when {
+                id in present -> if (missingSince != null) {
+                    properties.remove(KeyMissingSince)
+                    file.outputStream().use { properties.store(it, null) }
+                }
+                missingSince == null -> {
+                    properties.setProperty(KeyMissingSince, now.toString())
+                    file.outputStream().use { properties.store(it, null) }
+                }
+                now - missingSince >= MissingDays * 86_400_000L -> forget(folder, id)
+            }
+        }
+    }
+
+    private const val KeyMissingSince = "missingSince"
+    internal const val MissingDays = 7
+
     /** The space kept originals take, in bytes. */
     fun size(context: Context): Long = folder(context).listFiles()?.sumOf { it.length() } ?: 0L
 }

@@ -10,6 +10,7 @@ import com.subhashh.lumen.data.HiddenMedia
 import com.subhashh.lumen.data.LumenPrefs
 import com.subhashh.lumen.data.MediaItem
 import com.subhashh.lumen.data.MediaRepository
+import com.subhashh.lumen.data.edit.EditOriginals
 import android.database.ContentObserver
 import android.os.Handler
 import android.os.Looper
@@ -24,6 +25,8 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.Dispatchers
 
 class LibraryViewModel(application: Application) : AndroidViewModel(application) {
 
@@ -85,7 +88,27 @@ class LibraryViewModel(application: Application) : AndroidViewModel(application)
             val trash = async { repository.loadTrash() }
             _allItems.value = library.await()
             _trash.value = trash.await()
+            // Kept originals of photos that are gone (see EditOriginals.prune); only with the whole
+            // library in view, never with "Select photos" access.
+            val all = _allItems.value.orEmpty()
+            if (all.isNotEmpty() && seesWholeLibrary()) {
+                val present = HashSet<Long>(all.size + _trash.value.size).apply {
+                    all.mapTo(this) { it.id }
+                    _trash.value.mapTo(this) { it.id }
+                }
+                withContext(Dispatchers.IO) { runCatching { EditOriginals.prune(getApplication(), present) } }
+            }
         }
+    }
+
+    /** Full photo access, not Android 14's "Select photos": only then is a missing photo really gone. */
+    private fun seesWholeLibrary(): Boolean {
+        val permission = if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.TIRAMISU) {
+            android.Manifest.permission.READ_MEDIA_IMAGES
+        } else {
+            android.Manifest.permission.READ_EXTERNAL_STORAGE
+        }
+        return getApplication<Application>().checkSelfPermission(permission) == android.content.pm.PackageManager.PERMISSION_GRANTED
     }
 
     private val _hiddenAll = MutableStateFlow<List<MediaItem>?>(null)

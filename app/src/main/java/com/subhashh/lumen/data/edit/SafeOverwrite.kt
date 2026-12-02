@@ -124,13 +124,22 @@ object SafeOverwrite {
                 val stored = targetFor(name).write(aside)
                 check(stored == aside.length())
             }
-            if (ok.isSuccess) {
-                Log.w(Tag, "Put back $name after an unfinished write")
-                note.delete()
-                aside.delete()
-            } else {
+            val gone = ok.exceptionOrNull() is java.io.FileNotFoundException
+            val stale = startedAt - note.lastModified() > GiveUpDays * 86_400_000L
+            when {
+                ok.isSuccess -> {
+                    Log.w(Tag, "Put back $name after an unfinished write")
+                    note.delete()
+                    aside.delete()
+                }
+                // The file was deleted since, or it has failed for days: don't keep a copy forever.
+                gone || stale -> {
+                    Log.w(Tag, "Gave up putting back $name", ok.exceptionOrNull())
+                    note.delete()
+                    aside.delete()
+                }
                 // No write access right now (a MediaStore grant ended): keep it for the next try.
-                Log.e(Tag, "Couldn't put back $name yet; its old contents are in $aside", ok.exceptionOrNull())
+                else -> Log.e(Tag, "Couldn't put back $name yet; its old contents are in $aside", ok.exceptionOrNull())
             }
         }
         // Copies left without a note: the write had finished, or never started.
@@ -155,4 +164,5 @@ object SafeOverwrite {
         note.inputStream().use { input -> Properties().apply { load(input) }.getProperty("target") }
 
     private const val Tag = "SafeOverwrite"
+    internal const val GiveUpDays = 7
 }
