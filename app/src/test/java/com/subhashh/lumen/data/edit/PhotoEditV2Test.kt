@@ -53,7 +53,7 @@ class PhotoEditV2Test {
         edit = edit.with(CurveChannel.Rgb, listOf(CurvePoint(0f, 0.05f), CurvePoint(0.25f, 0.2f), CurvePoint(0.75f, 0.85f), CurvePoint(1f, 0.97f)))
         edit = edit.with(CurveChannel.Blue, listOf(CurvePoint(0f, 0f), CurvePoint(0.5f, 0.45f), CurvePoint(1f, 1f)))
         val text = edit.encode()
-        assertTrue(text.startsWith("3|"))
+        assertTrue(text.startsWith("4|"))
         assertEquals(edit, PhotoEdit.decode(text))
         assertEquals(PhotoEdit(), PhotoEdit.decode(PhotoEdit().encode()))
         val mixerOnly = PhotoEdit().with(redHue, -0.5f)
@@ -85,8 +85,10 @@ class PhotoEditV2Test {
             good.replace("0.0,0.2", "0.0;0.2"),
             good.substringBeforeLast("|"),
             "$good|extra",
-            "2" + good.drop(1), // a version 3 body labelled 2
-            "3" + good.substringBeforeLast("|").drop(1), // a version 2 body labelled 3
+            "2" + good.drop(1), // a version 4 body labelled 2
+            "3" + good.drop(1), // a version 4 body labelled 3
+            "4" + good.substringBeforeLast("|").drop(1), // a version 3 body labelled 4
+            "3" + good.substringBeforeLast("|").substringBeforeLast("|").drop(1), // a version 2 body labelled 3
             "2|0|0|0|0,0,1,1|None|",
         )) assertNull("\"$text\" decoded", PhotoEdit.decode(text))
     }
