@@ -122,7 +122,8 @@ internal fun TextEntry(typing: TextTyping, onDone: (TextOverlay) -> Unit) {
     Box(
         Modifier
             .fillMaxSize()
-            .background(Color.Black.copy(alpha = 0.6f))
+            // Dark enough that the editor's own buttons underneath don't show through.
+            .background(Color.Black.copy(alpha = 0.88f))
             .clickable(remember { MutableInteractionSource() }, indication = null, onClick = finish)
             .statusBarsPadding()
             .imePadding(),
@@ -162,7 +163,7 @@ internal fun TextEntry(typing: TextTyping, onDone: (TextOverlay) -> Unit) {
                 }
                 BasicTextField(
                     value = field,
-                    onValueChange = { field = it.copy(text = it.text.take(TextOverlay.MaxLength)) },
+                    onValueChange = { field = if (it.text.length > TextOverlay.MaxLength) it.copy(text = TextOverlay.clip(it.text)) else it },
                     textStyle = androidx.compose.ui.text.TextStyle(
                         color = ink,
                         fontFamily = family,
