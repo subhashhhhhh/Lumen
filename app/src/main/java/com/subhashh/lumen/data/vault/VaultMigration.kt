@@ -57,6 +57,9 @@ object VaultMigration {
     suspend fun hideIntoVault(context: Context, items: List<MediaItem>, path: (MediaItem) -> String?): Int =
         items.count { item ->
             val file = path(item)?.let { File(it) } ?: return@count false
-            Vault.add(context, file, Vault.Details.of(item, file, visible = true))
+            Vault.add(context, file, Vault.Details.of(item, file, visible = true)).also { added ->
+                // A plain copy of an encrypted photo mustn't stay behind for Revert.
+                if (added) com.subhashh.lumen.data.edit.EditOriginals.forget(context, item.id)
+            }
         }
 }
