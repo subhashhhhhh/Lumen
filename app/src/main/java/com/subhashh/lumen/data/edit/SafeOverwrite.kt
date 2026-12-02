@@ -4,6 +4,7 @@ import android.content.ContentResolver
 import android.content.Context
 import android.net.Uri
 import android.os.ParcelFileDescriptor
+import android.provider.MediaStore
 import android.util.Log
 import java.io.File
 import java.io.FileOutputStream
@@ -105,11 +106,26 @@ object SafeOverwrite {
      */
     fun recover(context: Context) {
         val resolver = context.contentResolver
-        recover(folder(context), System.currentTimeMillis()) { name -> ContentTarget(resolver, Uri.parse(name)) }
+        val mounted = runCatching { MediaStore.getExternalVolumeNames(context) }.getOrDefault(emptySet())
+        recover(
+            folder(context), System.currentTimeMillis(),
+            // An SD card that's out also gives FileNotFoundException: only a mounted volume's
+            // missing file is really gone.
+            gone = { name, error ->
+                error is java.io.FileNotFoundException &&
+                    runCatching { MediaStore.getVolumeName(Uri.parse(name)) in mounted }.getOrDefault(false)
+            },
+        ) { name -> ContentTarget(resolver, Uri.parse(name)) }
     }
 
     /** Only files from before [startedAt]: a write that begins while this runs is left alone. */
-    internal fun recover(folder: File, startedAt: Long, targetFor: (String) -> Target) {
+    internal fun recover(
+        folder: File,
+        startedAt: Long,
+        /** Whether a failed write back means the file no longer exists. */
+        gone: (name: String, error: Throwable) -> Boolean = { _, error -> error is java.io.FileNotFoundException },
+        targetFor: (String) -> Target,
+    ) {
         val notes = folder.listFiles { file -> file.name.endsWith(".note") && file.lastModified() < startedAt } ?: return
         for (note in notes) {
             val aside = File(folder, note.name.removeSuffix(".note") + ".bak")
@@ -124,7 +140,7 @@ object SafeOverwrite {
                 val stored = targetFor(name).write(aside)
                 check(stored == aside.length())
             }
-            val gone = ok.exceptionOrNull() is java.io.FileNotFoundException
+            val deleted = ok.exceptionOrNull()?.let { gone(name, it) } == true
             val stale = startedAt - note.lastModified() > GiveUpDays * 86_400_000L
             when {
                 ok.isSuccess -> {
@@ -133,7 +149,7 @@ object SafeOverwrite {
                     aside.delete()
                 }
                 // The file was deleted since, or it has failed for days: don't keep a copy forever.
-                gone || stale -> {
+                deleted || stale -> {
                     Log.w(Tag, "Gave up putting back $name", ok.exceptionOrNull())
                     note.delete()
                     aside.delete()
