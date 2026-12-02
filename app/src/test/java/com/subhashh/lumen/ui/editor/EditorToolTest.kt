@@ -14,7 +14,7 @@ class EditorToolTest {
     fun everySliderIsInExactlyOneTool() {
         val shown = EditorTool.entries.flatMap { it.adjustments }
         assertEquals("a slider in two tools", shown.size, shown.toSet().size)
-        assertEquals("a slider with no tool", Adjustment.entries.toSet() - Adjustment.Brightness - Adjustment.Auto, shown.toSet())
+        assertEquals("a slider with no tool", Adjustment.entries.toSet() - Adjustment.Brightness, shown.toSet())
     }
 
     @Test

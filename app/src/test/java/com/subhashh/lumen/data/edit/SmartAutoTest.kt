@@ -288,21 +288,113 @@ class SmartAutoTest {
         assertEquals(seen.sorted(), seen)
     }
 
-    // --- In the recipe ---
+    // --- Auto's sliders (a1eab9e) ---
 
-    @Test
-    fun theAmountIsSavedWithTheEdit() {
-        val edit = PhotoEdit().with(Adjustment.Auto, 0.6f)
-        assertEquals(0.6f, PhotoEdit.decode(edit.encode())!!.level(Adjustment.Auto), 0f)
-        assertEquals(0f, Adjustment.Auto.min, 0f)
-        assertFalse(PhotoEdit().with(Adjustment.Auto, 0.3f).isUnchanged)
-        assertTrue("a negative amount was kept", PhotoEdit().with(Adjustment.Auto, -0.5f).isUnchanged)
+    /** Weights whose grid is the same formula everywhere: out = [gain] × colour + [offset] per channel. */
+    private fun uniformRetouch(gain: Float, offset: FloatArray = FloatArray(3)): SmartAuto.Weights {
+        val tensors = sizes.map { FloatArray(it) }.toMutableList()
+        tensors[22] = FloatArray(96) { channel ->
+            val i = channel / 8 / 3
+            val o = channel / 8 % 3
+            when { i == 3 -> offset[o]; i == o -> gain; else -> 0f }
+        }
+        return SmartAuto.Weights(tensors)
+    }
+
+    /** A 300×200 photo with every kind of colour: red across, green down, blue in bands. */
+    private fun colourful() = Bitmap.createBitmap(300, 200, Bitmap.Config.ARGB_8888).apply {
+        for (y in 0 until 200) for (x in 0 until 300) setPixel(x, y, Color.rgb(20 + x * 210 / 300, 20 + y * 210 / 200, if ((x / 50 + y / 50) % 2 == 0) 60 else 190))
     }
 
     @Test
-    fun autoIsALayerNotASliderOrAColourMatrix() {
-        assertTrue(AdjustGroup.entries.none { Adjustment.Auto in it.adjustments })
-        assertFalse(Adjustment.Auto.inMatrix)
-        assertNull("Auto alone made a colour matrix", PhotoEdit().with(Adjustment.Auto, 1f).colorMatrix())
+    fun retouchMatchesHdrnetsSlicing() {
+        // bilateral_slice_apply: gx = (x + 0.5) · gw / w, cells centred at half a cell, tent weights, indices clamped.
+        val random = Random(5)
+        val weights = randomWeights(9)
+        val grid = SmartAuto.Grid(FloatArray(16 * 16 * 8 * 12) { random.nextFloat() * 1.2f - 0.1f })
+        val out = FloatArray(3)
+        repeat(400) {
+            val (r, g, b) = Triple(random.nextFloat(), random.nextFloat(), random.nextFloat())
+            val u = if (it % 10 == 0) 0f else if (it % 10 == 1) 1f else random.nextFloat()
+            val v = if (it % 7 == 0) 0.999f else random.nextFloat()
+            SmartAuto.retouch(weights, grid, r, g, b, u, v, out, 0)
+            val gIn = DoubleArray(3) { j -> r * weights.ccm[j] + g * weights.ccm[3 + j] + b * weights.ccm[6 + j] + weights.ccmBias[j].toDouble() }
+            var level = weights.mixBias.toDouble()
+            for (ch in 0 until 3) for (k in 0 until 16) level += weights.mix[ch] * weights.slopes[ch * 16 + k] * max(gIn[ch] - weights.shifts[ch * 16 + k], 0.0)
+            val gx = u * 16.0; val gy = v * 16.0; val gz = level.coerceIn(0.0, 1.0) * 8
+            val want = DoubleArray(3)
+            for (yy in Math.floor(gy - 0.5).toInt().let { it..it + 1 })
+                for (xx in Math.floor(gx - 0.5).toInt().let { it..it + 1 })
+                    for (zz in Math.floor(gz - 0.5).toInt().let { it..it + 1 }) {
+                        val w = max(1 - abs(yy + 0.5 - gy), 0.0) * max(1 - abs(xx + 0.5 - gx), 0.0) * max(1 - abs(zz + 0.5 - gz), 0.0)
+                        val base = ((yy.coerceIn(0, 15) * 16 + xx.coerceIn(0, 15)) * 8 + zz.coerceIn(0, 7)) * 12
+                        for (o in 0 until 3) want[o] += w * (grid.values[base + o * 4] * r + grid.values[base + o * 4 + 1] * g + grid.values[base + o * 4 + 2] * b + grid.values[base + o * 4 + 3])
+                    }
+            for (o in 0 until 3) assertEquals("pixel $it channel $o", want[o].coerceIn(0.0, 1.0), out[o].toDouble(), 1e-4)
+        }
+    }
+
+    @Test
+    fun aRetouchThatChangesNothingMovesNoSlider() {
+        val sliders = SmartAuto.sliders(uniformRetouch(1f), colourful())
+        assertEquals(SmartAuto.Sliders.toSet(), sliders.keys)
+        assertTrue("sliders moved for no change: $sliders", sliders.values.all { it == 0f })
+    }
+
+    @Test
+    fun aDarkerRetouchLowersExposureAndNothingElseMuch() {
+        val sliders = SmartAuto.sliders(uniformRetouch(0.7f), colourful())
+        assertTrue("$sliders", sliders.getValue(Adjustment.Exposure) < 0f || sliders.getValue(Adjustment.Whites) < 0f)
+        for (colour in listOf(Adjustment.Warmth, Adjustment.Tint)) assertTrue("$colour moved: $sliders", abs(sliders.getValue(colour)) <= 0.1f)
+    }
+
+    @Test
+    fun aWarmerRetouchRaisesWarmth() {
+        val sliders = SmartAuto.sliders(uniformRetouch(1f, floatArrayOf(0.07f, 0f, -0.07f)), colourful())
+        assertTrue("$sliders", sliders.getValue(Adjustment.Warmth) > 0f)
+    }
+
+    @Test
+    fun theChosenSlidersBringTheRealEditorCloserToTheRetouch() {
+        // Auto models the sliders with its own copy of EditColor.params: if the two drift apart, the
+        // values it picks stop doing in the editor what it thought they would.
+        val photo = colourful()
+        for (weights in listOf(uniformRetouch(0.7f), uniformRetouch(1f, floatArrayOf(0.07f, 0f, -0.07f)), uniformRetouch(1.25f, floatArrayOf(-0.05f, 0f, 0f)))) {
+            val grid = SmartAuto.grid(weights, photo)
+            val sliders = SmartAuto.sliders(weights, photo)
+            var edit = PhotoEdit()
+            for ((adjustment, value) in sliders) edit = edit.with(adjustment, value)
+            val edited = EditColor.params(edit)
+            val plain = EditColor.params(PhotoEdit())
+            var before = 0.0
+            var after = 0.0
+            val target = FloatArray(3)
+            for (y in 0 until 200 step 7) for (x in 0 until 300 step 7) {
+                val c = photo.getPixel(x, y)
+                val r = Color.red(c) / 255f; val g = Color.green(c) / 255f; val b = Color.blue(c) / 255f
+                SmartAuto.retouch(weights, grid, r, g, b, (x + 0.5f) / 300, (y + 0.5f) / 200, target, 0)
+                val lin = floatArrayOf(EditColor.toLinear(r), EditColor.toLinear(g), EditColor.toLinear(b))
+                val p0 = EditColor.pixel(plain, lin[0], lin[1], lin[2])
+                val p1 = EditColor.pixel(edited, lin[0], lin[1], lin[2])
+                for (o in 0 until 3) {
+                    before += (p0[o] - target[o]).let { it * it }
+                    after += (p1[o] - target[o]).let { it * it }
+                }
+            }
+            assertTrue("$sliders: error $after not well under $before", after < before * 0.5)
+        }
+    }
+
+    @Test
+    fun valuesAreWholePercentsInRange() {
+        for (weights in listOf(randomWeights(1), randomWeights(2), uniformRetouch(1.4f))) {
+            val sliders = SmartAuto.sliders(weights, colourful())
+            for ((adjustment, value) in sliders) {
+                assertTrue("$adjustment $value", value in -1f..1f)
+                assertEquals("$adjustment $value", Math.round(value * 100f) / 100f, value, 0f)
+                assertTrue("$adjustment $value is too small to show", value == 0f || abs(value) >= 0.03f)
+            }
+            assertEquals(SmartAuto.sliders(weights, colourful()), sliders)
+        }
     }
 }

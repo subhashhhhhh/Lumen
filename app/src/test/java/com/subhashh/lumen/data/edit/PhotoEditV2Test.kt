@@ -106,10 +106,9 @@ class PhotoEditV2Test {
     }
 
     @Test
-    fun everySliderIsInExactlyOneGroupExceptTheOldBrightnessAndAuto() {
+    fun everySliderIsInExactlyOneGroupExceptTheOldBrightness() {
         val grouped = AdjustGroup.entries.flatMap { it.adjustments }
         assertEquals(grouped.size, grouped.toSet().size)
-        // Auto (b772d5b) is a layer with its own dial on Light, not a slider.
-        assertEquals(Adjustment.entries.toSet() - Adjustment.Brightness - Adjustment.Auto, grouped.toSet())
+        assertEquals(Adjustment.entries.toSet() - Adjustment.Brightness, grouped.toSet())
     }
 }
