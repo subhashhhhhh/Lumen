@@ -99,7 +99,7 @@ class RevertSurvivesHidingTest {
     fun anOldIdTakenMeanwhileGetsAFreeOne() {
         editedWithReplaceOriginal()
         val (_, packed) = EditOriginals.pack(context, photo.id, photo.relativePath, photo.name)!!
-        val copy = File.createTempFile("x", ".bin", context.cacheDir).apply { writeBytes(packed.file.readBytes()) }
+        val copy = File.createTempFile("packed", ".bin", context.cacheDir).apply { writeBytes(packed.file.readBytes()) }
         // Not forgotten: id 10 is still taken when it comes back.
         EditOriginals.unpack(context, packed.header, copy, "Pictures/Restored/", "IMG_1.jpg")
         val ids = folder.list()!!.filter { it.endsWith(".properties") }.map { it.removeSuffix(".properties").toLong() }
@@ -168,7 +168,7 @@ class RevertSurvivesHidingTest {
     fun rekeyNeverOverwritesAnotherPhotosOriginal() {
         editedWithReplaceOriginal()
         val other = media(20, name = "IMG_2.jpg")
-        EditOriginals.keep(context, other, File.createTempFile("o", ".jpg", context.cacheDir).apply { writeBytes(ByteArray(10) { 9 }) })
+        EditOriginals.keep(context, other, File.createTempFile("other", ".jpg", context.cacheDir).apply { writeBytes(ByteArray(10) { 9 }) })
         assertFalse(EditOriginals.rekey(folder, photo.id, other.id))
         assertArrayEquals(camera, EditOriginals.original(folder, photo.id)!!.readBytes())
         assertArrayEquals(ByteArray(10) { 9 }, EditOriginals.original(folder, other.id)!!.readBytes())
