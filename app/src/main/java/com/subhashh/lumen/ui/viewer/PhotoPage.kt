@@ -10,6 +10,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.input.pointer.pointerHoverIcon
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.layout.onSizeChanged
@@ -73,7 +75,22 @@ fun PhotoPage(
     val currentOnLongPress by rememberUpdatedState(onLongPress)
     var viewport by remember { mutableStateOf(IntSize.Zero) }
     val doubleClick = remember { FillOnDoubleClick { viewport } }
-    Box(modifier.fillMaxSize().onSizeChanged { viewport = it }) {
+    // A mouse over a line of text: the text cursor, as over any text that can be selected.
+    var overText by remember { mutableStateOf(false) }
+    Box(modifier.fillMaxSize().onSizeChanged { viewport = it }
+        .pointerInput(Unit) {
+            awaitPointerEventScope {
+                while (true) {
+                    val event = awaitPointerEvent(androidx.compose.ui.input.pointer.PointerEventPass.Initial)
+                    val change = event.changes.firstOrNull() ?: continue
+                    if (change.type != androidx.compose.ui.input.pointer.PointerType.Mouse) continue
+                    val live = currentLiveText
+                    overText = live != null && live.item?.id == item.id &&
+                        live.isTextAt(state.zoomableState.transformedContentBounds, change.position)
+                }
+            }
+        }
+        .pointerHoverIcon(if (overText) androidx.compose.ui.input.pointer.PointerIcon.Text else androidx.compose.ui.input.pointer.PointerIcon.Default)) {
     // Squares behind see-through parts (#27), fixed to the screen while the picture moves over
     // them. An opaque picture covers them completely.
     if (com.subhashh.lumen.data.Checkerboard.mayBeTransparent(item)) {
