@@ -56,7 +56,7 @@ class ShaderMatchesEditColorTest {
             "float t = toLinear1(tone(toSrgb1(max(l, 0.0))))",
         )) assertTrue("the shader doesn't match: $glsl", norm(shader).contains(norm(glsl)))
         // White balance and exposure reach the shader only through EditColor's own gains.
-        assertTrue(norm(shader).contains("glUniform3f(uGain, colors.gain[0], colors.gain[1], colors.gain[2])"))
+        assertTrue(shader.contains("glUniform3f(uGain, colors.gain[0], colors.gain[1], colors.gain[2])"))
         assertEquals(0.25f, EditColor.WarmthStops)
         assertEquals(0.15f, EditColor.TintStops)
     }
