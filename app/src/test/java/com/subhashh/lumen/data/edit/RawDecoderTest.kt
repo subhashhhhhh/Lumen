@@ -49,10 +49,12 @@ class RawDecoderTest {
         // At the edge: half of the long side exactly the size asked for is enough.
         assertTrue(RawDecoder.halfSize(4096, 3000, 2048, plenty))
         assertFalse(RawDecoder.halfSize(4094, 3000, 2048, plenty))
-        // A full develop needs BytesPerPixel a pixel within a third of free memory.
+        // fe6a3f6: a full develop needs BytesPerPixel a pixel within half of free memory.
         val pixels = 6000L * 4000
-        assertFalse(RawDecoder.halfSize(6000, 4000, Int.MAX_VALUE, pixels * RawDecoder.BytesPerPixel * 3))
-        assertTrue(RawDecoder.halfSize(6000, 4000, Int.MAX_VALUE, pixels * RawDecoder.BytesPerPixel * 3 - 3))
+        assertFalse(RawDecoder.halfSize(6000, 4000, Int.MAX_VALUE, pixels * RawDecoder.BytesPerPixel * 2))
+        assertTrue(RawDecoder.halfSize(6000, 4000, Int.MAX_VALUE, pixels * RawDecoder.BytesPerPixel * 2 - 2))
+        // The owner's case: a 20 MP RAW saves at full size on an 8 GB phone with ~3 GB free.
+        assertFalse(RawDecoder.halfSize(5472, 3648, Int.MAX_VALUE, 3L shl 30))
     }
 
     @Test
