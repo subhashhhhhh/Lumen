@@ -22,6 +22,7 @@ import com.subhashh.lumen.data.edit.MaskUniforms
 import com.subhashh.lumen.data.edit.Padding
 import com.subhashh.lumen.data.edit.PaddingBackdrop
 import com.subhashh.lumen.data.edit.PhotoEdit
+import com.subhashh.lumen.data.edit.Redaction
 import com.subhashh.lumen.data.edit.Redactor
 import com.subhashh.lumen.data.edit.PhotoEditRenderer
 import com.subhashh.lumen.data.edit.PhotoEditSaver
@@ -52,10 +53,21 @@ object GlExport {
             val small = PhotoEditSaver.decode(context, item, PaddingBackdrop.SourceSide)
             small?.let { kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) { PaddingBackdrop.of(it, edit) }.also { _ -> it.recycle() } }
         }
+        // Pixelated and blurred faces, worked out once from the whole photo so every tile paints the same.
+        val covers = if (edit.redactions.none { it.safeFill != Redaction.Fill.Solid }) null else {
+            val whole = PhotoEditSaver.decode(context, item, CoverSide) ?: error("Couldn't read the photo for its redactions")
+            try {
+                kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) {
+                    Redactor.covers(whole, edit.redactions, Affine(a = 1.0 / whole.width, e = 1.0 / whole.height))
+                }
+            } finally {
+                whole.recycle()
+            }
+        }
         EditSource.open(context, item).use { source ->
             val gl = GlThread.open("LumenEditExport")
             try {
-                val out = gl.run { renderTiles(source, edit, budget, backdrop, masks) }
+                val out = gl.run { renderTiles(source, edit, budget, backdrop, masks, covers) }
                 // Not with Fit: the fill around the photo has no HDR brightness to carry.
                 // Nor with redactions: the gain map is a picture of the photo too.
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE && edit.padding == null && !edit.isRedacted) {
@@ -70,7 +82,7 @@ object GlExport {
         }
     }
 
-    private fun renderTiles(source: EditSource, edit: PhotoEdit, budget: Long, backdrop: PaddingBackdrop?, ai: AiMasks?): Bitmap {
+    private fun renderTiles(source: EditSource, edit: PhotoEdit, budget: Long, backdrop: PaddingBackdrop?, ai: AiMasks?, covers: List<Redactor.Cover?>?): Bitmap {
         val program = EditProgram()
         try {
             program.setAiMasks(ai)
@@ -124,7 +136,7 @@ object GlExport {
                         decoded.recycle()
                         decoded = copy
                     }
-                    Redactor.apply(decoded, edit.redactions, decodedToRaw.then(rawToPhoto))
+                    Redactor.apply(decoded, edit.redactions, decodedToRaw.then(rawToPhoto), covers)
                 }
                 val texture = program.upload(decoded)
                 decoded.recycle()
@@ -169,6 +181,8 @@ object GlExport {
 
     private const val Tag = "GlExport"
     private const val TileSize = 2048
+    /** The whole photo is read this big to work out pixelated and blurred faces. */
+    private const val CoverSide = 2048
     private const val MipAlign = 64
     private const val MaxPixels = 100_000_000L
 }
