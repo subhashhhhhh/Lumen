@@ -81,6 +81,9 @@ object EditOriginals {
         val folder = folder(context)
         val recipe = File(folder, "${item.id}.recipe")
         val details = details(folder, item.id) ?: return
+        // Which file the original belongs to now: what a photo at its place must match to inherit it.
+        if (modified != null) details.setProperty(KeyFileModified, modified.toString())
+        if (size != null) details.setProperty(KeyFileSize, size.toString())
         if (fromOriginal && modified != null) {
             recipe.writeText(edit.encode())
             details.setProperty(KeyEditedModified, modified.toString())
@@ -117,6 +120,8 @@ object EditOriginals {
             "mimeType" to item.mimeType,
             "takenAt" to item.takenAt.toString(),
             "keptAt" to System.currentTimeMillis().toString(),
+            KeyFileModified to item.modified.toString(),
+            KeyFileSize to item.size.toString(),
         ),
     )
 
@@ -175,10 +180,10 @@ object EditOriginals {
             present.mapTo(this) { it.id }
             addAll(trash)
         }
-        val byPlace = present.associateBy { it.relativePath + it.name }
+        val byPlace = present.associate { it.relativePath + it.name to Placed(it.id, it.size, it.modified) }
         prune(
             folder(context), ids, System.currentTimeMillis(),
-            places = byPlace.mapValues { it.value.id },
+            places = byPlace,
             onDisk = { relativePath, name -> File(root, relativePath + name).exists() || File(root, "$relativePath.$name").exists() },
         )
     }
@@ -188,7 +193,7 @@ object EditOriginals {
         present: Set<Long>,
         now: Long,
         /** Photos in the library by place (relative path + name), for those that got a new id. */
-        places: Map<String, Long> = emptyMap(),
+        places: Map<String, Placed> = emptyMap(),
         /** Whether a photo's file is on disk though not in the library (hidden). */
         onDisk: (relativePath: String, name: String) -> Boolean = { _, _ -> false },
     ) {
@@ -199,7 +204,9 @@ object EditOriginals {
             val missingSince = properties.getProperty(KeyMissingSince)?.toLongOrNull()
             val relativePath = properties.getProperty(KeyRelativePath)
             val name = properties.getProperty(KeyName)
-            val moved = if (relativePath != null && name != null) places[relativePath + name] else null
+            // The photo now at its place, only if it's the same file (size and modified time as
+            // Lumen last left it): another photo given the same name there never inherits it.
+            val moved = if (relativePath != null && name != null) places[relativePath + name]?.takeIf { it.matches(properties) }?.id else null
             when {
                 id in present -> if (missingSince != null || properties.getProperty(KeyHidden) != null) {
                     properties.remove(KeyMissingSince)
@@ -220,6 +227,17 @@ object EditOriginals {
                 }
                 now - missingSince >= MissingDays * 86_400_000L -> forget(folder, id)
             }
+        }
+    }
+
+    /** A photo in the library at some place: its id, and what tells whether it's the same file. */
+    data class Placed(val id: Long, val size: Long, val modified: Long) {
+        /** Same file as [details] recorded: same modified time, and same size when both are known. Unknown never matches. */
+        internal fun matches(details: Properties): Boolean {
+            val recordedModified = details.getProperty(KeyFileModified)?.toLongOrNull() ?: return false
+            val recordedSize = details.getProperty(KeyFileSize)?.toLongOrNull()
+            if (recordedModified != modified) return false
+            return recordedSize == null || recordedSize <= 0 || size <= 0 || recordedSize == size
         }
     }
 
@@ -247,9 +265,11 @@ object EditOriginals {
      * The original of the photo at [relativePath] + [name] (or with [id]), packed for the vault, or
      * null if it has none. The caller encrypts it, then calls [forget] with the returned id.
      */
-    fun pack(context: Context, id: Long?, relativePath: String, name: String): Pair<Long, Packed>? {
+    fun pack(context: Context, id: Long?, relativePath: String, name: String, size: Long = 0, modified: Long? = null): Pair<Long, Packed>? {
         val folder = folder(context)
-        val found = id?.takeIf { original(folder, it) != null } ?: findByPlace(folder, relativePath, name) ?: return null
+        val found = id?.takeIf { original(folder, it) != null }
+            ?: modified?.let { findByPlace(folder, relativePath, name, Placed(0, size, it)) }
+            ?: return null
         val original = original(folder, found) ?: return null
         val details = details(folder, found) ?: Properties()
         val header = org.json.JSONObject().apply {
@@ -291,18 +311,24 @@ object EditOriginals {
         }
     }
 
-    /** The id whose original records the photo at [relativePath] + [name] (or its dot-file name). */
-    internal fun findByPlace(folder: File, relativePath: String, name: String): Long? {
+    /**
+     * The id whose original records the photo at [relativePath] + [name] (or its dot-file name),
+     * when [photo] is the same file (see [Placed.matches]).
+     */
+    internal fun findByPlace(folder: File, relativePath: String, name: String, photo: Placed): Long? {
         val visible = name.removePrefix(".")
         return folder.listFiles { file -> file.name.endsWith(".properties") }?.firstNotNullOfOrNull { file ->
             val properties = runCatching { file.inputStream().use { Properties().apply { load(it) } } }.getOrNull() ?: return@firstNotNullOfOrNull null
-            val matches = properties.getProperty(KeyRelativePath) == relativePath && properties.getProperty(KeyName)?.removePrefix(".") == visible
+            val matches = properties.getProperty(KeyRelativePath) == relativePath && properties.getProperty(KeyName)?.removePrefix(".") == visible &&
+                photo.matches(properties)
             if (matches) file.name.removeSuffix(".properties").toLongOrNull() else null
         }
     }
 
     private const val KeyMissingSince = "missingSince"
     private const val KeyHidden = "hidden"
+    private const val KeyFileModified = "fileModified"
+    private const val KeyFileSize = "fileSize"
     private const val KeyRelativePath = "relativePath"
     private const val KeyName = "name"
     internal const val MissingDays = 7
