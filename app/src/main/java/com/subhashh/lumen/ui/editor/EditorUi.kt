@@ -42,8 +42,17 @@ internal enum class EditorTool(@StringRes val label: Int, val adjustments: List<
             Filters -> EditorIcons.Filters
         }
 
+    /** Where this tool sits on the tool bars: Fit is inside Crop's tab. */
+    val barTool: EditorTool get() = if (this == Fit) Crop else this
+    val barIndex: Int get() = Bar.indexOf(barTool)
+
     /** Sliders tools: a row of dials (phone) or a list of sliders (wide). */
     val sliders: Boolean get() = adjustments.isNotEmpty()
+
+    companion object {
+        /** The tools the tool bars show. */
+        val Bar: List<EditorTool> = entries.filter { it != Fit }
+    }
 }
 
 /**
