@@ -39,6 +39,65 @@ internal object EditorIcons {
     val Rotate by stroke("M4.5 9.5A8 8 0 1 1 6 16.5M4.5 4.5v5h5")
     val Flip by stroke("M12 3v18M9 6.5L4 17.5h5zM15 6.5l5 11h-5z")
 
+    // Chips: what a button does, drawn small before its word.
+    val Add by stroke("M12 5.5v13M5.5 12h13", width = 1.8f)
+    val Pencil by stroke("M14.5 5.5l4 4L9 19H5v-4zM12.5 7.5l4 4")
+    val Delete by stroke("M5 7h14M10 7V5h4v2M7 7l1 12.5h8L17 7M10.5 10.5v5.5M13.5 10.5v5.5")
+    val Invert by stroke("M12 4.5a7.5 7.5 0 1 0 0 15a7.5 7.5 0 1 0 0-15M12 4.5v15M12 7.5h4.5M12 10.5h6.5M12 13.5h6.5M12 16.5h4.5")
+    val None by stroke("M12 4.5a7.5 7.5 0 1 0 0 15a7.5 7.5 0 1 0 0-15M6.7 6.7l10.6 10.6")
+    val Blur by stroke("M12 4.5a7.5 7.5 0 1 0 0 15a7.5 7.5 0 1 0 0-15M12 8a4 4 0 1 0 0 8a4 4 0 1 0 0-8M12 11.2a0.8 0.8 0 1 0 0 1.6a0.8 0.8 0 1 0 0-1.6")
+    val EdgeColour by stroke("M4.5 5.5h15v13h-15zM8.5 5.5v13M15.5 5.5v13")
+    val Face by stroke("M12 4.5a7.5 7.5 0 1 0 0 15a7.5 7.5 0 1 0 0-15M9.5 10v0.6M14.5 10v0.6M9 14.2c1.7 1.6 4.3 1.6 6 0")
+    val Lines by stroke("M5 7h14M5 12h14M5 17h9")
+    val Number by stroke("M10 4.5l-2 15M16 4.5l-2 15M5.5 9h14M4.5 15h14")
+    val Pixelate by stroke("M4.5 4.5h5v5h-5zM14.5 4.5h5v5h-5zM9.5 9.5h5v5h-5zM4.5 14.5h5v5h-5zM14.5 14.5h5v5h-5z")
+    val Block by fill("M6.5 6.5h11a1.5 1.5 0 0 1 1.5 1.5v8a1.5 1.5 0 0 1-1.5 1.5h-11A1.5 1.5 0 0 1 5 16V8a1.5 1.5 0 0 1 1.5-1.5z")
+    val Person by stroke("M12 4.5a3.2 3.2 0 1 0 0 6.4a3.2 3.2 0 1 0 0-6.4M5.5 19.5c0.8-3.6 3.4-5.8 6.5-5.8s5.7 2.2 6.5 5.8")
+    val Scene by stroke("M4.5 4.5h15v15h-15zM12 8.5a2 2 0 1 0 0 4a2 2 0 1 0 0-4M8 19.5c0.6-2.7 2-4.2 4-4.2s3.4 1.5 4 4.2")
+    val Cloud by stroke("M7.5 18h9.5a3.6 3.6 0 0 0 0.4-7.2a5.2 5.2 0 0 0-10-1.1A4.2 4.2 0 0 0 7.5 18z")
+    val Radial by stroke("M12 4.5a7.5 7.5 0 1 0 0 15a7.5 7.5 0 1 0 0-15M12 9a3 3 0 1 0 0 6a3 3 0 1 0 0-6")
+    val Linear by stroke("M4.5 5h15M4.5 9.5h15M6.5 14h11M9 18.5h6")
+    val Bookmark by stroke("M7 4.5h10v15l-5-3.6l-5 3.6z")
+    val Copy by stroke("M9 8.5h10v11H9zM6 15.5H5V4.5h10v1")
+    val Paste by stroke("M8.5 5.5H6v14h12v-14h-2.5M9 3.5h6v3.5H9z")
+    private val FreeShape by stroke("M4.5 9V4.5H9M15 4.5h4.5V9M19.5 15v4.5H15M9 19.5H4.5V15")
+    private val OriginalShape by stroke("M4.5 5.5h15v13h-15zM4.5 15.5l4.5-4.5l3.5 3.5l2-2l5 5M15.5 8.5a1 1 0 1 0 0 0.1")
+
+    /** A crop shape: its outline at its ratio (turned for a tall photo). */
+    fun shape(shape: com.subhashh.lumen.data.edit.CropShape, tall: Boolean): ImageVector = when (shape) {
+        com.subhashh.lumen.data.edit.CropShape.Free -> FreeShape
+        com.subhashh.lumen.data.edit.CropShape.Original -> OriginalShape
+        com.subhashh.lumen.data.edit.CropShape.Square -> ratio(1f)
+        com.subhashh.lumen.data.edit.CropShape.FourThree -> ratio(if (tall) 3f / 4f else 4f / 3f)
+        com.subhashh.lumen.data.edit.CropShape.ThreeTwo -> ratio(if (tall) 2f / 3f else 3f / 2f)
+        com.subhashh.lumen.data.edit.CropShape.SixteenNine -> ratio(if (tall) 9f / 16f else 16f / 9f)
+    }
+
+    /** A mask's kind. */
+    fun area(area: com.subhashh.lumen.data.edit.MaskArea): ImageVector = when (area) {
+        com.subhashh.lumen.data.edit.MaskArea.Subject -> Person
+        com.subhashh.lumen.data.edit.MaskArea.Background -> Scene
+        com.subhashh.lumen.data.edit.MaskArea.Sky -> Cloud
+        is com.subhashh.lumen.data.edit.MaskArea.Radial -> Radial
+        is com.subhashh.lumen.data.edit.MaskArea.Linear -> Linear
+    }
+
+    private val ratios = HashMap<Int, ImageVector>()
+
+    /** A rounded box of [ratio] (width over height), as big as fits the icon. */
+    fun ratio(ratio: Float): ImageVector = synchronized(ratios) {
+        ratios.getOrPut((ratio * 1000).toInt()) {
+            val side = 15f
+            val w = if (ratio >= 1f) side else side * ratio
+            val h = if (ratio >= 1f) side / ratio else side
+            val x = 12f - w / 2f
+            val y = 12f - h / 2f
+            val r = 1.5f
+            val path = "M${x + r} ${y}h${w - 2 * r}a$r $r 0 0 1 $r ${r}v${h - 2 * r}a$r $r 0 0 1-$r ${r}h-${w - 2 * r}a$r $r 0 0 1-$r-${r}v-${h - 2 * r}a$r $r 0 0 1 $r-${r}z"
+            build(path)
+        }
+    }
+
     private val Exposure by stroke("M7 4h10a3 3 0 0 1 3 3v10a3 3 0 0 1-3 3H7a3 3 0 0 1-3-3V7a3 3 0 0 1 3-3zM5 19L19 5M7.5 8.5h3M9 7v3M13.5 15.5h3")
     private val Brilliance by stroke("M12 4.5a7.5 7.5 0 1 0 0 15a7.5 7.5 0 1 0 0-15M12 4.5v15M12 7l3-1.5M12 10l5-1.5M12 13l5.5-0.5M12 16l4 0.8")
     private val Highlights by stroke("M12 4.5a7.5 7.5 0 1 0 0 15a7.5 7.5 0 1 0 0-15M5 10h14M6 7.5h12M8.5 5.2h7")
@@ -80,6 +139,24 @@ internal object EditorIcons {
         Adjustment.Grain -> Grain
         Adjustment.GrainSize -> GrainSize
     }
+
+    private fun fill(path: String) = lazy {
+        ImageVector.Builder(defaultWidth = 24.dp, defaultHeight = 24.dp, viewportWidth = 24f, viewportHeight = 24f)
+            .addPath(pathData = addPathNodes(path), fill = SolidColor(Color.Black))
+            .build()
+    }
+
+    private fun build(path: String, width: Float = 1.6f): ImageVector =
+        ImageVector.Builder(defaultWidth = 24.dp, defaultHeight = 24.dp, viewportWidth = 24f, viewportHeight = 24f)
+            .addPath(
+                pathData = addPathNodes(path),
+                fill = null,
+                stroke = SolidColor(Color.Black),
+                strokeLineWidth = width,
+                strokeLineCap = StrokeCap.Round,
+                strokeLineJoin = StrokeJoin.Round,
+            )
+            .build()
 
     private fun stroke(path: String, width: Float = 1.6f) = lazy {
         ImageVector.Builder(defaultWidth = 24.dp, defaultHeight = 24.dp, viewportWidth = 24f, viewportHeight = 24f)

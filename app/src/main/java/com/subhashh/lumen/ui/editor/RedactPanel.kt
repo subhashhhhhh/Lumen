@@ -163,23 +163,23 @@ internal fun RedactPanel(ui: EditorUi) {
                 EditorChip(stringResource(R.string.editor_redact_finding), selected = false, onClick = {})
             } else {
                 if (found.faces.isNotEmpty()) {
-                    EditorChip(stringResource(R.string.editor_redact_all_faces), selected = allCovered(ui.edit, found.faces), onClick = {
+                    EditorChip(stringResource(R.string.editor_redact_all_faces), selected = allCovered(ui.edit, found.faces), icon = EditorIcons.Face, onClick = {
                         ui.change(toggledAll(ui.edit, found.faces, ui.faceFill), false)
                     })
                 }
                 if (found.lines.isNotEmpty()) {
-                    EditorChip(stringResource(R.string.editor_redact_all_text), selected = allCovered(ui.edit, found.lines), onClick = {
+                    EditorChip(stringResource(R.string.editor_redact_all_text), selected = allCovered(ui.edit, found.lines), icon = EditorIcons.Lines, onClick = {
                         ui.change(toggledAll(ui.edit, found.lines, ui.faceFill), false)
                     })
                 }
                 if (found.numbers.isNotEmpty()) {
-                    EditorChip(stringResource(R.string.editor_redact_numbers), selected = allCovered(ui.edit, found.numbers), onClick = {
+                    EditorChip(stringResource(R.string.editor_redact_numbers), selected = allCovered(ui.edit, found.numbers), icon = EditorIcons.Number, onClick = {
                         ui.change(toggledAll(ui.edit, found.numbers, ui.faceFill), false)
                     })
                 }
             }
             if (ui.edit.isRedacted) {
-                EditorChip(stringResource(R.string.editor_redact_clear), selected = false, onClick = {
+                EditorChip(stringResource(R.string.editor_redact_clear), selected = false, icon = EditorIcons.Close, onClick = {
                     ui.change(ui.edit.copy(redactions = emptyList()), false)
                 })
             }
@@ -187,7 +187,7 @@ internal fun RedactPanel(ui: EditorUi) {
         if (found != null && found.faces.isNotEmpty()) {
             ChipRow {
                 for ((fill, label) in FaceFills) {
-                    EditorChip(stringResource(label), selected = ui.faceFill == fill, onClick = {
+                    EditorChip(stringResource(label), selected = ui.faceFill == fill, icon = fillIcon(fill), onClick = {
                         ui.onFaceFill(fill)
                         val restyled = ui.edit.redactions.map { if (it.target == Redaction.Target.Face) it.copy(fill = fill) else it }
                         if (restyled != ui.edit.redactions) ui.change(ui.edit.copy(redactions = restyled), false)
@@ -196,6 +196,12 @@ internal fun RedactPanel(ui: EditorUi) {
             }
         }
     }
+}
+
+private fun fillIcon(fill: Redaction.Fill) = when (fill) {
+    Redaction.Fill.Pixelate -> EditorIcons.Pixelate
+    Redaction.Fill.Blur -> EditorIcons.Blur
+    Redaction.Fill.Solid -> EditorIcons.Block
 }
 
 private val FaceFills = listOf(

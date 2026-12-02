@@ -135,7 +135,7 @@ fun PhotoEditorScreen(
     // Set once the photo's saved edit (if any) was taken up; a recreated screen keeps its own.
     var started by rememberSaveable { mutableStateOf(false) }
     var history by remember { mutableStateOf(EditHistory.start(edit)) }
-    var tool by rememberSaveable { mutableStateOf(EditorTool.Light) }
+    var tool by rememberSaveable { mutableStateOf(EditorTool.Crop) }
     var shape by rememberSaveable { mutableStateOf(CropShape.Free) }
     var adjusting by rememberSaveable { mutableStateOf(Adjustment.Exposure) }
     var mixing by rememberSaveable { mutableStateOf(false) }
@@ -1135,7 +1135,7 @@ internal fun CropPanel(
             EditorIconButton(LumenIcons.Flip, stringResource(R.string.editor_flip), onClick = { onEdit(edit.flippedHorizontally()) })
             Spacer(Modifier.width(4.dp))
             for (option in CropShape.entries) {
-                EditorChip(shapeLabel(option, tall), selected = option == shape, onClick = { onShape(option) })
+                EditorChip(shapeLabel(option, tall), selected = option == shape, onClick = { onShape(option) }, icon = EditorIcons.shape(option, tall))
             }
         }
         if (LocalEditorBackdrop.current != null && !Lumen.material) {
@@ -1223,9 +1223,9 @@ internal fun FilterPanel(bitmap: Bitmap, edit: PhotoEdit, onEdit: (PhotoEdit, Bo
             Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp),
             horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            EditorChip(stringResource(R.string.editor_save_preset), selected = false, onClick = looks.onSavePreset)
-            EditorChip(stringResource(R.string.editor_copy_edit), selected = false, onClick = looks.onCopy)
-            looks.onPaste?.let { EditorChip(stringResource(R.string.editor_paste_edit), selected = false, onClick = it) }
+            EditorChip(stringResource(R.string.editor_save_preset), selected = false, onClick = looks.onSavePreset, icon = EditorIcons.Bookmark)
+            EditorChip(stringResource(R.string.editor_copy_edit), selected = false, onClick = looks.onCopy, icon = EditorIcons.Copy)
+            looks.onPaste?.let { EditorChip(stringResource(R.string.editor_paste_edit), selected = false, onClick = it, icon = EditorIcons.Paste) }
         }
         Row(
             Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp),

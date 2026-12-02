@@ -94,10 +94,10 @@ internal fun fontLabel(font: TextFont): Int = when (font) {
 internal fun TextPanel(ui: EditorUi) {
     val selected = ui.selectedText?.takeIf { it in ui.edit.texts.indices }
     ChipRow {
-        EditorChip(stringResource(R.string.editor_text_add), selected = false, onClick = ui.onAddText)
+        EditorChip(stringResource(R.string.editor_text_add), selected = false, onClick = ui.onAddText, icon = EditorIcons.Add)
         if (selected != null) {
-            EditorChip(stringResource(R.string.editor_text_edit), selected = false, onClick = { ui.onEditText(selected) })
-            EditorChip(stringResource(R.string.common_delete), selected = false, onClick = {
+            EditorChip(stringResource(R.string.editor_text_edit), selected = false, onClick = { ui.onEditText(selected) }, icon = EditorIcons.Pencil)
+            EditorChip(stringResource(R.string.common_delete), selected = false, icon = EditorIcons.Delete, onClick = {
                 ui.onSelectText(null)
                 ui.change(ui.edit.copy(texts = ui.edit.texts.filterIndexed { i, _ -> i != selected }), false)
             })

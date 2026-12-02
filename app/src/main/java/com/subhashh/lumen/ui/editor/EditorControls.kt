@@ -33,6 +33,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.width
@@ -185,7 +186,17 @@ internal fun EditorIconButton(
 
 /** A word in a pill: a crop shape, an adjustment. The chosen one is white. */
 @Composable
-internal fun EditorChip(label: String, selected: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier, detail: String? = null) {
+internal fun EditorChip(
+    label: String,
+    selected: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    detail: String? = null,
+    /** Drawn before the word, in the word's colour. */
+    icon: ImageVector? = null,
+    /** A dot of this colour before the word (a curve's channel, a fill colour). */
+    swatch: Color? = null,
+) {
     val backdrop = LocalEditorBackdrop.current
     Row(
         modifier
@@ -198,6 +209,15 @@ internal fun EditorChip(label: String, selected: Boolean, onClick: () -> Unit, m
         horizontalArrangement = Arrangement.spacedBy(6.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
+        if (icon != null) Icon(icon, null, tint = if (selected) EditorOnChosen else Color.White, modifier = Modifier.size(18.dp))
+        if (swatch != null) {
+            Box(
+                Modifier
+                    .size(14.dp)
+                    .background(swatch, CircleShape)
+                    .border(1.dp, (if (selected) EditorOnChosen else Color.White).copy(alpha = 0.5f), CircleShape),
+            )
+        }
         Text(label, color = if (selected) EditorOnChosen else Color.White, fontSize = 14.sp, fontWeight = FontWeight.Medium)
         if (detail != null) {
             Text(detail, color = if (selected) EditorOnChosen.copy(alpha = 0.55f) else EditorAccent, fontSize = 14.sp)

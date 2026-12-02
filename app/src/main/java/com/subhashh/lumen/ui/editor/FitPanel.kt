@@ -22,11 +22,12 @@ internal fun FitPanel(edit: PhotoEdit, onEdit: (PhotoEdit, Boolean) -> Unit) {
     val padding = edit.padding
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         ChipRow {
-            EditorChip(stringResource(R.string.editor_fit_none), selected = padding == null, onClick = { onEdit(edit.copy(padding = null), false) })
+            EditorChip(stringResource(R.string.editor_fit_none), selected = padding == null, onClick = { onEdit(edit.copy(padding = null), false) }, icon = EditorIcons.None)
             for (ratio in Padding.Ratios) {
                 EditorChip(
                     ratioLabel(ratio),
                     selected = padding?.ratio == ratio,
+                    icon = EditorIcons.ratio(ratio),
                     onClick = { onEdit(edit.copy(padding = (padding ?: Padding(ratio)).copy(ratio = ratio)), false) },
                 )
             }
@@ -34,7 +35,19 @@ internal fun FitPanel(edit: PhotoEdit, onEdit: (PhotoEdit, Boolean) -> Unit) {
         if (padding != null) {
             ChipRow {
                 for (fill in PaddingFill.entries) {
-                    EditorChip(stringResource(fillLabel(fill)), selected = padding.fill == fill, onClick = { onEdit(edit.copy(padding = padding.copy(fill = fill)), false) })
+                    EditorChip(
+                        stringResource(fillLabel(fill)), selected = padding.fill == fill, onClick = { onEdit(edit.copy(padding = padding.copy(fill = fill)), false) },
+                        icon = when (fill) {
+                            PaddingFill.Blur -> EditorIcons.Blur
+                            PaddingFill.Edge -> EditorIcons.EdgeColour
+                            else -> null
+                        },
+                        swatch = when (fill) {
+                            PaddingFill.White -> androidx.compose.ui.graphics.Color.White
+                            PaddingFill.Black -> androidx.compose.ui.graphics.Color.Black
+                            else -> null
+                        },
+                    )
                 }
             }
             LabeledSlider(

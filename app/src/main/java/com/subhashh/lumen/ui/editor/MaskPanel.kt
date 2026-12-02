@@ -21,11 +21,11 @@ internal fun MaskBar(ui: EditorUi) {
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         ChipRow {
             for ((i, mask) in masks.withIndex()) {
-                EditorChip(maskName(masks, i), selected = ui.mask == i, onClick = { ui.onMask(i) })
+                EditorChip(maskName(masks, i), selected = ui.mask == i, onClick = { ui.onMask(i) }, icon = EditorIcons.area(mask.area))
             }
             if (masks.size < EditMask.Max) {
                 for (area in AddableAreas) {
-                    EditorChip("+ " + stringResource(areaLabel(area)), selected = false, onClick = { ui.onAddMask(area) })
+                    EditorChip(stringResource(areaLabel(area)), selected = false, onClick = { ui.onAddMask(area) }, icon = EditorIcons.Add)
                 }
             }
         }
@@ -33,10 +33,10 @@ internal fun MaskBar(ui: EditorUi) {
         val open = index?.let { masks.getOrNull(it) }
         if (index != null && open != null) {
             ChipRow {
-                EditorChip(stringResource(R.string.editor_mask_invert), selected = open.inverted, onClick = {
+                EditorChip(stringResource(R.string.editor_mask_invert), selected = open.inverted, icon = EditorIcons.Invert, onClick = {
                     ui.change(ui.edit.copy(masks = masks.toMutableList().also { it[index] = open.copy(inverted = !open.inverted) }), false)
                 })
-                EditorChip(stringResource(R.string.editor_mask_delete), selected = false, onClick = {
+                EditorChip(stringResource(R.string.editor_mask_delete), selected = false, icon = EditorIcons.Delete, onClick = {
                     ui.onMask(null)
                     ui.change(ui.edit.copy(masks = masks.filterIndexed { i, _ -> i != index }), false)
                 })
