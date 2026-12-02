@@ -237,7 +237,13 @@ class EditProgram {
         GLES30.glUniform1i(uMaskCount, masks.count)
         GLES30.glUniform1i(uShowMask, if (frame.showMask < masks.count) frame.showMask else -1)
         if (masks.count > 0) {
-            GLES30.glUniform4fv(uMaskKind, MaskSlots, masks.kind, 0)
+            // Model-based masks whose model mask isn't loaded cover nothing (kind 5), inverted or not.
+            val kind = masks.kind.copyOf()
+            for (i in 0 until masks.count) {
+                val k = kind[4 * i]
+                if ((k == 3f && !aiSubjects) || (k == 4f && !aiSky)) kind[4 * i] = 5f
+            }
+            GLES30.glUniform4fv(uMaskKind, MaskSlots, kind, 0)
             GLES30.glUniform4fv(uMaskGeom, MaskSlots, masks.geometry, 0)
             GLES30.glUniform3fv(uMaskStops, MaskSlots, masks.stops, 0)
             GLES30.glUniform4fv(uMaskTone1, MaskSlots, masks.tone1, 0)
@@ -331,7 +337,12 @@ class EditProgram {
      * The photo's model masks ([AiMasks]: subjects in red, sky in green), kept until replaced;
      * null clears them. Read by Subject, Background and Sky masks.
      */
+    private var aiSubjects = false
+    private var aiSky = false
+
     fun setAiMasks(masks: AiMasks?) {
+        aiSubjects = masks?.subjects != null
+        aiSky = masks?.skies != null
         if (masks == null) {
             if (aiTexture != 0) GLES30.glDeleteTextures(1, intArrayOf(aiTexture), 0)
             aiTexture = 0
@@ -478,7 +489,7 @@ uniform float uLookStrength;    // 0 = no filter
 uniform mat3 uSourceToPhoto;    // source pixel to the upright photo's fractions
 uniform vec2 uPhotoShape;       // the upright photo's sides over its longer side
 uniform int uMaskCount;
-uniform vec4 uMaskKind[8];      // kind (1 radial, 2 linear, 3 subjects, 4 sky), inverted, feather, angle
+uniform vec4 uMaskKind[8];      // kind (1 radial, 2 linear, 3 subjects, 4 sky, 5 nothing), inverted, feather, angle
 uniform vec4 uMaskGeom[8];      // radial: centre, half-axes; linear: from, to
 uniform vec3 uMaskStops[8];     // gain in stops
 uniform vec4 uMaskTone1[8];     // highlights, shadows, whites, blacks
@@ -521,6 +532,7 @@ vec3 blurred(vec2 uv, float radius) {
 float maskWeight(int i, vec2 photo) {
     vec4 k = uMaskKind[i];
     vec4 g = uMaskGeom[i];
+    if (k.x > 4.5) return 0.0;  // a model mask that isn't loaded: nothing, inverted or not
     float w = 0.0;
     if (k.x < 1.5) {
         vec2 d = (photo - g.xy) * uPhotoShape;

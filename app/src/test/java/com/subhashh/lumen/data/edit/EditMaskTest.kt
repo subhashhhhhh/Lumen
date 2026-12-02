@@ -64,8 +64,18 @@ class EditMaskTest {
         assertEquals(0f, MaskUniforms.weight(EditMask(MaskArea.Background), 0.5f, 0.1f, 1f, 1f, ai), 1e-5f)
         assertEquals(1f, MaskUniforms.weight(EditMask(MaskArea.Background), 0.5f, 0.9f, 1f, 1f, ai), 1e-5f)
         assertEquals(0f, MaskUniforms.weight(EditMask(MaskArea.Background, inverted = true), 0.5f, 0.9f, 1f, 1f, ai), 1e-5f)
-        // Without the model masks, a subject mask covers nothing.
+        // Without the model masks, a subject-based mask covers nothing, turned around or not.
         assertEquals(0f, MaskUniforms.weight(EditMask(MaskArea.Subject), 0.5f, 0.1f, 1f, 1f, null), 1e-5f)
+        assertEquals(0f, MaskUniforms.weight(EditMask(MaskArea.Background), 0.5f, 0.1f, 1f, 1f, null), 1e-5f)
+        assertEquals(0f, MaskUniforms.weight(EditMask(MaskArea.Subject, inverted = true), 0.5f, 0.1f, 1f, 1f, null), 1e-5f)
+        assertEquals(0f, MaskUniforms.weight(EditMask(MaskArea.Sky, inverted = true), 0.5f, 0.1f, 1f, 1f, ai), 1e-5f)
+    }
+
+    @Test
+    fun numbersThatArentFiniteAreDropped() {
+        assertNull(EditMask.decode("Radial,NaN,0.5,0.2,0.2,0,0.5:0:Exposure=0.5"))
+        assertNull(EditMask.decode("Linear,0,Infinity,0.5,0.5:0:"))
+        assertEquals(EditMask(MaskArea.Subject, inverted = true), EditMask.decode("Subject:1:Exposure=NaN"))
     }
 
     @Test

@@ -70,7 +70,8 @@ data class EditMask(
         fun decode(text: String): EditMask? = runCatching {
             val (area, inverted, sliders) = text.split(":")
             val parts = area.split(",")
-            val n = parts.drop(1).map { it.toFloat() }
+            // A number that isn't finite drops the mask (coerceIn lets NaN through).
+            val n = parts.drop(1).map { it.toFloat().takeIf(Float::isFinite) ?: return null }
             EditMask(
                 area = when (parts[0]) {
                     "Subject" -> MaskArea.Subject
@@ -84,7 +85,7 @@ data class EditMask(
                 adjustments = if (sliders.isEmpty()) emptyMap() else sliders.split("+").mapNotNull { entry ->
                     val (name, value) = entry.split("=")
                     val adjustment = Adjustment.entries.firstOrNull { it.name == name }?.takeIf { it in MaskAdjustments } ?: return@mapNotNull null
-                    adjustment to value.toFloat().coerceIn(adjustment.min, 1f)
+                    adjustment to (value.toFloat().takeIf(Float::isFinite) ?: return@mapNotNull null).coerceIn(adjustment.min, 1f)
                 }.toMap(),
             )
         }.getOrNull()
@@ -198,8 +199,10 @@ class MaskUniforms(
                     val t = ((x * shapeX - ax) * bx + (y * shapeY - ay) * by) / max(bx * bx + by * by, 1e-8f)
                     1f - smoothstep(0f, 1f, t)
                 }
-                MaskArea.Subject, MaskArea.Background -> ai?.subject(x, y) ?: 0f
-                MaskArea.Sky -> ai?.sky(x, y) ?: 0f
+                // Without the model's mask, a model-based mask covers nothing, inverted or not:
+                // a Background's sliders must never land on the people.
+                MaskArea.Subject, MaskArea.Background -> ai?.takeIf { it.subjects != null }?.subject(x, y) ?: return 0f
+                MaskArea.Sky -> ai?.takeIf { it.skies != null }?.sky(x, y) ?: return 0f
             }
             if (mask.inverted != (mask.area == MaskArea.Background)) w = 1f - w
             return w
