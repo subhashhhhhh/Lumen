@@ -207,3 +207,50 @@ internal fun AdjustDateSheet(
 }
 
 
+
+/**
+ * Paste Edit onto [items] (null: closed): the copied colours on each photo, as new copies or, with
+ * Replace Originals on, over the photos themselves (their originals kept for Revert).
+ */
+@Composable
+internal fun PasteEditSheet(
+    items: List<MediaItem>?,
+    onClose: () -> Unit,
+    withWriteAccess: (List<MediaItem>, () -> Unit) -> Unit,
+    toast: (String) -> Unit,
+    finish: (String) -> Unit,
+) {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val confirmation = items?.takeIf { it.isNotEmpty() }?.let { chosen ->
+        com.subhashh.lumen.ui.components.Confirmation(
+            title = context.getString(R.string.editor_paste_edit),
+            message = context.resources.getQuantityString(R.plurals.main_paste_edit_message, chosen.size, chosen.size),
+            confirm = context.getString(R.string.main_paste),
+            toggle = context.getString(R.string.editor_replace_original),
+            toggleOn = false,
+            onConfirmToggle = { replace ->
+                onClose()
+                val colors = com.subhashh.lumen.data.edit.EditRecipes.copied(context)
+                if (colors != null) {
+                    val run = {
+                        scope.launch {
+                            if (chosen.size > 1) toast(context.getString(R.string.main_pasting))
+                            val done = com.subhashh.lumen.data.edit.PhotoEditSaver.paste(context, chosen, colors, replace)
+                            finish(
+                                when {
+                                    done == 0 -> context.getString(R.string.editor_save_failed)
+                                    done < chosen.size -> context.getString(R.string.main_saved_n_of, done, chosen.size)
+                                    replace -> context.resources.getQuantityString(R.plurals.main_pasted, done, done)
+                                    else -> context.resources.getQuantityString(R.plurals.main_saved_copies, done, done)
+                                },
+                            )
+                        }
+                    }
+                    if (!replace || Environment.isExternalStorageManager()) run() else withWriteAccess(chosen) { run() }
+                }
+            },
+        )
+    }
+    com.subhashh.lumen.ui.components.ConfirmDialog(confirmation, onDismiss = onClose)
+}

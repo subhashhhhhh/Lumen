@@ -282,6 +282,13 @@ internal fun BoxScope.MainSelectionBars(
                     },
                     if (PhotoReminders.enabled(context)) MenuItem(stringResource(R.string.reminder_menu)) { remindRequest = selectedItems } else null,
                 ),
+                listOfNotNull(
+                    if (selectedItems.any { !it.isVideo } && com.subhashh.lumen.data.edit.EditRecipes.copied(context) != null) {
+                        MenuItem(stringResource(R.string.editor_paste_edit_ellipsis)) {
+                            pasteRequest = selectedItems.filter { !it.isVideo && com.subhashh.lumen.data.edit.PhotoEditSaver.canEdit(it) }
+                        }
+                    } else null,
+                ),
             ),
             origin = TransformOrigin(1f, 1f),
             modifier = Modifier

@@ -83,6 +83,9 @@ import com.subhashh.lumen.data.edit.CurveChannel
 import com.subhashh.lumen.data.edit.ColorBand
 import com.subhashh.lumen.data.edit.AutoLight
 import com.subhashh.lumen.data.edit.SmartAuto
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.combinedClickable
+import com.subhashh.lumen.data.edit.EditRecipes
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.ImageBitmap
 import com.subhashh.lumen.data.edit.EditHistogram
@@ -197,6 +200,18 @@ fun PhotoEditorScreen(
             editedHistogram = withContext(Dispatchers.Default) { EditHistogram.of(sample, now) }
         }
     }
+
+    /** Saved presets, and whether an edit has been copied (Paste Edit). */
+    var presets by remember { mutableStateOf<List<EditRecipes.Preset>>(emptyList()) }
+    var copied by remember { mutableStateOf<PhotoEdit?>(null) }
+    LaunchedEffect(Unit) {
+        withContext(Dispatchers.IO) {
+            presets = EditRecipes.presets(context)
+            copied = EditRecipes.copied(context)
+        }
+    }
+    /** Save Preset's name dialog: the suggested name while open. */
+    var namingPreset by remember { mutableStateOf<String?>(null) }
 
     /** Smart Auto's slider values for this photo: worked out on the first tap, then kept. */
     var autoSliders by remember { mutableStateOf<Map<Adjustment, Float>?>(null) }
@@ -399,6 +414,27 @@ fun PhotoEditorScreen(
             },
             onCompare = { comparing = it },
         )
+        val looks = EditorLooks(
+            presets = presets,
+            onSavePreset = { namingPreset = EditRecipes.freeName(presets, context.getString(R.string.editor_preset)) },
+            onPresetMenu = { preset ->
+                choices = listOf(
+                    EditorChoice(context.getString(R.string.editor_delete_preset), Color(0xFFFF453A)) {
+                        choices = null
+                        presets = presets - preset
+                        val kept = presets
+                        scope.launch(Dispatchers.IO) { EditRecipes.savePresets(context, kept) }
+                    },
+                    EditorChoice(context.getString(R.string.common_cancel), Color.White.copy(alpha = 0.7f)) { choices = null },
+                )
+            },
+            onCopy = {
+                EditRecipes.copy(context, edit)
+                copied = edit.colorsOnly()
+                android.widget.Toast.makeText(context, R.string.editor_edit_copied, android.widget.Toast.LENGTH_SHORT).show()
+            },
+            onPaste = copied?.let { colors -> { change(edit.withColorsOf(colors), false) } },
+        )
         val photo: @Composable (Modifier) -> Unit = { modifier ->
             EditPreview(
                 bitmap = bitmap,
@@ -410,12 +446,28 @@ fun PhotoEditorScreen(
                 modifier = modifier,
             )
         }
-        when {
-            isWideWindow() && Lumen.material -> WideMaterialEditor(ui, photo)
-            isWideWindow() -> WideGlassEditor(ui, photo)
-            Lumen.material -> PhoneMaterialEditor(ui, photo)
-            else -> PhoneGlassEditor(ui, photo)
+        androidx.compose.runtime.CompositionLocalProvider(LocalEditorLooks provides looks) {
+            when {
+                isWideWindow() && Lumen.material -> WideMaterialEditor(ui, photo)
+                isWideWindow() -> WideGlassEditor(ui, photo)
+                Lumen.material -> PhoneMaterialEditor(ui, photo)
+                else -> PhoneGlassEditor(ui, photo)
+            }
         }
+        com.subhashh.lumen.ui.components.RenameDialog(
+            currentName = namingPreset,
+            onRename = { name ->
+                namingPreset = null
+                presets = presets + EditRecipes.Preset(name.trim(), edit.colorsOnly())
+                val kept = presets
+                scope.launch(Dispatchers.IO) { EditRecipes.savePresets(context, kept) }
+            },
+            onDismiss = { namingPreset = null },
+            title = stringResource(R.string.editor_save_preset),
+            confirm = stringResource(R.string.common_save),
+            keepExtension = false,
+            acceptUnchanged = true,
+        )
         EditorChoices(choices, onDismiss = { choices = null })
         if (saving) EditorBusy(stringResource(R.string.editor_saving))
         autoDownload?.let { EditorBusy(stringResource(R.string.editor_smart_auto_downloading), progress = it) }
@@ -764,41 +816,39 @@ private fun filterLabel(filter: PhotoFilter): Int = when (filter) {
  */
 @Composable
 internal fun FilterPanel(bitmap: Bitmap, edit: PhotoEdit, onEdit: (PhotoEdit, Boolean) -> Unit) {
-    // The edit without its filter: the thumbnails are remade only when that changes.
-    val base = remember(edit) { edit.copy(filter = PhotoFilter.None, filterStrength = 1f) }
-    val thumbnails by produceState<Map<PhotoFilter, ImageBitmap>?>(null, bitmap, base) {
-        value = withContext(Dispatchers.Default) { filterThumbnails(bitmap, base) }
+    val looks = LocalEditorLooks.current
+    // The photo's own geometry with no colours: the thumbnails are remade only when that changes.
+    val base = remember(edit) { PhotoEdit(quarterTurns = edit.quarterTurns, flipped = edit.flipped, straighten = edit.straighten, crop = edit.crop) }
+    val colours = remember(edit) { edit.copy(filter = PhotoFilter.None, filterStrength = 1f) }
+    val thumbnails by produceState<Map<PhotoFilter, ImageBitmap>?>(null, bitmap, colours) {
+        value = withContext(Dispatchers.Default) { filterThumbnails(bitmap, colours) }
+    }
+    val presetThumbnails by produceState<List<ImageBitmap>?>(null, bitmap, base, looks.presets) {
+        value = withContext(Dispatchers.Default) { presetThumbnails(bitmap, base, looks.presets.map { it.edit }) }
     }
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Row(
             Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            EditorChip(stringResource(R.string.editor_save_preset), selected = false, onClick = looks.onSavePreset)
+            EditorChip(stringResource(R.string.editor_copy_edit), selected = false, onClick = looks.onCopy)
+            looks.onPaste?.let { EditorChip(stringResource(R.string.editor_paste_edit), selected = false, onClick = it) }
+        }
+        Row(
+            Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp),
             horizontalArrangement = Arrangement.spacedBy(10.dp),
         ) {
+            looks.presets.forEachIndexed { index, preset ->
+                val selected = edit.colorsOnly() == preset.edit.colorsOnly()
+                LookTile(preset.name, presetThumbnails?.getOrNull(index), selected, onLongPress = { looks.onPresetMenu(preset) }) {
+                    onEdit(edit.withColorsOf(preset.edit), false)
+                }
+            }
             for (filter in PhotoFilter.entries) {
                 val selected = filter == edit.filter
-                Column(
-                    Modifier.pressable({ onEdit(edit.copy(filter = filter, filterStrength = if (selected) edit.filterStrength else 1f), false) }, pressedScale = 0.94f),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.spacedBy(6.dp),
-                ) {
-                    val accent = EditorAccent
-                    // Liquid Glass: each look in a glass frame.
-                    val glassFrame = LocalEditorBackdrop.current?.takeIf { !Lumen.material }
-                    Canvas(
-                        Modifier
-                            .then(if (glassFrame != null) Modifier.glass(glassFrame, RoundedCornerShape(14.dp)).padding(4.dp) else Modifier)
-                            .size(68.dp)
-                            .clip(RoundedCornerShape(10.dp))
-                            .background(Color(0xFF1C1C1E)),
-                    ) {
-                        thumbnails?.get(filter)?.let { drawImage(it, dstSize = androidx.compose.ui.unit.IntSize(size.width.toInt(), size.height.toInt())) }
-                        if (selected) drawRoundRect(accent, style = Stroke(3.dp.toPx()), cornerRadius = androidx.compose.ui.geometry.CornerRadius(10.dp.toPx()))
-                    }
-                    Text(
-                        stringResource(filterLabel(filter)),
-                        color = if (selected) accent else if (Lumen.material) MaterialTheme.colorScheme.onSurfaceVariant else Color.White.copy(alpha = 0.75f),
-                        fontSize = 12.sp,
-                    )
+                LookTile(stringResource(filterLabel(filter)), thumbnails?.get(filter), selected) {
+                    onEdit(edit.copy(filter = filter, filterStrength = if (selected) edit.filterStrength else 1f), false)
                 }
             }
         }
@@ -812,8 +862,69 @@ internal fun FilterPanel(bitmap: Bitmap, edit: PhotoEdit, onEdit: (PhotoEdit, Bo
     }
 }
 
+/** What the Filters panel needs beyond the edit: presets and Copy / Paste Edit. */
+internal class EditorLooks(
+    val presets: List<EditRecipes.Preset> = emptyList(),
+    val onSavePreset: () -> Unit = {},
+    val onPresetMenu: (EditRecipes.Preset) -> Unit = {},
+    val onCopy: () -> Unit = {},
+    /** Null when nothing has been copied. */
+    val onPaste: (() -> Unit)? = null,
+)
+
+internal val LocalEditorLooks = androidx.compose.runtime.staticCompositionLocalOf { EditorLooks() }
+
+/** One look: its thumbnail, framed in glass on Liquid Glass, and its name under it. */
+@OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
+@Composable
+private fun LookTile(label: String, thumbnail: ImageBitmap?, selected: Boolean, onLongPress: (() -> Unit)? = null, onClick: () -> Unit) {
+    val accent = EditorAccent
+    val glassFrame = LocalEditorBackdrop.current?.takeIf { !Lumen.material }
+    Column(
+        Modifier
+            .then(if (onLongPress != null) Modifier.combinedClickable(interactionSource = null, indication = null, onLongClick = onLongPress, onClick = onClick) else Modifier.pressable(onClick, pressedScale = 0.94f)),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(6.dp),
+    ) {
+        Canvas(
+            Modifier
+                .then(if (glassFrame != null) Modifier.glass(glassFrame, RoundedCornerShape(14.dp)).padding(4.dp) else Modifier)
+                .size(68.dp)
+                .clip(RoundedCornerShape(10.dp))
+                .background(Color(0xFF1C1C1E)),
+        ) {
+            thumbnail?.let { drawImage(it, dstSize = androidx.compose.ui.unit.IntSize(size.width.toInt(), size.height.toInt())) }
+            if (selected) drawRoundRect(accent, style = Stroke(3.dp.toPx()), cornerRadius = androidx.compose.ui.geometry.CornerRadius(10.dp.toPx()))
+        }
+        Text(
+            label,
+            color = if (selected) accent else if (Lumen.material) MaterialTheme.colorScheme.onSurfaceVariant else Color.White.copy(alpha = 0.75f),
+            fontSize = 12.sp,
+            maxLines = 1,
+            softWrap = false,
+            overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+            modifier = Modifier.widthIn(max = 96.dp),
+        )
+    }
+}
+
+/** [base]'s picture (geometry only) through each preset's colours. */
+private fun presetThumbnails(bitmap: Bitmap, base: PhotoEdit, presets: List<PhotoEdit>): List<ImageBitmap> {
+    if (presets.isEmpty()) return emptyList()
+    val (pixels, side) = thumbnailPixels(bitmap, base)
+    val linear = EditHistogram.linear(pixels)
+    return presets.map { colorThumbnail(pixels, linear, side, EditColor.params(base.withColorsOf(it))) }
+}
+
 /** The middle square of [edit]'s picture, small, through every filter. */
 private fun filterThumbnails(bitmap: Bitmap, edit: PhotoEdit): Map<PhotoFilter, ImageBitmap> {
+    val (pixels, side) = thumbnailPixels(bitmap, edit)
+    val linear = EditHistogram.linear(pixels)
+    return PhotoFilter.entries.associateWith { filter -> colorThumbnail(pixels, linear, side, EditColor.params(edit.copy(filter = filter, filterStrength = 1f))) }
+}
+
+/** The middle square of [edit]'s cropped, turned picture, [ThumbnailSide] pixels, before colours. */
+private fun thumbnailPixels(bitmap: Bitmap, edit: PhotoEdit): Pair<IntArray, Int> {
     val scale = FilterSide.toFloat() / maxOf(bitmap.width, bitmap.height)
     val small = if (scale >= 1f) bitmap
     else Bitmap.createScaledBitmap(bitmap, (bitmap.width * scale).roundToInt().coerceAtLeast(1), (bitmap.height * scale).roundToInt().coerceAtLeast(1), true)
@@ -833,16 +944,16 @@ private fun filterThumbnails(bitmap: Bitmap, edit: PhotoEdit): Map<PhotoFilter, 
     val pixels = IntArray(thumbSide * thumbSide)
     drawn.getPixels(pixels, 0, thumbSide, 0, 0, thumbSide, thumbSide)
     drawn.recycle()
-    val linear = EditHistogram.linear(pixels)
-    return PhotoFilter.entries.associateWith { filter ->
-        val params = EditColor.params(edit.copy(filter = filter, filterStrength = 1f))
-        val out = IntArray(pixels.size)
-        for (k in pixels.indices) {
-            val c = EditColor.pixel(params, linear[k * 3], linear[k * 3 + 1], linear[k * 3 + 2])
-            out[k] = (pixels[k] and 0xFF000000.toInt()) or ((c[0] * 255f + 0.5f).toInt() shl 16) or ((c[1] * 255f + 0.5f).toInt() shl 8) or (c[2] * 255f + 0.5f).toInt()
-        }
-        Bitmap.createBitmap(out, thumbSide, thumbSide, Bitmap.Config.ARGB_8888).asImageBitmap()
+    return pixels to thumbSide
+}
+
+private fun colorThumbnail(pixels: IntArray, linear: FloatArray, side: Int, params: EditColor.Params): ImageBitmap {
+    val out = IntArray(pixels.size)
+    for (k in pixels.indices) {
+        val c = EditColor.pixel(params, linear[k * 3], linear[k * 3 + 1], linear[k * 3 + 2])
+        out[k] = (pixels[k] and 0xFF000000.toInt()) or ((c[0] * 255f + 0.5f).toInt() shl 16) or ((c[1] * 255f + 0.5f).toInt() shl 8) or (c[2] * 255f + 0.5f).toInt()
     }
+    return Bitmap.createBitmap(out, side, side, Bitmap.Config.ARGB_8888).asImageBitmap()
 }
 
 private val PhotoEditStateSaver = Saver<PhotoEdit, String>(save = { it.encode() }, restore = { PhotoEdit.decode(it) })

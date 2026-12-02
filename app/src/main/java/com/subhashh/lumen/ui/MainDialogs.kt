@@ -370,5 +370,7 @@ internal fun BoxScope.MainDialogs(
         AdjustDateSheet(dateRequest, onClose = { dateRequest = null }, withWriteAccess = withWriteAccess, finish = { finish(it) })
 
         PhotoReminderSheet(remindRequest, onClose = { remindRequest = null }, onSaved = { finish(it) })
+
+        PasteEditSheet(pasteRequest, onClose = { pasteRequest = null }, withWriteAccess = withWriteAccess, toast = toast, finish = { finish(it) })
     }
 }

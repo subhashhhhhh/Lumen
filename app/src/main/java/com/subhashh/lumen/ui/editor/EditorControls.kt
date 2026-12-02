@@ -35,6 +35,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
@@ -343,14 +344,24 @@ internal fun EditorChoices(choices: List<EditorChoice>?, onDismiss: () -> Unit) 
                 .clickable(remember { MutableInteractionSource() }, indication = null, onClick = onDismiss),
         )
     }
+    // Wide windows: a small dialog in the middle; phones: buttons rising from the bottom.
+    val wide = com.subhashh.lumen.ui.components.isWideWindow()
     AnimatedVisibility(
         visible = choices != null,
-        enter = slideInVertically(tween(220)) { it } + fadeIn(tween(160)),
-        exit = slideOutVertically(tween(180)) { it } + fadeOut(tween(160)),
+        enter = if (wide) androidx.compose.animation.scaleIn(tween(200), initialScale = 0.92f) + fadeIn(tween(160)) else slideInVertically(tween(220)) { it } + fadeIn(tween(160)),
+        exit = if (wide) androidx.compose.animation.scaleOut(tween(160), targetScale = 0.95f) + fadeOut(tween(140)) else slideOutVertically(tween(180)) { it } + fadeOut(tween(160)),
     ) {
-        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.BottomCenter) {
+        Box(Modifier.fillMaxSize(), contentAlignment = if (wide) Alignment.Center else Alignment.BottomCenter) {
             Column(
-                Modifier.navigationBarsPadding().padding(16.dp).fillMaxWidth(),
+                if (wide) {
+                    Modifier
+                        .width(360.dp)
+                        .clip(RoundedCornerShape(if (Lumen.material) 28.dp else 22.dp))
+                        .background(if (Lumen.material) MaterialTheme.colorScheme.surfaceContainer else Color(0xFF1C1C1E))
+                        .padding(12.dp)
+                } else {
+                    Modifier.navigationBarsPadding().padding(16.dp).fillMaxWidth()
+                },
                 verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 for (choice in shown[0].orEmpty()) {

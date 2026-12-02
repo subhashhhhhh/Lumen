@@ -151,6 +151,8 @@ internal class MainState(
     var dateRequest by mutableStateOf<List<MediaItem>?>(null)
     /** Items waiting for Remind Me of This… (Developer Options → Photo Reminders). */
     var remindRequest by mutableStateOf<List<MediaItem>?>(null)
+    /** Paste Edit onto these photos, once the person picks copies or replace. */
+    var pasteRequest by mutableStateOf<List<MediaItem>?>(null)
     /** Album name prompt: renaming [album], or making a new one when null. */
     var albumNameRequest by mutableStateOf<AlbumNameRequest?>(null)
     /** Sections opened with See All; closed again for each new search. */
