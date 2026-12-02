@@ -86,4 +86,22 @@ class MaskedRenderTest {
         assertTrue(Color.green(out.getPixel(170, 70)) > 160)
         assertTrue(kotlin.math.abs(Color.green(out.getPixel(30, 70)) - 128) <= 3)
     }
+
+    @Test
+    fun skyAndSubjectsTogetherEachChangeOnlyTheirOwnPart() {
+        // Sky: top half. Subjects: bottom-left quarter. Different model sizes, one shared texture.
+        val ai = AiMasks.of(8 to FloatArray(64) { if (it / 8 >= 4 && it % 8 < 4) 1f else 0f }, 4 to FloatArray(16) { if (it < 8) 1f else 0f })!!
+        val edit = PhotoEdit(masks = listOf(
+            EditMask(MaskArea.Sky, adjustments = mapOf(Adjustment.Exposure to 0.5f)),
+            EditMask(MaskArea.Subject, adjustments = mapOf(Adjustment.Exposure to -0.5f)),
+        ))
+        val out = PhotoEditRenderer.render(photo(), edit, ai)
+        assertTrue("sky", Color.green(out.getPixel(150, 10)) > 160)
+        assertTrue("subject", Color.green(out.getPixel(40, 90)) < 100)
+        assertTrue("neither", kotlin.math.abs(Color.green(out.getPixel(160, 90)) - 128) <= 3)
+        // Without the sky model, the sky mask does nothing and the subjects still work.
+        val noSky = PhotoEditRenderer.render(photo(), edit, AiMasks.of(8 to ai.subjects!!, null))
+        assertTrue("no sky model", kotlin.math.abs(Color.green(noSky.getPixel(150, 10)) - 128) <= 3)
+        assertTrue("subject still", Color.green(noSky.getPixel(40, 90)) < 100)
+    }
 }
