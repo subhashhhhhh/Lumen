@@ -93,6 +93,20 @@ class GlPreview(private val picture: Bitmap) {
         drawSoon()
     }
 
+    /**
+     * Draws [replacement] instead of the picture it was made with (the same size: the picture with
+     * redactions covered); null goes back to the original picture.
+     */
+    fun setPicture(replacement: Bitmap?) {
+        val next = replacement ?: picture
+        post {
+            val program = program ?: return@post
+            texture?.release()
+            texture = program.upload(next)
+        }
+        drawSoon()
+    }
+
     /** Shows [frame] (target pixels are the surface's). */
     fun show(frame: EditProgram.Frame) {
         latest.set(frame)

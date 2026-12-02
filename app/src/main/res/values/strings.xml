@@ -1162,6 +1162,15 @@
     <string name="editor_smart_auto_download">Download Smart Auto (2 MB)</string>
     <string name="editor_smart_auto_downloading">Downloading Smart Auto…</string>
     <string name="editor_smart_auto_failed">Couldn\'t download Smart Auto</string>
+    <string name="editor_redact">Redact</string>
+    <string name="editor_redact_finding">Finding faces and text…</string>
+    <string name="editor_redact_all_faces">All Faces</string>
+    <string name="editor_redact_all_text">All Text</string>
+    <string name="editor_redact_numbers">Numbers and Emails</string>
+    <string name="editor_redact_clear">Clear</string>
+    <string name="editor_redact_pixelate">Pixelate</string>
+    <string name="editor_redact_blur">Blur</string>
+    <string name="editor_redact_box">Box</string>
     <string name="editor_sky_download">Download Sky (88 MB)</string>
     <string name="editor_sky_downloading">Downloading Sky…</string>
     <string name="editor_sky_failed">Couldn\'t download Sky</string>
