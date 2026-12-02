@@ -415,7 +415,12 @@ fun PhotoEditorScreen(
             onFaceFill = { faceFill = it },
             selectedText = selectedText,
             onSelectText = { selectedText = it },
-            onAddText = { typing = TextTyping(null, lastTextLook.copy(text = "", x = 0.5f, y = 0.5f, size = com.subhashh.lumen.data.edit.TextOverlay.DefaultSize, rotation = 0f)) },
+            onAddText = { font: com.subhashh.lumen.data.edit.TextFont? ->
+                // In the middle, or a step lower for each text already there.
+                val taken = edit.texts.count { kotlin.math.abs(it.x - 0.5f) < 0.05f }
+                val y = (0.5f + 0.12f * taken).let { if (it > 0.9f) 0.5f else it }
+                typing = TextTyping(null, lastTextLook.copy(text = "", font = font ?: lastTextLook.font, x = 0.5f, y = y, size = com.subhashh.lumen.data.edit.TextOverlay.DefaultSize, rotation = 0f))
+            },
             onEditText = { index -> edit.texts.getOrNull(index)?.let { typing = TextTyping(index, it) } },
             change = change,
             onTool = { picked ->
@@ -560,7 +565,7 @@ fun PhotoEditorScreen(
                     val found = redactFound ?: RedactFound.None
                     redactionAt(edit, found, x, y)?.let { change(toggled(edit, it, faceFill), false) }
                 },
-                onRedactBox = { box -> change(edit.copy(redactions = (edit.redactions + box).take(com.subhashh.lumen.data.edit.Redaction.Max)), false) },
+                onRedactBox = { box -> change(edit.copy(redactions = (edit.redactions + box.copy(fill = faceFill)).take(com.subhashh.lumen.data.edit.Redaction.Max)), false) },
                 textTool = tool == EditorTool.Text,
                 selectedText = if (tool == EditorTool.Text) selectedText else null,
                 hiddenText = typing?.index,

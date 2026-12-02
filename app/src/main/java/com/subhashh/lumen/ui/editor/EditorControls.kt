@@ -225,6 +225,41 @@ internal fun EditorChip(
     }
 }
 
+/**
+ * A bigger choice than a chip: an icon (or [content]) on a rounded square, its word under it. For
+ * the panels whose choices are things to add or cover (Masks, Redact, Text).
+ */
+@Composable
+internal fun EditorTile(
+    label: String,
+    selected: Boolean,
+    onClick: () -> Unit,
+    icon: ImageVector? = null,
+    content: (@Composable (Color) -> Unit)? = null,
+) {
+    val backdrop = LocalEditorBackdrop.current
+    val shape = RoundedCornerShape(if (Lumen.material) 20.dp else 16.dp)
+    val ink = if (selected) EditorOnChosen else Color.White
+    Column(
+        Modifier.width(72.dp).pressable(onClick, pressedScale = 0.94f, shape = shape),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(6.dp),
+    ) {
+        Box(
+            Modifier
+                .size(56.dp)
+                .then(
+                    if (backdrop != null && !selected && !Lumen.material) Modifier.glass(backdrop, shape)
+                    else Modifier.clip(shape).background(if (selected) EditorChosen else EditorPanel),
+                ),
+            contentAlignment = Alignment.Center,
+        ) {
+            if (content != null) content(ink) else if (icon != null) Icon(icon, null, tint = ink, modifier = Modifier.size(26.dp))
+        }
+        Text(label, color = Color.White.copy(alpha = if (selected) 1f else 0.85f), fontSize = 12.sp, fontWeight = FontWeight.Medium, maxLines = 1, softWrap = false)
+    }
+}
+
 /** The tabs along the bottom: an icon over a word, the chosen one in the accent colour. */
 @Composable
 internal fun <T> EditorTabs(

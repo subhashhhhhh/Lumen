@@ -18,19 +18,27 @@ import com.subhashh.lumen.data.edit.MaskArea
 @Composable
 internal fun MaskBar(ui: EditorUi) {
     val masks = ui.edit.masks
-    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        ChipRow {
-            for ((i, mask) in masks.withIndex()) {
-                EditorChip(maskName(masks, i), selected = ui.mask == i, onClick = { ui.onMask(i) }, icon = EditorIcons.area(mask.area))
-            }
-            if (masks.size < EditMask.Max) {
-                for (area in AddableAreas) {
-                    EditorChip(stringResource(areaLabel(area)), selected = false, onClick = { ui.onAddMask(area) }, icon = EditorIcons.Add)
+    val index = ui.mask
+    val open = index?.let { masks.getOrNull(it) }
+    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        // The photo's masks; with one open, Add closes it to show the kinds again.
+        if (masks.isNotEmpty()) {
+            ChipRow {
+                for ((i, mask) in masks.withIndex()) {
+                    EditorChip(maskName(masks, i), selected = ui.mask == i, onClick = { ui.onMask(if (ui.mask == i) null else i) }, icon = EditorIcons.area(mask.area))
+                }
+                if (open != null && masks.size < EditMask.Max) {
+                    EditorChip(stringResource(R.string.editor_mask_add), selected = false, onClick = { ui.onMask(null) }, icon = EditorIcons.Add)
                 }
             }
         }
-        val index = ui.mask
-        val open = index?.let { masks.getOrNull(it) }
+        if (open == null && masks.size < EditMask.Max) {
+            ChipRow {
+                for (area in AddableAreas) {
+                    EditorTile(stringResource(areaLabel(area)), selected = false, onClick = { ui.onAddMask(area) }, icon = EditorIcons.area(area))
+                }
+            }
+        }
         if (index != null && open != null) {
             ChipRow {
                 EditorChip(stringResource(R.string.editor_mask_invert), selected = open.inverted, icon = EditorIcons.Invert, onClick = {
