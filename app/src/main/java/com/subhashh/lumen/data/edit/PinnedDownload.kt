@@ -17,8 +17,9 @@ internal object PinnedDownload {
     suspend fun fetch(url: String, target: File, sha256: String, bytes: Long, onProgress: (Float) -> Unit) = withContext(Dispatchers.IO) {
         target.parentFile?.mkdirs()
         val part = File(target.path + ".part")
+        var connection: HttpURLConnection? = null
         try {
-            val connection = URL(url).openConnection() as HttpURLConnection
+            connection = URL(url).openConnection() as HttpURLConnection
             connection.connectTimeout = 15_000
             connection.readTimeout = 30_000
             connection.setRequestProperty("User-Agent", "Lumen")
@@ -34,6 +35,8 @@ internal object PinnedDownload {
                         out.write(buffer, 0, n)
                         digest.update(buffer, 0, n)
                         done += n
+                        // A broken or hostile mirror can't fill the phone: stop past the known size.
+                        check(done <= bytes) { "Longer than expected" }
                         onProgress((done.toFloat() / bytes).coerceAtMost(1f))
                     }
                     out.fd.sync()
@@ -43,6 +46,7 @@ internal object PinnedDownload {
             check(sha == sha256) { "Checksum mismatch" }
             check(part.renameTo(target)) { "Couldn't keep the download" }
         } finally {
+            connection?.disconnect()
             part.delete()
         }
     }
