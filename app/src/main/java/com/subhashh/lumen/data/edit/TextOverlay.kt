@@ -55,7 +55,7 @@ data class TextOverlay(
 
     companion object {
         const val White = 0xFFFFFFFF.toInt()
-        const val DefaultSize = 0.07f
+        const val DefaultSize = 0.09f
         const val MinSize = 0.02f
         const val MaxSize = 0.4f
         /** As many as a recipe keeps. */

@@ -122,7 +122,8 @@ internal fun TextEntry(typing: TextTyping, onDone: (TextOverlay) -> Unit) {
     Box(
         Modifier
             .fillMaxSize()
-            .background(Color.Black.copy(alpha = 0.6f))
+            // Dark enough that the editor's own buttons underneath don't show through.
+            .background(Color.Black.copy(alpha = 0.88f))
             .clickable(remember { MutableInteractionSource() }, indication = null, onClick = finish)
             .statusBarsPadding()
             .imePadding(),
