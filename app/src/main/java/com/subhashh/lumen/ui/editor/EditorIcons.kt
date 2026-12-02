@@ -15,6 +15,7 @@ import com.subhashh.lumen.data.edit.Adjustment
  */
 internal object EditorIcons {
     val Crop by stroke("M7 3v14h14M3 7h14v14")
+    val Fit by stroke("M5 3h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2zM7.5 8h9v8h-9z")
     val Light by stroke("M12 8a4 4 0 1 0 0 8a4 4 0 1 0 0-8M12 2.5v2.2M12 19.3v2.2M2.5 12h2.2M19.3 12h2.2M5.3 5.3l1.6 1.6M17.1 17.1l1.6 1.6M5.3 18.7l1.6-1.6M17.1 6.9l1.6-1.6")
     val Colour by stroke("M12 3.5c3.4 3.9 6 7.1 6 10.2a6 6 0 0 1-12 0c0-3.1 2.6-6.3 6-10.2z")
     val Curves by stroke("M7 3.5h10a3.5 3.5 0 0 1 3.5 3.5v10a3.5 3.5 0 0 1-3.5 3.5H7a3.5 3.5 0 0 1-3.5-3.5V7A3.5 3.5 0 0 1 7 3.5zM6.5 17.5c4.5 0 5-11 11-11")

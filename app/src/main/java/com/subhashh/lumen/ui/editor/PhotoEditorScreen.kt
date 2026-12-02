@@ -63,6 +63,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
 import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.input.pointer.pointerInput
@@ -508,6 +509,16 @@ private fun EditPreview(
     var zoom by remember(bitmap) { mutableStateOf(EditorZoom()) }
     LaunchedEffect(cropping) { if (cropping) zoom = EditorZoom() }
     var lastTap by remember { mutableStateOf(0L) }
+    // Fit's fill, made from a small copy of the edited photo (as the saved file's is); the last one
+    // stays up while the next is made.
+    val fit = if (cropping) null else shown.padding
+    var backdrop by remember(bitmap) { mutableStateOf<com.subhashh.lumen.data.edit.PaddingBackdrop?>(null) }
+    LaunchedEffect(bitmap, if (fit != null) shown else null) {
+        if (fit == null) return@LaunchedEffect
+        backdrop = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) {
+            runCatching { com.subhashh.lumen.data.edit.PaddingBackdrop.of(bitmap, shown) }.getOrNull()
+        }
+    }
 
     // A corner or side of the crop box often sits at the screen's edge, where a drag is Android's
     // Back gesture: the editor would close instead of cropping. Those spots are taken out of it.
@@ -560,7 +571,7 @@ private fun EditPreview(
                         var moved = false
                         var travel = Offset.Zero
                         val canvas = Size(size.width.toFloat(), size.height.toFloat())
-                        val fitted = frameBox(canvas, bitmap, currentEdit, currentEdit.crop, PreviewPadding.toPx()).size
+                        val fitted = fittedBoxes(canvas, bitmap, currentEdit, currentEdit.crop, PreviewPadding.toPx(), currentEdit.padding).second.size
                         while (true) {
                             val event = awaitPointerEvent()
                             if (event.changes.none { it.pressed }) break
@@ -610,11 +621,33 @@ private fun EditPreview(
             },
         ) {
             val region = if (cropping) CropRect.Full else shown.crop
-            val fitted = frameBox(size, bitmap, shown, region, PreviewPadding.toPx())
-            val box = if (zoom.isFitted) fitted else {
+            val (fittedCanvas, fitted) = fittedBoxes(size, bitmap, shown, region, PreviewPadding.toPx(), fit)
+            // Zoomed about the view's middle, where both boxes are centred.
+            fun zoomed(rect: Rect): Rect = if (zoom.isFitted) rect else {
                 val centre = Offset(size.width / 2f, size.height / 2f) + zoom.pan
-                val half = Size(fitted.width * zoom.zoom / 2f, fitted.height * zoom.zoom / 2f)
+                val half = Size(rect.width * zoom.zoom / 2f, rect.height * zoom.zoom / 2f)
                 Rect(centre.x - half.width, centre.y - half.height, centre.x + half.width, centre.y + half.height)
+            }
+            val box = zoomed(fitted)
+            val fill = backdrop
+            if (fit != null && fill != null) {
+                val canvasBox = zoomed(fittedCanvas)
+                val radius = fit.cornerRadius(box.width, box.height)
+                // Around the photo only: the GPU draws the photo itself, under this.
+                val around = androidx.compose.ui.graphics.Path().apply {
+                    fillType = androidx.compose.ui.graphics.PathFillType.EvenOdd
+                    addRect(canvasBox)
+                    addRoundRect(androidx.compose.ui.geometry.RoundRect(box, androidx.compose.ui.geometry.CornerRadius(radius)))
+                }
+                clipPath(around) {
+                    drawIntoCanvas { canvas ->
+                        val native = canvas.nativeCanvas
+                        native.save()
+                        native.translate(canvasBox.left, canvasBox.top)
+                        fill.paint(native, canvasBox.width, canvasBox.height, behind = false)
+                        native.restore()
+                    }
+                }
             }
             if (gpuFailed) {
                 drawIntoCanvas { canvas ->
@@ -652,6 +685,29 @@ private fun EditPreview(
             )
         }
     }
+}
+
+/**
+ * Fit's canvas and the photo in it, as big as fits in [size] inside [padding]; without a [fit],
+ * the photo's box twice (see [frameBox]).
+ */
+private fun fittedBoxes(size: Size, bitmap: Bitmap, edit: PhotoEdit, region: CropRect, padding: Float, fit: com.subhashh.lumen.data.edit.Padding?): Pair<Rect, Rect> {
+    if (fit == null) return frameBox(size, bitmap, edit, region, padding).let { it to it }
+    val (frameWidth, frameHeight) = edit.frameSize(bitmap.width.toFloat(), bitmap.height.toFloat())
+    val width = region.width * frameWidth
+    val height = region.height * frameHeight
+    // Laid out in whole units at a fixed size, so the margins match the saved file's shares.
+    val k = 4096f / maxOf(width, height)
+    val photoWidth = (width * k).roundToInt().coerceAtLeast(1)
+    val photoHeight = (height * k).roundToInt().coerceAtLeast(1)
+    val layout = fit.layout(photoWidth, photoHeight)
+    val scale = min((size.width - 2 * padding) / layout.width, (size.height - 2 * padding) / layout.height)
+    val left = (size.width - layout.width * scale) / 2f
+    val top = (size.height - layout.height * scale) / 2f
+    val canvas = Rect(left, top, left + layout.width * scale, top + layout.height * scale)
+    val photoLeft = left + layout.left * scale
+    val photoTop = top + layout.top * scale
+    return canvas to Rect(photoLeft, photoTop, photoLeft + photoWidth * scale, photoTop + photoHeight * scale)
 }
 
 /** Where the [region] of the frame sits in a canvas of [size]: as big as fits inside [padding]. */

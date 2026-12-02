@@ -33,6 +33,8 @@ data class PhotoEdit(
     val mixer: Map<MixerKey, Float> = emptyMap(),
     /** Point curves per channel, sorted by x; a channel left straight isn't here. */
     val curves: Map<CurveChannel, List<CurvePoint>> = emptyMap(),
+    /** Fit: the cropped photo on a canvas of a set shape, the rest filled; null for none. */
+    val padding: Padding? = null,
 ) {
     val isUnchanged: Boolean get() = this == PhotoEdit()
 
@@ -89,7 +91,7 @@ data class PhotoEdit(
         return width / scale to height / scale
     }
 
-    /** The saved photo's size: the crop at the source's own sharpness, never enlarged. */
+    /** The cropped photo's size (without [padding]'s canvas): the crop at the source's own sharpness, never enlarged. */
     fun outputSize(sourceWidth: Int, sourceHeight: Int): Pair<Int, Int> {
         val (width, height) = frameSize(sourceWidth.toFloat(), sourceHeight.toFloat())
         return max(1, (crop.width * width).roundToInt()) to max(1, (crop.height * height).roundToInt())
@@ -123,7 +125,7 @@ data class PhotoEdit(
      * switched, font size changed). [decode] reads it back.
      */
     fun encode(): String = listOf(
-        "3",
+        "4",
         quarterTurns.toString(),
         if (flipped) "1" else "0",
         straighten.toString(),
@@ -133,6 +135,7 @@ data class PhotoEdit(
         mixer.entries.joinToString(",") { (key, value) -> "${key.band.name}.${key.channel.name}=$value" },
         curves.entries.joinToString(";") { (channel, points) -> "${channel.name}:" + points.joinToString(" ") { "${it.x},${it.y}" } },
         filterStrength.toString(),
+        padding?.encode().orEmpty(),
     ).joinToString("|")
 
     companion object {
@@ -141,7 +144,7 @@ data class PhotoEdit(
         /** An edit from [encode] (this version or the first); null if [text] isn't one. */
         fun decode(text: String): PhotoEdit? = runCatching {
             val parts = text.split("|")
-            val known = (parts.size == 7 && parts[0] == "1") || (parts.size == 9 && parts[0] == "2") || (parts.size == 10 && parts[0] == "3")
+            val known = (parts.size == 7 && parts[0] == "1") || (parts.size == 9 && parts[0] == "2") || (parts.size == 10 && parts[0] == "3") || (parts.size == 11 && parts[0] == "4")
             if (!known) return null
             val crop = parts[4].split(",").map { it.toFloat() }
             PhotoEdit(
@@ -156,6 +159,7 @@ data class PhotoEdit(
                 },
                 filter = PhotoFilter.named(parts[5]),
                 filterStrength = if (parts.size >= 10) parts[9].toFloat().coerceIn(0f, 1f) else 1f,
+                padding = if (parts.size >= 11 && parts[10].isNotEmpty()) Padding.decode(parts[10]) else null,
                 mixer = if (parts.size < 9 || parts[7].isEmpty()) emptyMap() else parts[7].split(",").associate { entry ->
                     val (name, value) = entry.split("=")
                     val (band, channel) = name.split(".")

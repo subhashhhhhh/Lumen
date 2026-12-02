@@ -117,6 +117,38 @@ object PhotoEditRenderer {
      * gain map is cropped and turned the same way, so the saved JPEG stays Ultra HDR.
      */
     fun render(source: Bitmap, edit: PhotoEdit): Bitmap {
+        val padding = edit.padding ?: return renderPhoto(source, edit)
+        val backdrop = PaddingBackdrop.of(source, edit) ?: return renderPhoto(source, edit)
+        return padded(renderPhoto(source, edit), padding, backdrop)
+    }
+
+    /**
+     * [photo] (recycled here) on [padding]'s canvas: drawn at its own size, its corners rounded,
+     * then [backdrop] painted behind it.
+     */
+    internal fun padded(photo: Bitmap, padding: Padding, backdrop: PaddingBackdrop): Bitmap {
+        val layout = padding.layout(photo.width, photo.height)
+        val out = Bitmap.createBitmap(layout.width, layout.height, Bitmap.Config.ARGB_8888)
+        val canvas = Canvas(out)
+        val left = layout.left.toFloat()
+        val top = layout.top.toFloat()
+        val radius = padding.cornerRadius(photo.width.toFloat(), photo.height.toFloat())
+        val paint = Paint(Paint.FILTER_BITMAP_FLAG or Paint.ANTI_ALIAS_FLAG)
+        if (radius > 0f) {
+            paint.shader = android.graphics.BitmapShader(photo, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP).apply {
+                setLocalMatrix(Matrix().apply { setTranslate(left, top) })
+            }
+            canvas.drawRoundRect(android.graphics.RectF(left, top, left + photo.width, top + photo.height), radius, radius, paint)
+        } else {
+            canvas.drawBitmap(photo, left, top, paint)
+        }
+        backdrop.paint(canvas, layout.width.toFloat(), layout.height.toFloat(), behind = true)
+        photo.recycle()
+        return out
+    }
+
+    /** [render] without Fit's canvas: the cropped, edited photo. */
+    private fun renderPhoto(source: Bitmap, edit: PhotoEdit): Bitmap {
         val (width, height) = edit.outputSize(source.width, source.height)
         val out = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
         // Geometry first, then the colours pixel by pixel (getPixels gives unpremultiplied
@@ -125,7 +157,8 @@ object PhotoEditRenderer {
         draw(canvas, source, edit, edit.crop, width.toFloat(), height.toFloat(), Paint(Paint.FILTER_BITMAP_FLAG or Paint.ANTI_ALIAS_FLAG), finished = false)
         applyColors(out, EditColor.params(edit))
         drawVignette(canvas, edit, width.toFloat(), height.toFloat())
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE && source.hasGainmap()) {
+        // Not with Fit: the fill around the photo has no HDR brightness to carry.
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE && source.hasGainmap() && edit.padding == null) {
             // Without it the photo is saved as plain SDR, as before.
             runCatching { editedGainmap(source, edit, width, height) }.getOrNull()?.let { out.gainmap = it }
         }

@@ -123,6 +123,7 @@ private fun PhoneGlassTool(ui: EditorUi, backdrop: Backdrop) {
     Column(Modifier.fillMaxWidth().padding(top = 8.dp), horizontalAlignment = Alignment.CenterHorizontally) {
         when (ui.tool) {
             EditorTool.Crop -> Box(Modifier.height(132.dp), contentAlignment = Alignment.Center) { CropControls(ui) }
+            EditorTool.Fit -> Box(Modifier.heightIn(min = 132.dp), contentAlignment = Alignment.Center) { FitPanel(ui.edit, ui.change) }
             EditorTool.Filters -> Box(Modifier.heightIn(min = 132.dp), contentAlignment = Alignment.Center) { FilterPanel(ui.bitmap, ui.edit, ui.change) }
             EditorTool.Curves -> {
                 ChipRow {
@@ -290,7 +291,7 @@ internal fun WideGlassEditor(ui: EditorUi, photo: @Composable (Modifier) -> Unit
                             ) { Icon(tool.icon, null, tint = if (chosen) EditorAccent else Color.White.copy(alpha = 0.8f), modifier = Modifier.size(22.dp)) }
                         }
                     }
-                    if (ui.tool != EditorTool.Crop && ui.tool != EditorTool.Filters) {
+                    if (ui.tool != EditorTool.Crop && ui.tool != EditorTool.Fit && ui.tool != EditorTool.Filters) {
                         Histogram(ui.histogram, Modifier.fillMaxWidth().height(92.dp))
                     }
                     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
@@ -359,6 +360,7 @@ internal fun PhoneMaterialEditor(ui: EditorUi, photo: @Composable (Modifier) -> 
 private fun MaterialPhoneTool(ui: EditorUi) {
     when (ui.tool) {
         EditorTool.Crop -> CropControls(ui)
+        EditorTool.Fit -> FitPanel(ui.edit, ui.change)
         EditorTool.Filters -> FilterPanel(ui.bitmap, ui.edit, ui.change)
         EditorTool.Curves -> {
             SegmentedRow(CurveChannel.entries, ui.curveChannel, { stringResource(curveLabel(it)) }, ui.onCurveChannel, Modifier.padding(horizontal = 16.dp))
@@ -557,6 +559,7 @@ private fun WideToolContent(ui: EditorUi, modifier: Modifier = Modifier) {
     Column(modifier.fillMaxWidth().verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(18.dp)) {
         when (ui.tool) {
             EditorTool.Crop -> CropControls(ui)
+            EditorTool.Fit -> FitPanel(ui.edit, ui.change)
             EditorTool.Filters -> FilterPanel(ui.bitmap, ui.edit, ui.change)
             EditorTool.Curves -> {
                 if (com.subhashh.lumen.ui.theme.Lumen.material) {
