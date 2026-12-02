@@ -17,6 +17,11 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.foundation.gestures.waitForUpOrCancellation
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.awaitEachGesture
+import android.view.ViewConfiguration
+import androidx.compose.foundation.gestures.calculateCentroid
+import androidx.compose.foundation.gestures.calculatePan
+import androidx.compose.foundation.gestures.calculateZoom
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -174,6 +179,38 @@ fun PhotoEditorScreen(
         }
     }
 
+    /** A small copy of the photo in linear light, for the histogram of the edit as it stands. */
+    val histogramSample by produceState<FloatArray?>(null, preview) {
+        val bitmap = preview ?: return@produceState
+        value = withContext(Dispatchers.Default) {
+            val scale = min(1f, HistogramSide.toFloat() / maxOf(bitmap.width, bitmap.height))
+            val small = Bitmap.createScaledBitmap(bitmap, maxOf(1, (bitmap.width * scale).toInt()), maxOf(1, (bitmap.height * scale).toInt()), true)
+            val pixels = IntArray(small.width * small.height)
+            small.getPixels(pixels, 0, small.width, 0, 0, small.width, small.height)
+            if (small !== bitmap) small.recycle()
+            FloatArray(pixels.size * 3) { k ->
+                val c = pixels[k / 3]
+                EditColor.toLinear(((c shr (16 - 8 * (k % 3))) and 0xFF) / 255f)
+            }
+        }
+    }
+    /** The histogram of the photo with the edit: follows the sliders, a moment behind a drag. */
+    val editedHistogram by produceState<IntArray?>(null, histogramSample, edit) {
+        val sample = histogramSample ?: return@produceState
+        if (value != null) kotlinx.coroutines.delay(50)
+        val now = edit
+        value = withContext(Dispatchers.Default) {
+            val params = EditColor.params(now)
+            val bins = IntArray(256)
+            for (k in 0 until sample.size / 3) {
+                val c = EditColor.pixel(params, sample[k * 3], sample[k * 3 + 1], sample[k * 3 + 2])
+                val l = EditColor.Rec709R * c[0] + EditColor.Rec709G * c[1] + EditColor.Rec709B * c[2]
+                bins[(l * 255f + 0.5f).toInt().coerceIn(0, 255)]++
+            }
+            bins
+        }
+    }
+
     /** Smart Auto's slider values for this photo: worked out on the first tap, then kept. */
     var autoSliders by remember { mutableStateOf<Map<Adjustment, Float>?>(null) }
     var autoWorking by remember { mutableStateOf(false) }
@@ -265,7 +302,7 @@ fun PhotoEditorScreen(
             shape = shape,
             aspect = shape.aspect(frame.first, frame.second),
             tall = frame.second > frame.first,
-            histogram = histogram,
+            histogram = editedHistogram ?: histogram,
             changed = changed,
             canUndo = history.canUndo,
             canRedo = history.canRedo,
@@ -428,6 +465,14 @@ private fun EditPreview(
     val currentAspect by rememberUpdatedState(aspect)
     val currentOnCrop by rememberUpdatedState(onCrop)
     var dragging by remember { mutableStateOf(false) }
+    // Pinched or double-tapped in (outside Crop): how much, and where the photo's centre has moved.
+    var zoom by remember(bitmap) { mutableFloatStateOf(1f) }
+    var pan by remember(bitmap) { mutableStateOf(Offset.Zero) }
+    if (cropping && (zoom != 1f || pan != Offset.Zero)) {
+        zoom = 1f
+        pan = Offset.Zero
+    }
+    var lastTap by remember { mutableStateOf(0L) }
 
     // A corner or side of the crop box often sits at the screen's edge, where a drag is Android's
     // Back gesture: the editor would close instead of cropping. Those spots are taken out of it.
@@ -472,11 +517,58 @@ private fun EditPreview(
             Modifier.fillMaxSize().onGloballyPositioned { placed = it.boundsInRoot() }
                 .pointerInput(cropping) {
                     if (cropping) return@pointerInput
+                    // Holding shows the original; two fingers zoom and move it, one finger moves it
+                    // once zoomed in, and a double tap zooms in or back out.
                     awaitEachGesture {
-                        awaitFirstDown(requireUnconsumed = false)
+                        val down = awaitFirstDown(requireUnconsumed = false)
                         comparing = true
-                        waitForUpOrCancellation()
+                        var moved = false
+                        var travel = Offset.Zero
+                        val base = frameBox(Size(size.width.toFloat(), size.height.toFloat()), bitmap, currentEdit, currentEdit.crop, PreviewPadding.toPx())
+                        val centre = Offset(size.width / 2f, size.height / 2f)
+                        fun clamped(p: Offset, z: Float): Offset {
+                            val limitX = maxOf(0f, (base.width * z - size.width) / 2f)
+                            val limitY = maxOf(0f, (base.height * z - size.height) / 2f)
+                            return Offset(p.x.coerceIn(-limitX, limitX), p.y.coerceIn(-limitY, limitY))
+                        }
+                        while (true) {
+                            val event = awaitPointerEvent()
+                            if (event.changes.none { it.pressed }) break
+                            val zoomChange = event.calculateZoom()
+                            val panChange = event.calculatePan()
+                            if (!moved) {
+                                travel += panChange
+                                if (event.changes.count { it.pressed } > 1 || (zoom > 1f && travel.getDistance() > viewConfiguration.touchSlop)) {
+                                    moved = true
+                                    comparing = false
+                                }
+                            }
+                            if (moved) {
+                                val focus = event.calculateCentroid(useCurrent = true)
+                                val next = (zoom * zoomChange).coerceIn(1f, MaxZoom)
+                                val p = focus - centre - (focus - centre - pan) * (next / zoom) + panChange
+                                zoom = next
+                                pan = clamped(p, next)
+                                event.changes.forEach { it.consume() }
+                            }
+                        }
                         comparing = false
+                        val up = android.os.SystemClock.uptimeMillis()
+                        if (!moved && up - down.uptimeMillis < ViewConfiguration.getTapTimeout() * 2) {
+                            if (up - lastTap < ViewConfiguration.getDoubleTapTimeout()) {
+                                lastTap = 0L
+                                if (zoom > 1f) {
+                                    zoom = 1f
+                                    pan = Offset.Zero
+                                } else {
+                                    val p = down.position - centre - (down.position - centre) * DoubleTapZoom
+                                    zoom = DoubleTapZoom
+                                    pan = clamped(p, DoubleTapZoom)
+                                }
+                            } else {
+                                lastTap = up
+                            }
+                        }
                     }
                 }
                 .pointerInput(bitmap, cropping) {
@@ -499,7 +591,12 @@ private fun EditPreview(
             },
         ) {
             val region = if (cropping) CropRect.Full else shown.crop
-            val box = frameBox(size, bitmap, shown, region, PreviewPadding.toPx())
+            val fitted = frameBox(size, bitmap, shown, region, PreviewPadding.toPx())
+            val box = if (zoom == 1f && pan == Offset.Zero) fitted else {
+                val centre = Offset(size.width / 2f, size.height / 2f) + pan
+                val half = Size(fitted.width * zoom / 2f, fitted.height * zoom / 2f)
+                Rect(centre.x - half.width, centre.y - half.height, centre.x + half.width, centre.y + half.height)
+            }
             if (gpuFailed) {
                 drawIntoCanvas { canvas ->
                     val native = canvas.nativeCanvas
@@ -754,6 +851,10 @@ private const val PreviewSide = 2048
 /** Turning Smart Auto's download down holds for a week; then Auto asks again. */
 private const val AskAgainMs = 7L * 24 * 60 * 60 * 1000
 private const val FilterSide = 256
+/** The histogram's sample of the photo: its longest side. */
+private const val HistogramSide = 160
+private const val MaxZoom = 6f
+private const val DoubleTapZoom = 2.5f
 private val PreviewPadding = 20.dp
 
 /** How far from a corner or side of the crop box a touch still grabs it. */
