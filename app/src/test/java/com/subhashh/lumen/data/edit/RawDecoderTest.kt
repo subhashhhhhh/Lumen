@@ -68,7 +68,7 @@ class RawDecoderTest {
     // ---- LGPL paperwork ----
 
     private val app = listOf(File("."), File("app")).first { File(it, "src/main/res/values/strings.xml").isFile }
-    private val repo = app.absoluteFile.parentFile
+    private val repo = app.canonicalFile.parentFile
 
     @Test
     fun libRawIsCreditedWithItsExactSource() {
@@ -93,7 +93,8 @@ class RawDecoderTest {
         assertFalse("LibRaw sources kept in the repository", File(app, "src/main/cpp").walkTopDown().any { it.name == "libraw.h" || it.name.startsWith("libraw_") })
         // Lumen's wrapper calls LibRaw only through its C interface.
         val wrapper = File(app, "src/main/cpp/lumen_raw.cpp").readText()
+            .replace(Regex("/\\*.*?\\*/", RegexOption.DOT_MATCHES_ALL), "").replace(Regex("//[^\n]*"), "")
         assertTrue(wrapper.contains("libraw/libraw.h") || wrapper.contains("libraw.h"))
-        assertFalse("the wrapper uses LibRaw's C++ class", Regex("\\bLibRaw\\s*[*&(]|new LibRaw\\b").containsMatchIn(wrapper))
+        assertFalse("the wrapper uses LibRaw's C++ class", Regex("new\\s+LibRaw\\b|\\bLibRaw\\s*[*&]|\\bLibRaw\\s+\\w+\\s*[;(]").containsMatchIn(wrapper))
     }
 }
