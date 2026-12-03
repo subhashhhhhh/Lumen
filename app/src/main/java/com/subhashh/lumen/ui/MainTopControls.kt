@@ -11,6 +11,8 @@ import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.Box
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.NonRestartableComposable
 import androidx.compose.runtime.getValue
@@ -422,7 +424,25 @@ internal fun BoxScope.MainTopControls(
                 .padding(top = 64.dp, end = 16.dp),
         )
 
-        // Material has no Back button: Android's back gesture (or button) is how to go back.
+        // Material: an arrow at the top left of every page below the tabs. It goes back as the
+        // back gesture does (through Android's back dispatcher), so the same page preview or cover
+        // flight plays.
+        if (material && (inCollection || inSettings || searching) && !viewerOpen && !selecting && pick == null) {
+            val dispatcher = androidx.activity.compose.LocalOnBackPressedDispatcherOwner.current?.onBackPressedDispatcher
+            MaterialBackButton(
+                onClick = { dispatcher?.onBackPressed() },
+                modifier = Modifier
+                    .align(Alignment.TopStart)
+                    .statusBarsPadding()
+                    .padding(horizontal = 8.dp, vertical = 4.dp)
+                    .graphicsLayer {
+                        val c = if (coverOverCollections || coverTransition.overViewer) coverTransition.chrome() else 1f
+                        alpha = c
+                    },
+            )
+        }
+
+        // Lumen's Back button (Material's is above).
         if ((inCollection || inSettings) && !viewerOpen && !material) {
             GlassIconButton(
                 backdrop = backdrop,
@@ -454,6 +474,30 @@ internal fun BoxScope.MainTopControls(
             )
         }
     }
+}
+
+/** Material's ← Back: a round tonal button, readable over a cover photo too; it turns round for right-to-left. */
+@Composable
+private fun MaterialBackButton(onClick: () -> Unit, modifier: Modifier = Modifier) {
+    val label = stringResource(R.string.common_back)
+    val rtl = androidx.compose.ui.platform.LocalLayoutDirection.current == androidx.compose.ui.unit.LayoutDirection.Rtl
+    Box(modifier) { com.subhashh.lumen.ui.components.HoverTooltip(label) {
+        androidx.compose.material3.FilledTonalIconButton(
+            onClick = onClick,
+            modifier = Modifier.size(48.dp),
+            colors = androidx.compose.material3.IconButtonDefaults.filledTonalIconButtonColors(
+                containerColor = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.92f),
+                contentColor = MaterialTheme.colorScheme.onSurface,
+            ),
+        ) {
+            androidx.compose.material3.Icon(
+                LumenIcons.Back,
+                contentDescription = label,
+                modifier = Modifier.size(24.dp).graphicsLayer { if (rtl) scaleX = -1f },
+            )
+        }
+    }
+}
 }
 
 /**

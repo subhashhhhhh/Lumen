@@ -41,6 +41,9 @@ import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.input.pointer.pointerHoverIcon
+import androidx.compose.foundation.hoverable
+import androidx.compose.foundation.interaction.collectIsHoveredAsState
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.text.font.FontWeight
@@ -96,7 +99,10 @@ fun FastScroller(
             (first.toFloat() / (itemCount - visible).coerceAtLeast(1)).coerceIn(0f, 1f)
         }
     }
-    val active = dragging || gridState.isScrollInProgress
+    // A mouse resting on the handle keeps it up, so it can be grabbed after a wheel scroll.
+    val hover = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
+    val hovered by hover.collectIsHoveredAsState()
+    val active = dragging || gridState.isScrollInProgress || hovered
     LaunchedEffect(active) {
         if (active) {
             shown = true
@@ -155,6 +161,8 @@ fun FastScroller(
                     Modifier
                         .width(touchWidth)
                         .height(HandleHeight)
+                        .hoverable(hover)
+                        .pointerHoverIcon(androidx.compose.ui.input.pointer.PointerIcon.Hand)
                         .pointerInput(itemCount) {
                             detectVerticalDragGestures(
                                 onDragStart = { start ->

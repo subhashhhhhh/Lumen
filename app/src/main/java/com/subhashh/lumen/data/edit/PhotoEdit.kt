@@ -405,11 +405,11 @@ enum class CropShape(val ratio: Float?) {
      * The shape as width over height in frame fractions, for a frame [frameWidth] by [frameHeight]
      * (any unit). Tall frames get the tall version (3:4 for 4:3), like the photo itself.
      */
-    fun aspect(frameWidth: Float, frameHeight: Float): Float? = when (this) {
+    fun aspect(frameWidth: Float, frameHeight: Float, tall: Boolean = frameHeight > frameWidth): Float? = when (this) {
         Free -> null
         Original -> 1f
         else -> {
-            val pixels = if (frameHeight > frameWidth) 1f / ratio!! else ratio!!
+            val pixels = if (tall) 1f / ratio!! else ratio!!
             pixels * frameHeight / frameWidth
         }
     }

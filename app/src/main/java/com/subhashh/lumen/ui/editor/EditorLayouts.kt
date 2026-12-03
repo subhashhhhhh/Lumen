@@ -56,6 +56,8 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.graphics.graphicsLayer
+import kotlin.math.roundToInt
 import com.kyant.backdrop.Backdrop
 import com.kyant.backdrop.backdrops.layerBackdrop
 import com.kyant.backdrop.backdrops.rememberLayerBackdrop
@@ -278,43 +280,18 @@ internal fun WideGlassEditor(ui: EditorUi, photo: @Composable (Modifier) -> Unit
                         .padding(16.dp)
                         .glass(backdrop, RoundedCornerShape(32.dp))
                         .padding(horizontal = 20.dp, vertical = 16.dp),
-                    verticalArrangement = Arrangement.spacedBy(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(18.dp),
                 ) {
-                    // Ten tools are wider than the panel: the row scrolls.
-                    Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                        for (tool in EditorTool.Bar) {
-                            val chosen = tool == ui.tool.barTool
-                            val label = stringResource(tool.label)
-                            Box(
-                                Modifier
-                                    .size(40.dp)
-                                    .clip(CircleShape)
-                                    .background(if (chosen) Color.White.copy(alpha = 0.16f) else Color.Transparent)
-                                    .pressable({ ui.onTool(tool) }, shape = CircleShape)
-                                    .semantics { contentDescription = label; role = Role.Tab },
-                                contentAlignment = Alignment.Center,
-                            ) { Icon(tool.icon, null, tint = if (chosen) EditorAccent else Color.White.copy(alpha = 0.8f), modifier = Modifier.size(22.dp)) }
-                        }
-                    }
-                    if (ui.tool != EditorTool.Crop && ui.tool != EditorTool.Fit && ui.tool != EditorTool.Filters && ui.tool != EditorTool.Redact && ui.tool != EditorTool.Text) {
+                    // All ten tools, two rows of five, over a line.
+                    WideToolGrid(ui)
+                    HorizontalDivider(color = Color.White.copy(alpha = 0.08f))
+                    if (ui.tool.sliders && ui.tool != EditorTool.Masks) {
                         Histogram(ui.histogram, Modifier.fillMaxWidth().height(92.dp))
                     }
-                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                        Text(stringResource(ui.tool.barTool.label), color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
-                        val auto = ui.onAuto
-                        if (ui.tool == EditorTool.Light && auto != null) {
-                            Row(
-                                Modifier
-                                    .height(36.dp)
-                                    .glass(backdrop, RoundedCornerShape(18.dp))
-                                    .pressable(auto, shape = RoundedCornerShape(18.dp))
-                                    .padding(start = 10.dp, end = 14.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(6.dp),
-                            ) {
-                                Icon(EditorIcons.Auto, null, tint = Color.White, modifier = Modifier.size(18.dp))
-                                Text(stringResource(R.string.editor_auto), color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.Medium)
-                            }
+                    val auto = ui.onAuto
+                    if (ui.tool == EditorTool.Light && auto != null) {
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+                            WideButton(stringResource(R.string.editor_auto), EditorIcons.Auto, auto)
                         }
                     }
                     WideToolContent(ui, Modifier.weight(1f))
@@ -572,40 +549,23 @@ internal fun MaterialIconButton(icon: ImageVector, label: String, enabled: Boole
 /** A wide panel's tool: every slider listed (Colour with its mixer below), or the curve, crop or looks. */
 @Composable
 private fun WideToolContent(ui: EditorUi, modifier: Modifier = Modifier) {
-    Column(modifier.fillMaxWidth().verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(18.dp)) {
+    Column(modifier.fillMaxWidth().verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(20.dp)) {
         when (ui.tool) {
-            EditorTool.Crop, EditorTool.Fit -> FrameTool(ui)
-            EditorTool.Redact -> RedactPanel(ui)
-            EditorTool.Text -> TextPanel(ui)
-            EditorTool.Filters -> FilterPanel(ui.bitmap, ui.edit, ui.change)
+            EditorTool.Crop, EditorTool.Fit -> WideFrameTool(ui)
+            EditorTool.Redact -> WideRedactPanel(ui)
+            EditorTool.Text -> WideTextPanel(ui)
+            EditorTool.Filters -> FilterPanel(ui.bitmap, ui.edit, ui.change, wide = true)
+            EditorTool.Masks -> WideMaskPanel(ui)
             EditorTool.Curves -> {
-                if (com.subhashh.lumen.ui.theme.Lumen.material) {
-                    SegmentedRow(CurveChannel.entries, ui.curveChannel, { stringResource(curveLabel(it)) }, ui.onCurveChannel)
-                } else {
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        for (channel in CurveChannel.entries) {
-                            EditorChip(stringResource(curveLabel(channel)), selected = channel == ui.curveChannel, onClick = { ui.onCurveChannel(channel) }, swatch = curveSwatch(channel))
-                        }
-                    }
-                }
-                CurveBox(ui, height = 300.dp, side = 0.dp)
+                WideSegments(CurveChannel.entries, ui.curveChannel, { stringResource(curveLabel(it)) }, ui.onCurveChannel, swatch = { curveSwatch(it) })
+                // As tall as it is wide.
+                BoxWithConstraints(Modifier.fillMaxWidth()) { CurveBox(ui, height = maxWidth, side = 0.dp) }
             }
             else -> {
-                if (ui.tool == EditorTool.Masks) MaskBar(ui)
-                val masking = ui.tool == EditorTool.Masks
-                if (!masking || ui.openMask() != null) for (adjustment in ui.tool.adjustments) {
+                for (adjustment in ui.tool.adjustments) {
                     LabeledSlider(
                         stringResource(adjustmentLabel(adjustment)), ui.level(adjustment), adjustment.min,
                         onChange = { ui.setLevel(adjustment, it) },
-                    )
-                }
-                val index = ui.mask
-                (ui.openMask()?.area as? com.subhashh.lumen.data.edit.MaskArea.Radial)?.let { radial ->
-                    LabeledSlider(
-                        stringResource(R.string.editor_mask_feather), radial.feather, 0f,
-                        onChange = { value ->
-                            if (index != null) ui.change(ui.edit.copy(masks = ui.edit.masks.toMutableList().also { it[index] = it[index].copy(area = radial.copy(feather = value)) }), true)
-                        },
                     )
                 }
                 if (ui.tool == EditorTool.Colour) {
@@ -675,6 +635,49 @@ private fun FrameTool(ui: EditorUi) {
             }
         }
         if (ui.tool == EditorTool.Fit) FitPanel(ui.edit, ui.change) else CropControls(ui)
+    }
+}
+
+/** Crop and Fit on a wide panel: a bar between them over the chosen one's sections. */
+@Composable
+private fun WideFrameTool(ui: EditorUi) {
+    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(20.dp)) {
+        WideSegments(listOf(EditorTool.Crop, EditorTool.Fit), ui.tool, { stringResource(it.label) }, ui.onTool, icon = { if (it == EditorTool.Crop) it.icon else null })
+        if (ui.tool == EditorTool.Fit) WideFitPanel(ui.edit, ui.change) else WideCropPanel(ui)
+    }
+}
+
+/** Turn and flip, the shapes (portrait or landscape), and Straighten's ruler, each a section. */
+@Composable
+private fun WideCropPanel(ui: EditorUi) {
+    val edit = ui.edit
+    WideSection(stringResource(R.string.editor_turn_flip)) {
+        WideGrid(3, 3) { i, modifier ->
+            when (i) {
+                0 -> WideTile(stringResource(R.string.editor_rotate), false, { ui.change(edit.rotatedLeft(), false) }, modifier, icon = com.subhashh.lumen.ui.icons.LumenIcons.RotateLeft)
+                1 -> WideTile(stringResource(R.string.editor_flip), false, { ui.change(edit.flippedHorizontally(), false) }, modifier, icon = com.subhashh.lumen.ui.icons.LumenIcons.Flip)
+                // Upside down: a flip and half a turn.
+                else -> WideTile(stringResource(R.string.editor_flip_vertical), false, { ui.change(edit.flippedHorizontally().rotatedLeft().rotatedLeft(), false) }, modifier) { ink ->
+                    Icon(com.subhashh.lumen.ui.icons.LumenIcons.Flip, null, tint = ink, modifier = Modifier.size(22.dp).graphicsLayer { rotationZ = 90f })
+                }
+            }
+        }
+    }
+    WideSection(stringResource(R.string.editor_shape)) {
+        WideSegments(listOf(true, false), ui.tall, { stringResource(if (it) R.string.editor_portrait else R.string.editor_landscape) }, ui.onTall)
+        val shapes = com.subhashh.lumen.data.edit.CropShape.entries
+        WideGrid(3, shapes.size) { i, modifier ->
+            val shape = shapes[i]
+            WideTile(shapeLabel(shape, ui.tall), shape == ui.shape, { ui.onShape(shape) }, modifier, icon = EditorIcons.shape(shape, ui.tall), height = 68.dp)
+        }
+    }
+    WideSection(stringResource(R.string.editor_straighten), stringResource(R.string.editor_degrees, edit.straighten.roundToInt())) {
+        Ruler(
+            value = edit.straighten,
+            min = -com.subhashh.lumen.data.edit.PhotoEdit.MaxStraighten,
+            max = com.subhashh.lumen.data.edit.PhotoEdit.MaxStraighten,
+            onChange = { ui.change(edit.copy(straighten = it), true) },
+        )
     }
 }
 

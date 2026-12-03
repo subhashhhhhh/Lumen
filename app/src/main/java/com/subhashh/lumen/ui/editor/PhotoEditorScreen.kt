@@ -26,6 +26,7 @@ import androidx.compose.ui.input.pointer.isCtrlPressed
 import androidx.compose.ui.input.pointer.isMetaPressed
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -139,6 +140,8 @@ fun PhotoEditorScreen(
     var history by remember { mutableStateOf(EditHistory.start(edit)) }
     var tool by rememberSaveable { mutableStateOf(EditorTool.Crop) }
     var shape by rememberSaveable { mutableStateOf(CropShape.Free) }
+    // Portrait or landscape for the shapes that have a ratio; null: the photo's own way round.
+    var orientation by rememberSaveable { mutableStateOf<Boolean?>(null) }
     var adjusting by rememberSaveable { mutableStateOf(Adjustment.Exposure) }
     var mixing by rememberSaveable { mutableStateOf(false) }
     var comparing by remember { mutableStateOf(false) }
@@ -344,8 +347,8 @@ fun PhotoEditorScreen(
             mixerChannel = mixerChannel,
             curveChannel = curveChannel,
             shape = shape,
-            aspect = shape.aspect(frame.first, frame.second),
-            tall = frame.second > frame.first,
+            aspect = shape.aspect(frame.first, frame.second, orientation ?: (frame.second > frame.first)),
+            tall = orientation ?: (frame.second > frame.first),
             histogram = editedHistogram ?: histogram,
             changed = changed,
             canUndo = history.canUndo,
@@ -445,7 +448,11 @@ fun PhotoEditorScreen(
             onCurveChannel = { curveChannel = it },
             onShape = { picked ->
                 shape = picked
-                picked.aspect(frame.first, frame.second)?.let { change(edit.copy(crop = CropRect.centered(it)), false) }
+                picked.aspect(frame.first, frame.second, orientation ?: (frame.second > frame.first))?.let { change(edit.copy(crop = CropRect.centered(it)), false) }
+            },
+            onTall = { tall ->
+                orientation = tall
+                shape.aspect(frame.first, frame.second, tall)?.let { change(edit.copy(crop = CropRect.centered(it)), false) }
             },
             onCrop = { change(edit.copy(crop = it), true) },
             onAuto = histogram?.let { h ->
@@ -1210,7 +1217,7 @@ internal fun CropPanel(
 }
 
 @Composable
-private fun shapeLabel(shape: CropShape, tall: Boolean): String = when (shape) {
+internal fun shapeLabel(shape: CropShape, tall: Boolean): String = when (shape) {
     CropShape.Free -> stringResource(R.string.editor_shape_free)
     CropShape.Original -> stringResource(R.string.editor_shape_original)
     CropShape.Square -> stringResource(R.string.editor_shape_square)
@@ -1241,7 +1248,7 @@ private fun filterLabel(filter: PhotoFilter): Int = when (filter) {
  * one's Strength. [onEdit]'s second value: part of a drag.
  */
 @Composable
-internal fun FilterPanel(bitmap: Bitmap, edit: PhotoEdit, onEdit: (PhotoEdit, Boolean) -> Unit) {
+internal fun FilterPanel(bitmap: Bitmap, edit: PhotoEdit, onEdit: (PhotoEdit, Boolean) -> Unit, wide: Boolean = false) {
     val looks = LocalEditorLooks.current
     // The photo's own geometry with no colours: the thumbnails are remade only when that changes.
     val base = remember(edit) { PhotoEdit(quarterTurns = edit.quarterTurns, flipped = edit.flipped, straighten = edit.straighten, crop = edit.crop) }
@@ -1251,6 +1258,39 @@ internal fun FilterPanel(bitmap: Bitmap, edit: PhotoEdit, onEdit: (PhotoEdit, Bo
     }
     val presetThumbnails by produceState<List<ImageBitmap>?>(null, bitmap, base, looks.presets) {
         value = withContext(Dispatchers.Default) { presetThumbnails(bitmap, base, looks.presets.map { it.edit }) }
+    }
+    if (wide) {
+        // A wide panel: the actions in one row, every look in a grid of four, Strength below.
+        Column(verticalArrangement = Arrangement.spacedBy(18.dp)) {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                WideButton(stringResource(R.string.editor_save_preset), EditorIcons.Bookmark, looks.onSavePreset, Modifier.weight(1f))
+                WideButton(stringResource(R.string.editor_copy_edit), EditorIcons.Copy, looks.onCopy, Modifier.weight(1f))
+                looks.onPaste?.let { WideButton(stringResource(R.string.editor_paste_edit), EditorIcons.Paste, it, Modifier.weight(1f)) }
+            }
+            val presets = looks.presets
+            val filters = PhotoFilter.entries
+            WideGrid(4, presets.size + filters.size, gap = 10.dp) { i, modifier ->
+                if (i < presets.size) {
+                    val preset = presets[i]
+                    WideLookTile(preset.name, presetThumbnails?.getOrNull(i), edit.colorsOnly() == preset.edit.colorsOnly(), modifier, onLongPress = { looks.onPresetMenu(preset) }) {
+                        onEdit(edit.withColorsOf(preset.edit), false)
+                    }
+                } else {
+                    val filter = filters[i - presets.size]
+                    val selected = filter == edit.filter
+                    WideLookTile(stringResource(filterLabel(filter)), thumbnails?.get(filter), selected, modifier) {
+                        onEdit(edit.copy(filter = filter, filterStrength = if (selected) edit.filterStrength else 1f), false)
+                    }
+                }
+            }
+            if (edit.filter != PhotoFilter.None) {
+                LabeledSlider(
+                    stringResource(R.string.editor_filter_strength), edit.filterStrength, 0f,
+                    onChange = { onEdit(edit.copy(filterStrength = it), true) },
+                )
+            }
+        }
+        return
     }
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Row(
@@ -1330,6 +1370,41 @@ private fun LookTile(label: String, thumbnail: ImageBitmap?, selected: Boolean, 
             softWrap = false,
             overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
             modifier = Modifier.widthIn(max = 96.dp),
+        )
+    }
+}
+
+/** A look in the wide panel's grid: its thumbnail filling the cell, square, its name under it. */
+@OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
+@Composable
+private fun WideLookTile(label: String, thumbnail: ImageBitmap?, selected: Boolean, modifier: Modifier, onLongPress: (() -> Unit)? = null, onClick: () -> Unit) {
+    val edge = if (Lumen.material) MaterialTheme.colorScheme.primary else Color.White
+    Column(
+        modifier.then(
+            if (onLongPress != null) Modifier.combinedClickable(interactionSource = null, indication = null, onLongClick = onLongPress, onClick = onClick)
+            else Modifier.pressable(onClick, pressedScale = 0.94f),
+        ),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(5.dp),
+    ) {
+        Canvas(
+            Modifier
+                .fillMaxWidth()
+                .aspectRatio(1f)
+                .clip(RoundedCornerShape(12.dp))
+                .background(if (Lumen.material) MaterialTheme.colorScheme.surfaceContainerHigh else Color(0xFF1C1C1E)),
+        ) {
+            thumbnail?.let { drawImage(it, dstSize = androidx.compose.ui.unit.IntSize(size.width.toInt(), size.height.toInt())) }
+            if (selected) drawRoundRect(edge, style = Stroke(2.5.dp.toPx()), cornerRadius = androidx.compose.ui.geometry.CornerRadius(12.dp.toPx()))
+        }
+        Text(
+            label,
+            color = if (selected) wideInk() else wideQuiet(),
+            fontSize = 12.sp,
+            fontWeight = if (selected) androidx.compose.ui.text.font.FontWeight.SemiBold else androidx.compose.ui.text.font.FontWeight.Medium,
+            maxLines = 1,
+            softWrap = false,
+            overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
         )
     }
 }

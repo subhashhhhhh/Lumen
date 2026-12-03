@@ -179,6 +179,9 @@ private fun wordAt(text: String, index: Int): IntRange {
     return a..b
 }
 
+/** Whether a line of text is under [p] (a mouse over it shows the text cursor). */
+fun LiveTextState.isTextAt(bounds: Rect, p: Offset): Boolean = hit(this, bounds, p, strict = true) != null
+
 /** Long-press: select the word there. Returns false when there's no text under [p]. */
 fun LiveTextState.selectAt(bounds: Rect, p: Offset): Boolean {
     val i = hit(this, bounds, p, strict = true) ?: return false

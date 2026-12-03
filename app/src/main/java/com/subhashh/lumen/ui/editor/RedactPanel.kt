@@ -220,6 +220,55 @@ internal fun RedactPanel(ui: EditorUi) {
     }
 }
 
+/**
+ * Redact on a wide panel: what was found as tiles (each covers all of its kind), how to cover,
+ * the strength, how to cover anything else, and Clear.
+ */
+@Composable
+internal fun WideRedactPanel(ui: EditorUi) {
+    val found = ui.redactFound
+    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(20.dp)) {
+        WideSection(stringResource(R.string.editor_redact_find)) {
+            if (found == null) {
+                WideGrid(3, 1) { _, modifier -> WideTile(stringResource(R.string.editor_redact_finding_short), false, {}, modifier, icon = EditorIcons.Face, height = 72.dp, enabled = false) }
+            } else {
+                val kinds = buildList {
+                    if (found.faces.isNotEmpty()) add(Triple(R.string.editor_redact_all_faces, EditorIcons.Face, found.faces))
+                    if (found.lines.isNotEmpty()) add(Triple(R.string.editor_redact_all_text, EditorIcons.Lines, found.lines))
+                    if (found.numbers.isNotEmpty()) add(Triple(R.string.editor_redact_numbers_short, EditorIcons.Number, found.numbers))
+                }
+                if (kinds.isNotEmpty()) {
+                    WideGrid(3, kinds.size) { i, modifier ->
+                        val (label, icon, these) = kinds[i]
+                        WideTile(stringResource(label), allCovered(ui.edit, these), { ui.change(toggledAll(ui.edit, these, ui.faceFill, ui.redactStrength), false) }, modifier, icon = icon, height = 72.dp)
+                    }
+                }
+            }
+        }
+        WideSection(stringResource(R.string.editor_redact_cover), gap = 14.dp) {
+            WideSegments(FaceFills.map { it.first }, ui.faceFill, { fill -> stringResource(FaceFills.first { it.first == fill }.second) }, { fill ->
+                ui.onFaceFill(fill)
+                val restyled = ui.edit.redactions.map { if (it.target != Redaction.Target.Text) it.copy(fill = fill) else it }
+                if (restyled != ui.edit.redactions) ui.change(ui.edit.copy(redactions = restyled), false)
+            }, icon = { fillIcon(it) })
+            if (ui.faceFill != Redaction.Fill.Solid) {
+                LabeledSlider(
+                    stringResource(R.string.editor_redact_strength), ui.redactStrength, 0f,
+                    onChange = { strength ->
+                        ui.onRedactStrength(strength)
+                        val restyled = ui.edit.redactions.map { if (it.target != Redaction.Target.Text) it.copy(strength = strength) else it }
+                        if (restyled != ui.edit.redactions) ui.change(ui.edit.copy(redactions = restyled), true)
+                    },
+                )
+            }
+        }
+        androidx.compose.material3.Text(stringResource(R.string.editor_redact_draw), color = wideQuiet(), fontSize = 14.sp)
+        if (ui.edit.isRedacted) {
+            WideButton(stringResource(R.string.editor_redact_clear), EditorIcons.Delete, { ui.change(ui.edit.copy(redactions = emptyList()), false) }, Modifier.fillMaxWidth(), danger = true)
+        }
+    }
+}
+
 private fun fillIcon(fill: Redaction.Fill) = when (fill) {
     Redaction.Fill.Pixelate -> EditorIcons.Pixelate
     Redaction.Fill.Blur -> EditorIcons.Blur
