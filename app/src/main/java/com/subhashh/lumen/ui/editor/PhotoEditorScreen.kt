@@ -1263,9 +1263,10 @@ internal fun FilterPanel(bitmap: Bitmap, edit: PhotoEdit, onEdit: (PhotoEdit, Bo
         // A wide panel: the actions in one row, every look in a grid of four, Strength below.
         Column(verticalArrangement = Arrangement.spacedBy(18.dp)) {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                WideButton(stringResource(R.string.editor_save_preset), EditorIcons.Bookmark, looks.onSavePreset, Modifier.weight(1f))
-                WideButton(stringResource(R.string.editor_copy_edit), EditorIcons.Copy, looks.onCopy, Modifier.weight(1f))
-                looks.onPaste?.let { WideButton(stringResource(R.string.editor_paste_edit), EditorIcons.Paste, it, Modifier.weight(1f)) }
+                WideButton(stringResource(R.string.editor_save_preset), EditorIcons.Bookmark, looks.onSavePreset, Modifier.weight(1f), compact = true)
+                WideButton(stringResource(R.string.editor_copy_edit), EditorIcons.Copy, looks.onCopy, Modifier.weight(1f), compact = true)
+                // Paste as a round button, so the two named ones keep their whole names.
+                looks.onPaste?.let { WideButton(null, EditorIcons.Paste, it, description = stringResource(R.string.editor_paste_edit)) }
             }
             val presets = looks.presets
             val filters = PhotoFilter.entries
@@ -1397,14 +1398,14 @@ private fun WideLookTile(label: String, thumbnail: ImageBitmap?, selected: Boole
             thumbnail?.let { drawImage(it, dstSize = androidx.compose.ui.unit.IntSize(size.width.toInt(), size.height.toInt())) }
             if (selected) drawRoundRect(edge, style = Stroke(2.5.dp.toPx()), cornerRadius = androidx.compose.ui.geometry.CornerRadius(12.dp.toPx()))
         }
-        Text(
+        androidx.compose.foundation.text.BasicText(
             label,
-            color = if (selected) wideInk() else wideQuiet(),
-            fontSize = 12.sp,
-            fontWeight = if (selected) androidx.compose.ui.text.font.FontWeight.SemiBold else androidx.compose.ui.text.font.FontWeight.Medium,
+            style = androidx.compose.ui.text.TextStyle(
+                color = if (selected) wideInk() else wideQuiet(),
+                fontWeight = if (selected) androidx.compose.ui.text.font.FontWeight.SemiBold else androidx.compose.ui.text.font.FontWeight.Medium,
+            ),
             maxLines = 1,
-            softWrap = false,
-            overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+            autoSize = androidx.compose.foundation.text.TextAutoSize.StepBased(minFontSize = 10.sp, maxFontSize = 12.sp, stepSize = 0.5.sp),
         )
     }
 }

@@ -1,6 +1,8 @@
 package com.subhashh.lumen.ui.editor
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.text.BasicText
+import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -28,6 +30,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
@@ -123,6 +126,8 @@ internal fun WideTile(
     icon: ImageVector? = null,
     height: Dp = 64.dp,
     enabled: Boolean = true,
+    /** Its name smaller (11sp), quieter and edge to edge, as under the font samples. */
+    smallLabel: Boolean = false,
     content: (@Composable (Color) -> Unit)? = null,
 ) {
     val material = Lumen.material
@@ -150,10 +155,15 @@ internal fun WideTile(
             .then(if (enabled) Modifier.pressable(onClick, pressedScale = 0.96f, shape = shape) else Modifier)
             .semantics { role = Role.Button; this.selected = selected },
         horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(4.dp, Alignment.CenterVertically),
+        verticalArrangement = Arrangement.spacedBy(if (smallLabel) 2.dp else 4.dp, Alignment.CenterVertically),
     ) {
         if (content != null) content(ink) else if (icon != null) Icon(icon, null, tint = ink, modifier = Modifier.size(22.dp))
-        Text(label, color = ink, fontSize = 13.sp, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(horizontal = 4.dp))
+        // Long names ("Flip Vertical") shrink to fit the tile rather than lose their end.
+        BasicText(
+            label, style = TextStyle(color = if (smallLabel && !selected) wideQuiet() else ink, fontWeight = FontWeight.Medium), maxLines = 1,
+            autoSize = TextAutoSize.StepBased(minFontSize = 9.sp, maxFontSize = if (smallLabel) 11.sp else 13.sp, stepSize = 0.5.sp),
+            modifier = Modifier.padding(horizontal = if (smallLabel) 1.dp else 4.dp),
+        )
     }
 }
 
@@ -167,6 +177,8 @@ internal fun WideButton(
     primary: Boolean = false,
     danger: Boolean = false,
     description: String? = null,
+    /** Tighter, with 13sp words: for a row of three where the names must keep one size. */
+    compact: Boolean = false,
 ) {
     val material = Lumen.material
     val scheme = MaterialTheme.colorScheme
@@ -191,12 +203,15 @@ internal fun WideButton(
             .background(fill)
             .pressable(onClick, pressedScale = 0.96f, shape = CircleShape)
             .semantics { role = Role.Button; if (description != null) contentDescription = description }
-            .padding(horizontal = if (label == null) 0.dp else 14.dp),
-        horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
+            .padding(horizontal = if (label == null) 0.dp else if (compact) 10.dp else 14.dp),
+        horizontalArrangement = Arrangement.spacedBy(if (compact) 6.dp else 8.dp, Alignment.CenterHorizontally),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         if (icon != null) Icon(icon, null, tint = ink, modifier = Modifier.size(18.dp))
-        if (label != null) Text(label, color = ink, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        if (label != null) BasicText(
+            label, style = TextStyle(color = ink, fontWeight = FontWeight.SemiBold), maxLines = 1,
+            autoSize = TextAutoSize.StepBased(minFontSize = 11.sp, maxFontSize = if (compact) 13.sp else 14.sp, stepSize = 0.5.sp),
+        )
     }
 }
 
