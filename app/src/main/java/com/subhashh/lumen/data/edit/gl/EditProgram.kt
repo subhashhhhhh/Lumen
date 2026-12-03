@@ -244,7 +244,12 @@ class EditProgram {
                 if ((k == 3f && !aiSubjects) || (k == 4f && !aiSky)) kind[4 * i] = 5f
             }
             GLES30.glUniform4fv(uMaskKind, MaskSlots, kind, 0)
-            GLES30.glUniform4fv(uMaskGeom, MaskSlots, masks.geometry, 0)
+            // A Subject or Background mask's picked subjects, as bits of geometry x (0: every subject).
+            val geometry = masks.geometry.copyOf()
+            for (i in 0 until masks.count) {
+                if (kind[4 * i] == 3f) geometry[4 * i] = (ai?.bits(masks.picks.getOrNull(i).orEmpty()) ?: 0).toFloat()
+            }
+            GLES30.glUniform4fv(uMaskGeom, MaskSlots, geometry, 0)
             GLES30.glUniform3fv(uMaskStops, MaskSlots, masks.stops, 0)
             GLES30.glUniform4fv(uMaskTone1, MaskSlots, masks.tone1, 0)
             GLES30.glUniform4fv(uMaskTone2, MaskSlots, masks.tone2, 0)
@@ -339,8 +344,10 @@ class EditProgram {
      */
     private var aiSubjects = false
     private var aiSky = false
+    private var ai: AiMasks? = null
 
     fun setAiMasks(masks: AiMasks?) {
+        ai = masks
         aiSubjects = masks?.subjects != null
         aiSky = masks?.skies != null
         if (masks == null) {
@@ -547,6 +554,14 @@ float maskWeight(int i, vec2 photo) {
         w = 1.0 - smoothstep(0.0, 1.0, t);
     } else if (k.x < 3.5) {
         w = textureLod(uAiMasks, photo, 0.0).r;
+        int bits = int(g.x + 0.5);
+        if (bits != 0) {
+            // Only the picked subjects: each pixel's subject number (blue), read unblended.
+            ivec2 size = textureSize(uAiMasks, 0);
+            ivec2 t = clamp(ivec2(photo * vec2(size)), ivec2(0), size - 1);
+            int label = int(texelFetch(uAiMasks, t, 0).b * 255.0 + 0.5);
+            if (label == 0 || ((bits >> (label - 1)) & 1) == 0) w = 0.0;
+        }
     } else {
         w = textureLod(uAiMasks, photo, 0.0).g;
     }

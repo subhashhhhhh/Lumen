@@ -11,7 +11,7 @@ class EditMaskTest {
 
     @Test
     fun masksSurviveTheRecipe() {
-        val edit = PhotoEdit(adjustments = mapOf(Adjustment.Contrast to 0.2f), masks = listOf(radial, linear, EditMask(MaskArea.Background)))
+        val edit = PhotoEdit(adjustments = mapOf(Adjustment.Contrast to 0.2f), masks = listOf(radial, linear, EditMask(MaskArea.Background())))
         assertEquals(edit, PhotoEdit.decode(edit.encode()))
     }
 
@@ -25,7 +25,7 @@ class EditMaskTest {
     fun unknownMasksAndSlidersAreDropped() {
         assertNull(EditMask.decode("Brush,1,2:0:"))
         // Vignette isn't a mask slider.
-        assertEquals(EditMask(MaskArea.Subject, adjustments = mapOf(Adjustment.Exposure to 0.2f)), EditMask.decode("Subject:0:Exposure=0.2+Vignette=0.5"))
+        assertEquals(EditMask(MaskArea.Subject(), adjustments = mapOf(Adjustment.Exposure to 0.2f)), EditMask.decode("Subject:0:Exposure=0.2+Vignette=0.5"))
     }
 
     @Test
@@ -60,14 +60,14 @@ class EditMaskTest {
     @Test
     fun backgroundIsTheSubjectsTurnedAround() {
         val ai = AiMasks(2, floatArrayOf(1f, 1f, 0f, 0f))
-        assertEquals(1f, MaskUniforms.weight(EditMask(MaskArea.Subject), 0.5f, 0.1f, 1f, 1f, ai), 1e-5f)
-        assertEquals(0f, MaskUniforms.weight(EditMask(MaskArea.Background), 0.5f, 0.1f, 1f, 1f, ai), 1e-5f)
-        assertEquals(1f, MaskUniforms.weight(EditMask(MaskArea.Background), 0.5f, 0.9f, 1f, 1f, ai), 1e-5f)
-        assertEquals(0f, MaskUniforms.weight(EditMask(MaskArea.Background, inverted = true), 0.5f, 0.9f, 1f, 1f, ai), 1e-5f)
+        assertEquals(1f, MaskUniforms.weight(EditMask(MaskArea.Subject()), 0.5f, 0.1f, 1f, 1f, ai), 1e-5f)
+        assertEquals(0f, MaskUniforms.weight(EditMask(MaskArea.Background()), 0.5f, 0.1f, 1f, 1f, ai), 1e-5f)
+        assertEquals(1f, MaskUniforms.weight(EditMask(MaskArea.Background()), 0.5f, 0.9f, 1f, 1f, ai), 1e-5f)
+        assertEquals(0f, MaskUniforms.weight(EditMask(MaskArea.Background(), inverted = true), 0.5f, 0.9f, 1f, 1f, ai), 1e-5f)
         // Without the model masks, a subject-based mask covers nothing, turned around or not.
-        assertEquals(0f, MaskUniforms.weight(EditMask(MaskArea.Subject), 0.5f, 0.1f, 1f, 1f, null), 1e-5f)
-        assertEquals(0f, MaskUniforms.weight(EditMask(MaskArea.Background), 0.5f, 0.1f, 1f, 1f, null), 1e-5f)
-        assertEquals(0f, MaskUniforms.weight(EditMask(MaskArea.Subject, inverted = true), 0.5f, 0.1f, 1f, 1f, null), 1e-5f)
+        assertEquals(0f, MaskUniforms.weight(EditMask(MaskArea.Subject()), 0.5f, 0.1f, 1f, 1f, null), 1e-5f)
+        assertEquals(0f, MaskUniforms.weight(EditMask(MaskArea.Background()), 0.5f, 0.1f, 1f, 1f, null), 1e-5f)
+        assertEquals(0f, MaskUniforms.weight(EditMask(MaskArea.Subject(), inverted = true), 0.5f, 0.1f, 1f, 1f, null), 1e-5f)
         assertEquals(0f, MaskUniforms.weight(EditMask(MaskArea.Sky, inverted = true), 0.5f, 0.1f, 1f, 1f, ai), 1e-5f)
     }
 
@@ -75,13 +75,13 @@ class EditMaskTest {
     fun numbersThatArentFiniteAreDropped() {
         assertNull(EditMask.decode("Radial,NaN,0.5,0.2,0.2,0,0.5:0:Exposure=0.5"))
         assertNull(EditMask.decode("Linear,0,Infinity,0.5,0.5:0:"))
-        assertEquals(EditMask(MaskArea.Subject, inverted = true), EditMask.decode("Subject:1:Exposure=NaN"))
+        assertEquals(EditMask(MaskArea.Subject(), inverted = true), EditMask.decode("Subject:1:Exposure=NaN"))
     }
 
     @Test
     fun aMaskAddsItsSlidersWhereItCovers() {
         val base = EditColor.params(PhotoEdit(adjustments = mapOf(Adjustment.Shadows to 0.2f)))
-        val mask = EditMask(MaskArea.Subject, adjustments = mapOf(Adjustment.Exposure to 0.5f, Adjustment.Shadows to 0.4f))
+        val mask = EditMask(MaskArea.Subject(), adjustments = mapOf(Adjustment.Exposure to 0.5f, Adjustment.Shadows to 0.4f))
         val half = MaskUniforms.local(base, listOf(mask), floatArrayOf(0.5f))
         // Exposure +0.5 is one stop; half covered, half a stop.
         assertEquals(Math.pow(2.0, 0.5).toFloat(), half.gain[1] / base.gain[1], 1e-4f)
@@ -106,5 +106,49 @@ class EditMaskTest {
         assertEquals(2, sky.side)
         assertNull(sky.subjects)
         assertNull(AiMasks.of(null, null))
+    }
+
+    @Test
+    fun picksRoundTripAndOldTextReadsAsEverySubject() {
+        val picked = EditMask(MaskArea.Background(listOf(0.25f, 0.5f, 0.75f, 0.5f)), inverted = true)
+        assertEquals(picked, EditMask.decode(picked.encode()))
+        assertEquals(EditMask(MaskArea.Subject()), EditMask.decode("Subject:0:"))
+        // Out of range picks are kept on the photo; a lone number (no pair) is dropped.
+        assertEquals(MaskArea.Subject(listOf(1f, 0f)), EditMask.decode("Subject,1.5,-2,0.3:0:")!!.area)
+    }
+
+    /** 20×20: a subject on the left (columns 2–7), another on the right (columns 12–17), rows 5–14. */
+    private fun twoSubjects(): AiMasks {
+        val side = 20
+        val values = FloatArray(side * side) { i ->
+            val x = i % side; val y = i / side
+            if (y in 5..14 && (x in 2..7 || x in 12..17)) 1f else 0f
+        }
+        return AiMasks(side, values)
+    }
+
+    @Test
+    fun aPickKeepsOnlyTheSubjectTapped() {
+        val ai = twoSubjects()
+        val left = ai.subjectAt(0.25f, 0.5f)
+        val right = ai.subjectAt(0.75f, 0.5f)
+        assertTrue(left != 0 && right != 0 && left != right)
+        val leftOnly = EditMask(MaskArea.Subject(listOf(0.25f, 0.5f)))
+        assertEquals(1f, MaskUniforms.weight(leftOnly, 0.25f, 0.5f, 1f, 1f, ai), 1e-5f)
+        assertEquals(0f, MaskUniforms.weight(leftOnly, 0.75f, 0.5f, 1f, 1f, ai), 1e-5f)
+        // Background with the left one picked: everything but the left subject.
+        val behindLeft = EditMask(MaskArea.Background(listOf(0.25f, 0.5f)))
+        assertEquals(0f, MaskUniforms.weight(behindLeft, 0.25f, 0.5f, 1f, 1f, ai), 1e-5f)
+        assertEquals(1f, MaskUniforms.weight(behindLeft, 0.75f, 0.5f, 1f, 1f, ai), 1e-5f)
+        // No pick: both.
+        assertEquals(1f, MaskUniforms.weight(EditMask(MaskArea.Subject()), 0.75f, 0.5f, 1f, 1f, ai), 1e-5f)
+    }
+
+    @Test
+    fun picksOnNoSubjectFallBackToEverySubject() {
+        // Pasted onto another photo, picks may land on nothing: then it's every subject, not none.
+        val ai = twoSubjects()
+        assertEquals(0, ai.bits(listOf(0.5f, 0.02f)))
+        assertEquals(1f, MaskUniforms.weight(EditMask(MaskArea.Subject(listOf(0.5f, 0.02f))), 0.75f, 0.5f, 1f, 1f, ai), 1e-5f)
     }
 }

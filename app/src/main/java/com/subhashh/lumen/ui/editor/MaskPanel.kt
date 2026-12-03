@@ -22,6 +22,9 @@ import androidx.compose.ui.unit.dp
 import com.subhashh.lumen.R
 import com.subhashh.lumen.data.edit.EditMask
 import com.subhashh.lumen.data.edit.MaskArea
+import com.subhashh.lumen.data.edit.picks
+import com.subhashh.lumen.data.edit.picksSubjects
+import com.subhashh.lumen.data.edit.withPicks
 
 /**
  * Masks: the photo's masks to open (each with its own sliders below), the kinds to add, and, for
@@ -60,6 +63,11 @@ internal fun MaskBar(ui: EditorUi) {
                     ui.onMask(null)
                     ui.change(ui.edit.copy(masks = masks.filterIndexed { i, _ -> i != index }), false)
                 })
+                if (open.area.picksSubjects) {
+                    EditorChip(stringResource(R.string.editor_mask_all_subjects), selected = open.area.picks.isEmpty(), icon = EditorIcons.area(open.area), onClick = {
+                        ui.change(ui.edit.copy(masks = masks.toMutableList().also { it[index] = open.copy(area = open.area.withPicks(emptyList())) }), false)
+                    })
+                }
             }
         }
     }
@@ -67,8 +75,8 @@ internal fun MaskBar(ui: EditorUi) {
 
 /** The kinds of mask offered, as they're first placed (Radial in the middle, Linear from the top). */
 internal val AddableAreas: List<MaskArea> = listOf(
-    MaskArea.Subject,
-    MaskArea.Background,
+    MaskArea.Subject(),
+    MaskArea.Background(),
     MaskArea.Sky,
     MaskArea.Radial(0.5f, 0.5f, 0.25f, 0.25f),
     MaskArea.Linear(0.5f, 0.05f, 0.5f, 0.45f),
@@ -84,8 +92,8 @@ private fun maskName(masks: List<EditMask>, index: Int): String {
 }
 
 private fun areaLabel(area: MaskArea): Int = when (area) {
-    MaskArea.Subject -> R.string.editor_mask_subject
-    MaskArea.Background -> R.string.editor_mask_background
+    is MaskArea.Subject -> R.string.editor_mask_subject
+    is MaskArea.Background -> R.string.editor_mask_background
     MaskArea.Sky -> R.string.editor_mask_sky
     is MaskArea.Radial -> R.string.editor_mask_radial
     is MaskArea.Linear -> R.string.editor_mask_linear
@@ -140,6 +148,18 @@ internal fun WideMaskPanel(ui: EditorUi) {
             )
             var group by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableIntStateOf(0) }
             Column(verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(16.dp)) {
+                if (open.area.picksSubjects) {
+                    // Which subjects: tapped on the photo; All Subjects goes back to every one.
+                    androidx.compose.foundation.layout.Row(Modifier.fillMaxWidth(), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                        androidx.compose.material3.Text(
+                            stringResource(R.string.editor_mask_pick_hint), color = wideQuiet(), fontSize = 14.sp,
+                            modifier = Modifier.weight(1f).padding(end = 8.dp),
+                        )
+                        if (open.area.picks.isNotEmpty()) WideButton(stringResource(R.string.editor_mask_all_subjects), null, {
+                            ui.change(ui.edit.copy(masks = masks.toMutableList().also { it[index] = open.copy(area = open.area.withPicks(emptyList())) }), false)
+                        })
+                    }
+                }
                 WideSegments(groups.indices.toList(), group, { stringResource(groups[it].second) }, { group = it })
                 for (adjustment in groups[group].first.adjustments) {
                     LabeledSlider(stringResource(adjustmentLabel(adjustment)), ui.level(adjustment), adjustment.min, onChange = { ui.setLevel(adjustment, it) })

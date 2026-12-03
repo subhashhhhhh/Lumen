@@ -49,6 +49,9 @@ import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
+import com.subhashh.lumen.data.edit.picks
+import com.subhashh.lumen.data.edit.picksSubjects
+import com.subhashh.lumen.data.edit.withPicks
 import androidx.compose.runtime.collectAsState
 import androidx.compose.ui.viewinterop.AndroidView
 import com.subhashh.lumen.data.edit.gl.Affine
@@ -373,7 +376,7 @@ fun PhotoEditorScreen(
                 mixing = false
             },
             onAddMask = add@{ area ->
-                val subjects = area == com.subhashh.lumen.data.edit.MaskArea.Subject || area == com.subhashh.lumen.data.edit.MaskArea.Background
+                val subjects = area is com.subhashh.lumen.data.edit.MaskArea.Subject || area is com.subhashh.lumen.data.edit.MaskArea.Background
                 if (subjects && !com.subhashh.lumen.ai.Cutout.available(context)) {
                     android.widget.Toast.makeText(context, R.string.editor_mask_needs_cutout, android.widget.Toast.LENGTH_LONG).show()
                     return@add
@@ -572,6 +575,19 @@ fun PhotoEditorScreen(
                         change(edit.copy(masks = edit.masks.toMutableList().also { it[index] = m.copy(area = area) }), true)
                     }
                 },
+                // A tap with a Subject or Background mask open: adds the subject there, or takes it
+                // out if it's already in; the mask shows in red for a moment either way.
+                onMaskPick = pick@{ index, x, y ->
+                    val m = edit.masks.getOrNull(index) ?: return@pick
+                    val ai = aiMasks ?: return@pick
+                    val subject = ai.subjectAt(x, y)
+                    if (subject == 0) return@pick
+                    val picked = m.area.picks.chunked(2).filter { it.size == 2 }
+                    val others = picked.filter { ai.subjectAt(it[0], it[1]) != subject }
+                    val next = if (others.size < picked.size) others else (picked + listOf(listOf(x, y))).take(com.subhashh.lumen.data.edit.EditMask.MaxPicks)
+                    change(edit.copy(masks = edit.masks.toMutableList().also { it[index] = m.copy(area = m.area.withPicks(next.flatten())) }), false)
+                    maskFlash++
+                },
                 redactFound = if (tool == EditorTool.Redact) redactFound ?: RedactFound.None else null,
                 onRedactTap = { x, y ->
                     val found = redactFound ?: RedactFound.None
@@ -658,6 +674,8 @@ private fun EditPreview(
     aiMasks: com.subhashh.lumen.data.edit.AiMasks? = null,
     /** A radial or linear mask's handles were dragged: its new area. */
     onMaskArea: (Int, com.subhashh.lumen.data.edit.MaskArea) -> Unit = { _, _ -> },
+    /** A tap on the photo with a Subject or Background mask open (that mask, upright photo fractions). */
+    onMaskPick: (Int, Float, Float) -> Unit = { _, _, _ -> },
     /** Redact is open: what it found (outlined, tappable); a drag draws a box. Null otherwise. */
     redactFound: RedactFound? = null,
     /** A tap under Redact, at the upright photo's fractions. */
@@ -720,6 +738,7 @@ private fun EditPreview(
     }
     val currentOpenMask by rememberUpdatedState(openMask)
     val currentOnMaskArea by rememberUpdatedState(onMaskArea)
+    val currentOnMaskPick by rememberUpdatedState(onMaskPick)
     // Upright photo fractions to the screen, as last drawn (the handles' gestures read it).
     val photoToScreen = remember { arrayOfNulls<Affine>(1) }
     val currentEdit by rememberUpdatedState(edit)
@@ -923,7 +942,9 @@ private fun EditPreview(
                             placing = false
                             return@awaitEachGesture
                         }
-                        comparing = true
+                        // With a Subject or Background mask open, a tap picks subjects: no glimpse of the original.
+                        val picking = currentOpenMask?.let { currentEdit.masks.getOrNull(it) }?.area?.picksSubjects == true
+                        comparing = !picking
                         var moved = false
                         var travel = Offset.Zero
                         val canvas = Size(size.width.toFloat(), size.height.toFloat())
@@ -947,7 +968,13 @@ private fun EditPreview(
                         }
                         comparing = false
                         val up = android.os.SystemClock.uptimeMillis()
-                        if (!moved && up - down.uptimeMillis < ViewConfiguration.getTapTimeout() * 2) {
+                        val pickAt = photoToScreen[0]
+                        if (!moved && picking && pickAt != null && up - down.uptimeMillis < ViewConfiguration.getTapTimeout() * 2) {
+                            val toPhoto = pickAt.inverted()
+                            val x = toPhoto.mapX(down.position.x.toDouble(), down.position.y.toDouble()).toFloat()
+                            val y = toPhoto.mapY(down.position.x.toDouble(), down.position.y.toDouble()).toFloat()
+                            currentOpenMask?.let { if (x in 0f..1f && y in 0f..1f) currentOnMaskPick(it, x, y) }
+                        } else if (!moved && up - down.uptimeMillis < ViewConfiguration.getTapTimeout() * 2) {
                             if (up - lastTap < ViewConfiguration.getDoubleTapTimeout()) {
                                 lastTap = 0L
                                 zoom = zoom.doubleTap(down.position, fitted, canvas)

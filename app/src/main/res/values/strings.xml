@@ -1150,6 +1150,8 @@
     <string name="editor_mask_invert">Invert</string>
     <string name="editor_mask_delete">Delete</string>
     <string name="editor_mask_feather">Feather</string>
+    <string name="editor_mask_pick_hint">Tap subjects on the photo to choose them</string>
+    <string name="editor_mask_all_subjects">All Subjects</string>
     <string name="editor_mask_needs_cutout">To select subjects, download Cutout in Settings → Smart Features</string>
     <string name="editor_fit">Fit</string>
     <string name="editor_fit_none">None</string>
