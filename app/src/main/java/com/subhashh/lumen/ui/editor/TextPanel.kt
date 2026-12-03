@@ -91,6 +91,80 @@ internal fun fontLabel(font: TextFont): Int = when (font) {
     TextFont.Marker -> R.string.editor_font_marker
 }
 
+/**
+ * Text on a wide panel: the fonts as a grid (a new text in one, or the chosen text changed to it),
+ * and for the chosen text its colour, style and alignment, then Add Text, Edit and Delete.
+ */
+@Composable
+internal fun WideTextPanel(ui: EditorUi) {
+    val context = LocalContext.current
+    val selected = ui.selectedText?.takeIf { it in ui.edit.texts.indices }
+    val chosen = selected?.let { ui.edit.texts[it] }
+    fun restyle(next: TextOverlay) {
+        val i = selected ?: return
+        ui.change(ui.edit.copy(texts = ui.edit.texts.toMutableList().also { it[i] = next }), false)
+    }
+    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(20.dp)) {
+        WideSection(stringResource(R.string.editor_text_font)) {
+            val fonts = TextFont.entries
+            WideGrid(4, fonts.size) { i, modifier ->
+                val font = fonts[i]
+                val family = remember(font) { FontFamily(TextOverlays.typeface(context, font)) }
+                WideTile(stringResource(fontLabel(font)), chosen?.font == font, {
+                    if (chosen != null) restyle(chosen.copy(font = font)) else ui.onAddText(font)
+                }, modifier, height = 72.dp) { ink -> Text("Aa", color = ink, fontFamily = family, fontSize = 24.sp, maxLines = 1) }
+            }
+        }
+        if (chosen != null) {
+            WideSection(stringResource(R.string.editor_text_colour)) {
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                    for (color in TextColors) {
+                        val on = color == chosen.color
+                        Box(
+                            Modifier
+                                .size(30.dp)
+                                .border(if (on) 3.dp else 1.dp, if (on) EditorAccent else Color.White.copy(alpha = 0.35f), CircleShape)
+                                .padding(if (on) 4.dp else 1.dp)
+                                .background(Color(color), CircleShape)
+                                .pressable({ restyle(chosen.copy(color = color)) }, pressedScale = 0.9f, shape = CircleShape),
+                        )
+                    }
+                }
+            }
+            WideSection(stringResource(R.string.editor_text_style)) {
+                WideSegments(TextStyle.entries, chosen.style, { stringResource(styleLabel(it)) }, { restyle(chosen.copy(style = it)) })
+            }
+            WideSection(stringResource(R.string.editor_text_align)) {
+                WideSegments(
+                    com.subhashh.lumen.data.edit.TextAlign.entries, chosen.align,
+                    { stringResource(when (it) { TextAlign.Left -> R.string.editor_text_align_left; TextAlign.Center -> R.string.editor_text_align_centre; TextAlign.Right -> R.string.editor_text_align_right }) },
+                    { restyle(chosen.copy(align = it)) },
+                    icon = { when (it) { TextAlign.Left -> EditorIcons.AlignLeft; TextAlign.Center -> EditorIcons.AlignCenter; TextAlign.Right -> EditorIcons.AlignRight } },
+                    iconOnly = true,
+                )
+            }
+        }
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            WideButton(stringResource(R.string.editor_text_add), EditorIcons.Add, { ui.onAddText(null) }, Modifier.weight(1f), primary = true)
+            if (selected != null) {
+                WideButton(stringResource(R.string.editor_text_edit), EditorIcons.Pencil, { ui.onEditText(selected) }, Modifier.weight(1f))
+                WideButton(null, EditorIcons.Delete, {
+                    ui.onSelectText(null)
+                    ui.change(ui.edit.copy(texts = ui.edit.texts.filterIndexed { i, _ -> i != selected }), false)
+                }, danger = true, description = stringResource(R.string.common_delete))
+            }
+        }
+    }
+}
+
+@StringRes
+private fun styleLabel(style: TextStyle): Int = when (style) {
+    TextStyle.Plain -> R.string.editor_text_plain
+    TextStyle.Shadow -> R.string.editor_text_shadow
+    TextStyle.Box -> R.string.editor_text_box
+    TextStyle.SoftBox -> R.string.editor_text_soft
+}
+
 /** Text's controls: add one, and edit or delete the one chosen on the photo. */
 @Composable
 internal fun TextPanel(ui: EditorUi) {

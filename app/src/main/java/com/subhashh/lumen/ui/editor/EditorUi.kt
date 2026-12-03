@@ -115,6 +115,8 @@ internal class EditorUi(
     val onMixerChannel: (MixerChannel) -> Unit,
     val onCurveChannel: (CurveChannel) -> Unit,
     val onShape: (CropShape) -> Unit,
+    /** Shapes with a ratio taller than wide (true) or wider than tall. */
+    val onTall: (Boolean) -> Unit,
     val onCrop: (CropRect) -> Unit,
     /** Light's Auto; null until the photo's histogram is ready. */
     val onAuto: (() -> Unit)?,

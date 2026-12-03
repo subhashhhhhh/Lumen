@@ -1,6 +1,12 @@
 package com.subhashh.lumen.ui.editor
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -78,4 +84,44 @@ private fun fillLabel(fill: PaddingFill): Int = when (fill) {
     PaddingFill.Edge -> R.string.editor_fit_edge
     PaddingFill.White -> R.string.editor_fit_white
     PaddingFill.Black -> R.string.editor_fit_black
+}
+
+/** Fit on a wide panel: the canvas shapes (None takes it off) and fills as tiles, then the sliders. */
+@Composable
+internal fun WideFitPanel(edit: PhotoEdit, onEdit: (PhotoEdit, Boolean) -> Unit) {
+    val padding = edit.padding
+    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(20.dp)) {
+        WideSection(stringResource(R.string.editor_fit_canvas)) {
+            val ratios = listOf<Float?>(null) + Padding.Ratios
+            WideGrid(3, ratios.size) { i, modifier ->
+                val ratio = ratios[i]
+                if (ratio == null) {
+                    WideTile(stringResource(R.string.editor_fit_none), padding == null, { onEdit(edit.copy(padding = null), false) }, modifier, icon = EditorIcons.None)
+                } else {
+                    WideTile(ratioLabel(ratio), padding?.ratio == ratio, { onEdit(edit.copy(padding = (padding ?: Padding(ratio)).copy(ratio = ratio)), false) }, modifier, icon = EditorIcons.ratio(ratio))
+                }
+            }
+        }
+        if (padding != null) {
+            WideSection(stringResource(R.string.editor_fit_fill)) {
+                val fills = PaddingFill.entries
+                WideGrid(4, fills.size, gap = 6.dp) { i, modifier ->
+                    val fill = fills[i]
+                    WideTile(stringResource(fillLabel(fill)), padding.fill == fill, { onEdit(edit.copy(padding = padding.copy(fill = fill)), false) }, modifier, height = 68.dp) { ink ->
+                        when (fill) {
+                            PaddingFill.Blur -> androidx.compose.material3.Icon(EditorIcons.Blur, null, tint = ink, modifier = Modifier.size(22.dp))
+                            PaddingFill.Edge -> androidx.compose.material3.Icon(EditorIcons.EdgeColour, null, tint = ink, modifier = Modifier.size(22.dp))
+                            else -> Box(
+                                Modifier.size(22.dp).clip(CircleShape)
+                                    .background(if (fill == PaddingFill.White) androidx.compose.ui.graphics.Color.White else androidx.compose.ui.graphics.Color.Black)
+                                    .border(1.dp, androidx.compose.ui.graphics.Color.White.copy(alpha = 0.35f), CircleShape),
+                            )
+                        }
+                    }
+                }
+            }
+            LabeledSlider(stringResource(R.string.editor_fit_margin), padding.margin, 0f, onChange = { onEdit(edit.copy(padding = padding.copy(margin = it)), true) })
+            LabeledSlider(stringResource(R.string.editor_fit_corners), padding.corners, 0f, onChange = { onEdit(edit.copy(padding = padding.copy(corners = it)), true) })
+        }
+    }
 }
