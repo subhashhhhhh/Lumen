@@ -564,7 +564,7 @@ internal fun SmartSearchGroup(
             )
         }
         Divider()
-        OfflineModelImportRow()
+        OfflineModelImportRow(onConfirm = onConfirm)
         Divider()
         CopyModelFileListRow()
         Divider()

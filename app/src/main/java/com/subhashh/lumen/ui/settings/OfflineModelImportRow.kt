@@ -5,6 +5,7 @@ import android.content.Intent
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.platform.LocalContext
@@ -14,7 +15,6 @@ import com.subhashh.lumen.ai.ModelImports
 import com.subhashh.lumen.ai.ModelDownloads
 import com.subhashh.lumen.ai.ModelPack
 import com.subhashh.lumen.ui.components.Confirmation
-import com.subhashh.lumen.ui.components.ConfirmDialog
 import com.subhashh.lumen.ui.icons.LumenIcons
 
 private object OpenModelDocuments : ActivityResultContracts.OpenMultipleDocuments() {
@@ -25,6 +25,7 @@ private object OpenModelDocuments : ActivityResultContracts.OpenMultipleDocument
 @Composable
 internal fun OfflineModelImportRow(
     session: ModelImportSession = ModelImportSession.process,
+    onConfirm: (Confirmation) -> Unit,
 ) {
     val context = LocalContext.current
     val state by session.state.collectAsState()
@@ -47,12 +48,12 @@ internal fun OfflineModelImportRow(
             is ModelImportSession.Outcome.Imported -> importMessage(context, outcome.result)
             else -> stringResource(R.string.smart_import_failed)
         }
-        val dismiss = { session.dismiss(finished) }
-        ConfirmDialog(
-            Confirmation(title = message.substringBefore('\n'), message = message.substringAfter('\n', ""),
-                confirm = stringResource(android.R.string.ok), onConfirm = dismiss),
-            onDismiss = dismiss,
-        )
+        val ok = stringResource(android.R.string.ok)
+        LaunchedEffect(finished) {
+            onConfirm(Confirmation(title = message.substringBefore('\n'),
+                message = message.substringAfter('\n', ""), confirm = ok))
+            session.dismiss(finished)
+        }
     }
 }
 

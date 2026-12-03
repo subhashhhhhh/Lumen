@@ -7,6 +7,12 @@ import android.net.Uri
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
+import com.subhashh.lumen.ui.components.Confirmation
+import com.subhashh.lumen.ui.components.ConfirmDialog
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.v2.createEmptyComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
@@ -41,6 +47,13 @@ import org.robolectric.shadows.ShadowLog
 import java.io.FileNotFoundException
 import java.io.IOException
 
+@Composable
+private fun TestImportRow(session: ModelImportSession) {
+    var confirmation by remember { mutableStateOf<Confirmation?>(null) }
+    OfflineModelImportRow(session, onConfirm = { confirmation = it })
+    ConfirmDialog(confirmation, onDismiss = { confirmation = null })
+}
+
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 class OfflineModelImportRowTest {
@@ -61,7 +74,7 @@ class OfflineModelImportRowTest {
         }
         try {
             activity.setContent {
-                LumenTheme { OfflineModelImportRow(session) }
+                LumenTheme { TestImportRow(session) }
             }
             compose.onNodeWithText(activity.getString(R.string.smart_import_files)).performClick()
             val shadow = shadowOf(activity)
@@ -95,7 +108,7 @@ class OfflineModelImportRowTest {
         }
         try {
             activity.setContent {
-                LumenTheme { OfflineModelImportRow(session) }
+                LumenTheme { TestImportRow(session) }
             }
             compose.onNodeWithText(activity.getString(R.string.smart_import_files)).performClick()
             val shadow = shadowOf(activity)
@@ -123,7 +136,7 @@ class OfflineModelImportRowTest {
         var calls = 0
         val session = ModelImportSession(scope) { _, _ -> calls++; null }
         try {
-            activity.setContent { LumenTheme { OfflineModelImportRow(session) } }
+            activity.setContent { LumenTheme { TestImportRow(session) } }
             val shadow = shadowOf(activity)
             for (code in listOf(Activity.RESULT_CANCELED, Activity.RESULT_OK)) {
                 compose.onNodeWithText(activity.getString(R.string.smart_import_files)).performClick()
@@ -147,7 +160,7 @@ class OfflineModelImportRowTest {
             gate.await()
         }
         fun mount(activity: ComponentActivity) {
-            activity.setContent { LumenTheme { if (visible.value) OfflineModelImportRow(session) } }
+            activity.setContent { LumenTheme { if (visible.value) TestImportRow(session) } }
         }
         try {
             val activity = controller.get()
@@ -213,7 +226,7 @@ class OfflineModelImportRowTest {
             result()
         }
         try {
-            activity.setContent { LumenTheme { OfflineModelImportRow(session) } }
+            activity.setContent { LumenTheme { TestImportRow(session) } }
             val shadow = shadowOf(activity)
             while (attempts.hasNext()) {
                 compose.onNodeWithText(activity.getString(R.string.smart_import_files)).performClick()
