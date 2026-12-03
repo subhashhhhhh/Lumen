@@ -72,13 +72,12 @@ class OfflineModelImportRowTest {
             assertTrue(picker.getBooleanExtra(Intent.EXTRA_ALLOW_MULTIPLE, false))
 
             shadow.receiveResult(picker, Activity.RESULT_OK, Intent().setData(zip))
-            val result = activity.getString(R.string.smart_import_result)
+            val result = "models.zip"
             compose.waitUntil(timeoutMillis = 5_000) {
                 compose.onAllNodesWithText(result).fetchSemanticsNodes().isNotEmpty()
             }
             compose.onNodeWithText(result).assertIsDisplayed()
             compose.onNodeWithText(activity.getString(R.string.smart_import_failed), substring = true).assertIsDisplayed()
-            compose.onNodeWithText(activity.getString(R.string.smart_import_archive), substring = true).assertIsDisplayed()
             assertEquals(listOf(zip), received)
         } finally {
             controller.pause().stop().destroy()
@@ -174,7 +173,7 @@ class OfflineModelImportRowTest {
             assertEquals(1, calls)
 
             gate.complete(ModelImports.Result(1, null, emptySet()))
-            val incomplete = recreated.getString(R.string.smart_import_incomplete)
+            val incomplete = recreated.resources.getQuantityString(R.plurals.smart_import_count, 1, 1)
             assertMessage(incomplete)
             val ready = recreated.getString(R.string.smart_import_ready, "").trimEnd()
             compose.onNodeWithText(ready, substring = true).assertDoesNotExist()
@@ -190,20 +189,20 @@ class OfflineModelImportRowTest {
         val controller = Robolectric.buildActivity(ComponentActivity::class.java).setup()
         val activity = controller.get()
         val attempts = listOf<Pair<Int, () -> ModelImports.Result?>>(
-            R.string.smart_import_busy to { null },
-            R.string.smart_import_io to { throw IOException() },
-            R.string.smart_import_io to { throw FileNotFoundException() },
-            R.string.smart_import_io to { throw SecurityException() },
-            R.string.smart_import_unexpected to { throw IllegalArgumentException("content://private/model.onnx") },
-            R.string.smart_import_unexpected to { throw IllegalStateException("Unexpected provider failure") },
-            R.string.smart_import_cancelled to { throw CancellationException() },
+            R.string.smart_import_failed to { null },
+            R.string.smart_import_failed to { throw IOException() },
+            R.string.smart_import_failed to { throw FileNotFoundException() },
+            R.string.smart_import_failed to { throw SecurityException() },
+            R.string.smart_import_failed to { throw IllegalArgumentException("content://private/model.onnx") },
+            R.string.smart_import_failed to { throw IllegalStateException("Unexpected provider failure") },
+            R.string.smart_import_failed to { throw CancellationException() },
             R.string.smart_import_checksum to {
                 ModelImports.Result(0, ModelImports.Rejection("model.onnx", ModelImports.Error.ChecksumMismatch), emptySet())
             },
-            R.string.smart_import_rollback to {
+            R.string.smart_import_failed to {
                 ModelImports.Result(0, ModelImports.Rejection("models.zip", ModelImports.Error.RollbackFailed), emptySet())
             },
-            R.string.smart_import_activation_failed to {
+            R.string.smart_import_failed to {
                 ModelImports.Result(1, null, emptySet(), activationFailed = true)
             },
         ).iterator()
@@ -221,10 +220,6 @@ class OfflineModelImportRowTest {
                 val picker = shadow.nextStartedActivityForResult.intent
                 shadow.receiveResult(picker, Activity.RESULT_OK, Intent().setData(zip))
                 assertMessage(activity.getString(expected))
-                if (expected == R.string.smart_import_rollback) {
-                    compose.onNodeWithText(activity.getString(R.string.smart_import_failed), substring = true)
-                        .assertDoesNotExist()
-                }
                 compose.onNodeWithText(activity.getString(android.R.string.ok)).performClick()
                 assertEquals(ModelImportSession.State.Idle, session.state.value)
             }

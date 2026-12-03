@@ -566,6 +566,8 @@ internal fun SmartSearchGroup(
         Divider()
         OfflineModelImportRow()
         Divider()
+        CopyModelFileListRow()
+        Divider()
         Anchor("wifi-only", highlight) {
             ToggleRow(
                 title = stringResource(R.string.smart_wifi_only),

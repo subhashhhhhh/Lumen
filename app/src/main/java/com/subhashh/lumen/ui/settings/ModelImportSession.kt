@@ -55,8 +55,9 @@ internal class ModelImportSession(
                 throw cancelled
             } catch (failure: Exception) {
                 // Record code locations only, since messages and causes can contain document URIs.
-                val location = failure.stackTrace.firstOrNull { it.className.startsWith("com.subhashh.lumen.") }
-                Log.w(Tag, "Import failed: ${failure.javaClass.name} at ${location?.className}:${location?.lineNumber}")
+                val location = failure.stackTrace.firstOrNull()
+                val suffix = location?.let { " at ${it.className}:${it.lineNumber}" }.orEmpty()
+                Log.w(Tag, "Import failed: ${failure.javaClass.name}$suffix")
                 when (failure) {
                     is IOException, is SecurityException -> Outcome.AccessFailed
                     else -> Outcome.UnexpectedFailure

@@ -12,3 +12,6 @@
 -keepclassmembers class androidx.exifinterface.media.ExifInterface {
     public static final java.lang.String TAG_*;
 }
+
+-keepattributes SourceFile,LineNumberTable
+-renamesourcefileattribute SourceFile
