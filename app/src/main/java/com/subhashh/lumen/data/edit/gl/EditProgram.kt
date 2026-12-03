@@ -554,7 +554,8 @@ float maskWeight(int i, vec2 photo) {
         w = 1.0 - smoothstep(0.0, 1.0, t);
     } else if (k.x < 3.5) {
         w = textureLod(uAiMasks, photo, 0.0).r;
-        int bits = int(g.x + 0.5);
+        // Exact as it is: an integer below 2^24 (no + 0.5, which rounds wrongly past 2^23).
+        int bits = int(g.x);
         if (bits != 0) {
             // Only the picked subjects: each pixel's subject number (blue), read unblended.
             ivec2 size = textureSize(uAiMasks, 0);
