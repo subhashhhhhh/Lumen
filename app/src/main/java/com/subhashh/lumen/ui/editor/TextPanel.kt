@@ -112,7 +112,7 @@ internal fun WideTextPanel(ui: EditorUi) {
                 val family = remember(font) { FontFamily(TextOverlays.typeface(context, font)) }
                 WideTile(stringResource(fontLabel(font)), chosen?.font == font, {
                     if (chosen != null) restyle(chosen.copy(font = font)) else ui.onAddText(font)
-                }, modifier, height = 72.dp) { ink -> Text("Aa", color = ink, fontFamily = family, fontSize = 24.sp, maxLines = 1) }
+                }, modifier, height = 72.dp, smallLabel = true) { ink -> Text("Aa", color = ink, fontFamily = family, fontSize = 24.sp, maxLines = 1) }
             }
         }
         if (chosen != null) {

@@ -228,20 +228,21 @@ internal fun RedactPanel(ui: EditorUi) {
 internal fun WideRedactPanel(ui: EditorUi) {
     val found = ui.redactFound
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(20.dp)) {
-        WideSection(stringResource(R.string.editor_redact_find)) {
-            if (found == null) {
+        val kinds = found?.let {
+            buildList {
+                if (it.faces.isNotEmpty()) add(Triple(R.string.editor_redact_all_faces, EditorIcons.Face, it.faces))
+                if (it.lines.isNotEmpty()) add(Triple(R.string.editor_redact_all_text, EditorIcons.Lines, it.lines))
+                if (it.numbers.isNotEmpty()) add(Triple(R.string.editor_redact_numbers_short, EditorIcons.Number, it.numbers))
+            }
+        }
+        // Nothing found: no FIND section at all, rather than a name over nothing.
+        if (kinds == null || kinds.isNotEmpty()) WideSection(stringResource(R.string.editor_redact_find)) {
+            if (kinds == null) {
                 WideGrid(3, 1) { _, modifier -> WideTile(stringResource(R.string.editor_redact_finding_short), false, {}, modifier, icon = EditorIcons.Face, height = 72.dp, enabled = false) }
             } else {
-                val kinds = buildList {
-                    if (found.faces.isNotEmpty()) add(Triple(R.string.editor_redact_all_faces, EditorIcons.Face, found.faces))
-                    if (found.lines.isNotEmpty()) add(Triple(R.string.editor_redact_all_text, EditorIcons.Lines, found.lines))
-                    if (found.numbers.isNotEmpty()) add(Triple(R.string.editor_redact_numbers_short, EditorIcons.Number, found.numbers))
-                }
-                if (kinds.isNotEmpty()) {
-                    WideGrid(3, kinds.size) { i, modifier ->
-                        val (label, icon, these) = kinds[i]
-                        WideTile(stringResource(label), allCovered(ui.edit, these), { ui.change(toggledAll(ui.edit, these, ui.faceFill, ui.redactStrength), false) }, modifier, icon = icon, height = 72.dp)
-                    }
+                WideGrid(3, kinds.size) { i, modifier ->
+                    val (label, icon, these) = kinds[i]
+                    WideTile(stringResource(label), allCovered(ui.edit, these), { ui.change(toggledAll(ui.edit, these, ui.faceFill, ui.redactStrength), false) }, modifier, icon = icon, height = 72.dp)
                 }
             }
         }
