@@ -13,11 +13,14 @@ import kotlin.math.sqrt
  * fractions of its longer side.
  */
 sealed interface MaskArea {
-    /** Every subject Cutout finds (people, pets, things in front). */
-    data object Subject : MaskArea
+    /**
+     * The subjects Cutout finds (people, pets, things in front): those under [picks] (x, y pairs,
+     * tapped on the photo), or every one when there are none.
+     */
+    data class Subject(val picks: List<Float> = emptyList()) : MaskArea
 
-    /** Everything but the subjects. */
-    data object Background : MaskArea
+    /** Everything but the subjects: those under [picks], or every one when there are none. */
+    data class Background(val picks: List<Float> = emptyList()) : MaskArea
 
     /** The sky (a model of its own; not offered yet). */
     data object Sky : MaskArea
@@ -32,6 +35,23 @@ sealed interface MaskArea {
     /** Full at ([x0], [y0]), fading to nothing at ([x1], [y1]), across the photo. */
     data class Linear(val x0: Float, val y0: Float, val x1: Float, val y1: Float) : MaskArea
 }
+
+/** A Subject or Background mask's picked points (x, y pairs); empty for the rest. */
+val MaskArea.picks: List<Float> get() = when (this) {
+    is MaskArea.Subject -> picks
+    is MaskArea.Background -> picks
+    else -> emptyList()
+}
+
+/** The same Subject or Background mask with [picks] instead; others unchanged. */
+fun MaskArea.withPicks(picks: List<Float>): MaskArea = when (this) {
+    is MaskArea.Subject -> copy(picks = picks)
+    is MaskArea.Background -> copy(picks = picks)
+    else -> this
+}
+
+/** Subject and Background masks pick their subjects (others don't). */
+val MaskArea.picksSubjects: Boolean get() = this is MaskArea.Subject || this is MaskArea.Background
 
 /** A part of the photo with sliders of its own, added to the whole photo's. */
 data class EditMask(
@@ -49,13 +69,14 @@ data class EditMask(
     }
 
     /** Needs Cutout's subject mask. */
-    val usesSubjects: Boolean get() = area == MaskArea.Subject || area == MaskArea.Background
+    val usesSubjects: Boolean get() = area.picksSubjects
     val usesSky: Boolean get() = area == MaskArea.Sky
 
     fun encode(): String {
         val area = when (val a = area) {
-            MaskArea.Subject -> "Subject"
-            MaskArea.Background -> "Background"
+            // Picks after the name ("Subject,x,y,x,y"); older versions read the name alone.
+            is MaskArea.Subject -> (listOf("Subject") + a.picks.map { it.toString() }).joinToString(",")
+            is MaskArea.Background -> (listOf("Background") + a.picks.map { it.toString() }).joinToString(",")
             MaskArea.Sky -> "Sky"
             is MaskArea.Radial -> "Radial," + listOf(a.x, a.y, a.width, a.height, a.angle, a.feather).joinToString(",")
             is MaskArea.Linear -> "Linear," + listOf(a.x0, a.y0, a.x1, a.y1).joinToString(",")
@@ -75,8 +96,8 @@ data class EditMask(
             val n = parts.drop(1).map { it.toFloat().takeIf(Float::isFinite) ?: return null }
             EditMask(
                 area = when (parts[0]) {
-                    "Subject" -> MaskArea.Subject
-                    "Background" -> MaskArea.Background
+                    "Subject" -> MaskArea.Subject(picks(n))
+                    "Background" -> MaskArea.Background(picks(n))
                     "Sky" -> MaskArea.Sky
                     "Radial" -> MaskArea.Radial(n[0], n[1], n[2].coerceIn(MinSize, 4f), n[3].coerceIn(MinSize, 4f), n[4], n[5].coerceIn(0f, 1f))
                     "Linear" -> MaskArea.Linear(n[0], n[1], n[2], n[3])
@@ -93,6 +114,12 @@ data class EditMask(
 
         /** A radial or linear mask's smallest size, as a fraction of the longer side. */
         const val MinSize = 0.01f
+
+        /** Picks a Subject or Background mask keeps (one per subject at most). */
+        const val MaxPicks = AiMasks.MaxSubjects
+
+        private fun picks(n: List<Float>): List<Float> =
+            n.chunked(2).filter { it.size == 2 }.take(MaxPicks).flatMap { (x, y) -> listOf(x.coerceIn(0f, 1f), y.coerceIn(0f, 1f)) }
     }
 }
 
@@ -121,6 +148,8 @@ class MaskUniforms(
     /** Some mask needs Cutout's subject mask. */
     val usesSubjects: Boolean,
     val usesSky: Boolean,
+    /** Per mask: a Subject or Background mask's picks (empty: every subject); empty for others. */
+    val picks: List<List<Float>> = emptyList(),
 ) {
     companion object {
         val None = of(emptyList())
@@ -135,7 +164,7 @@ class MaskUniforms(
             val tone2 = FloatArray(4 * n)
             val detail = FloatArray(4 * n)
             for ((i, mask) in used.withIndex()) {
-                val inverted = mask.inverted != (mask.area == MaskArea.Background)
+                val inverted = mask.inverted != (mask.area is MaskArea.Background)
                 kind[4 * i + 1] = if (inverted) 1f else 0f
                 when (val a = mask.area) {
                     is MaskArea.Radial -> {
@@ -148,7 +177,8 @@ class MaskUniforms(
                         kind[4 * i] = 2f
                         geometry[4 * i] = a.x0; geometry[4 * i + 1] = a.y0; geometry[4 * i + 2] = a.x1; geometry[4 * i + 3] = a.y1
                     }
-                    MaskArea.Subject, MaskArea.Background -> kind[4 * i] = 3f
+                    // Which subjects (geometry x: their bits) is filled in with the model mask ([AiMasks.bits]).
+                    is MaskArea.Subject, is MaskArea.Background -> kind[4 * i] = 3f
                     MaskArea.Sky -> kind[4 * i] = 4f
                 }
                 val exposure = 2f * mask.level(Adjustment.Exposure)
@@ -174,6 +204,7 @@ class MaskUniforms(
                 used.size, kind, geometry, stops, tone1, tone2, detail,
                 usesSubjects = used.any { it.usesSubjects },
                 usesSky = used.any { it.area == MaskArea.Sky },
+                picks = used.map { it.area.picks },
             )
         }
 
@@ -202,10 +233,14 @@ class MaskUniforms(
                 }
                 // Without the model's mask, a model-based mask covers nothing, inverted or not:
                 // a Background's sliders must never land on the people.
-                MaskArea.Subject, MaskArea.Background -> ai?.takeIf { it.subjects != null }?.subject(x, y) ?: return 0f
+                is MaskArea.Subject, is MaskArea.Background -> {
+                    val subjects = ai?.takeIf { it.subjects != null } ?: return 0f
+                    val bits = subjects.bits(a.picks)
+                    if (bits != 0 && !subjects.picked(bits, x, y)) 0f else subjects.subject(x, y)
+                }
                 MaskArea.Sky -> ai?.takeIf { it.skies != null }?.sky(x, y) ?: return 0f
             }
-            if (mask.inverted != (mask.area == MaskArea.Background)) w = 1f - w
+            if (mask.inverted != (mask.area is MaskArea.Background)) w = 1f - w
             return w
         }
 
@@ -248,6 +283,55 @@ class MaskUniforms(
  */
 class AiMasks(val side: Int, val subjects: FloatArray?, val skies: FloatArray? = null) {
     companion object {
+        /** Subjects told apart, biggest first (bits of one float in the shader, exact to 24). */
+        const val MaxSubjects = 24
+
+        /** [AiMasks.labels] of a subjects mask. */
+        private fun label(mask: FloatArray, side: Int): ByteArray {
+            val n = side * side
+            val part = IntArray(n)
+            val sizes = ArrayList<Int>()
+            val queue = IntArray(n)
+            // The connected parts above 0.5.
+            for (seed in 0 until n) {
+                if (part[seed] != 0 || mask[seed] <= 0.5f) continue
+                val id = sizes.size + 1
+                var head = 0; var tail = 0
+                queue[tail++] = seed; part[seed] = id
+                while (head < tail) {
+                    val i = queue[head++]
+                    val ix = i % side
+                    if (ix > 0 && part[i - 1] == 0 && mask[i - 1] > 0.5f) { part[i - 1] = id; queue[tail++] = i - 1 }
+                    if (ix < side - 1 && part[i + 1] == 0 && mask[i + 1] > 0.5f) { part[i + 1] = id; queue[tail++] = i + 1 }
+                    if (i >= side && part[i - side] == 0 && mask[i - side] > 0.5f) { part[i - side] = id; queue[tail++] = i - side }
+                    if (i + side < n && part[i + side] == 0 && mask[i + side] > 0.5f) { part[i + side] = id; queue[tail++] = i + side }
+                }
+                sizes += tail
+            }
+            // Numbered by size; specks (under 0.05% of the photo) and those past MaxSubjects get none.
+            val number = IntArray(sizes.size + 1)
+            sizes.indices.filter { sizes[it] >= n / 2000 }.sortedByDescending { sizes[it] }.take(MaxSubjects)
+                .forEachIndexed { rank, part -> number[part + 1] = rank + 1 }
+            val out = ByteArray(n)
+            var tail = 0
+            for (i in 0 until n) {
+                val l = number[part[i]]
+                if (l != 0) { out[i] = l.toByte(); queue[tail++] = i }
+            }
+            // The soft edges (still a little covered) take the nearest subject's number, growing out from each.
+            var head = 0
+            while (head < tail) {
+                val i = queue[head++]
+                val l = out[i]
+                val ix = i % side
+                for (j in intArrayOf(if (ix > 0) i - 1 else -1, if (ix < side - 1) i + 1 else -1, i - side, i + side)) {
+                    if (j < 0 || j >= n || out[j].toInt() != 0 || mask[j] <= 0.01f) continue
+                    out[j] = l; queue[tail++] = j
+                }
+            }
+            return out
+        }
+
         /** Subjects and sky ((side, values) each, either may be missing) at one size: the larger. */
         fun of(subjects: Pair<Int, FloatArray>?, sky: Pair<Int, FloatArray>?): AiMasks? {
             val side = maxOf(subjects?.first ?: 0, sky?.first ?: 0)
@@ -264,6 +348,54 @@ class AiMasks(val side: Int, val subjects: FloatArray?, val skies: FloatArray? =
     }
 
     fun subject(x: Float, y: Float): Float = subjects?.let { sample(it, x, y) } ?: 0f
+
+    /**
+     * Each separate subject's number per pixel: 1 for the biggest, up to [MaxSubjects]; 0 for none.
+     * A subject is a connected part of the mask above 0.5; its soft edge (hair) takes its number too.
+     */
+    val labels: ByteArray? by lazy { subjects?.let { label(it, side) } }
+
+    /** The subject at or near ([x], [y]) (photo fractions): its number, or 0 if there's none close. */
+    fun subjectAt(x: Float, y: Float): Int {
+        val labels = labels ?: return 0
+        val px = (x * side).toInt().coerceIn(0, side - 1)
+        val py = (y * side).toInt().coerceIn(0, side - 1)
+        val reach = maxOf(2, side / 40)
+        var found = 0
+        var best = Int.MAX_VALUE
+        for (dy in -reach..reach) for (dx in -reach..reach) {
+            val sx = px + dx; val sy = py + dy
+            if (sx !in 0 until side || sy !in 0 until side) continue
+            val l = labels[sy * side + sx].toInt() and 0xFF
+            val d = dx * dx + dy * dy
+            if (l != 0 && d < best) { best = d; found = l }
+        }
+        return found
+    }
+
+    private val bitsCache = HashMap<List<Float>, Int>()
+
+    /** The subjects under [picks] (x, y pairs) as bits (subject n is bit n − 1); 0 when none is on one. */
+    fun bits(picks: List<Float>): Int {
+        if (picks.size < 2) return 0
+        return synchronized(bitsCache) {
+            bitsCache.getOrPut(picks) {
+                var bits = 0
+                for (i in 0 until picks.size / 2) {
+                    val l = subjectAt(picks[2 * i], picks[2 * i + 1])
+                    if (l != 0) bits = bits or (1 shl (l - 1))
+                }
+                bits
+            }
+        }
+    }
+
+    /** Whether the pixel at ([x], [y]) belongs to one of the subjects in [bits]; read as the GPU does (nearest). */
+    fun picked(bits: Int, x: Float, y: Float): Boolean {
+        val labels = labels ?: return false
+        val l = labels[(y * side).toInt().coerceIn(0, side - 1) * side + (x * side).toInt().coerceIn(0, side - 1)].toInt() and 0xFF
+        return l != 0 && (bits shr (l - 1)) and 1 == 1
+    }
     fun sky(x: Float, y: Float): Float = skies?.let { sample(it, x, y) } ?: 0f
 
     private fun sample(values: FloatArray, x: Float, y: Float): Float {
@@ -277,12 +409,13 @@ class AiMasks(val side: Int, val subjects: FloatArray?, val skies: FloatArray? =
         return top * (1 - ty) + bottom * ty
     }
 
-    /** As an RGBA texture's bytes: subjects in red, sky in green. */
+    /** As an RGBA texture's bytes: subjects in red, sky in green, each subject's number ([labels]) in blue. */
     fun rgba(): ByteArray {
         val out = ByteArray(side * side * 4)
         for (i in 0 until side * side) {
             out[4 * i] = ((subjects?.get(i) ?: 0f).coerceIn(0f, 1f) * 255f + 0.5f).toInt().toByte()
             out[4 * i + 1] = ((skies?.get(i) ?: 0f).coerceIn(0f, 1f) * 255f + 0.5f).toInt().toByte()
+            out[4 * i + 2] = labels?.get(i) ?: 0
             out[4 * i + 3] = -1
         }
         return out

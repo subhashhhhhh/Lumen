@@ -75,8 +75,8 @@ internal object EditorIcons {
 
     /** A mask's kind. */
     fun area(area: com.subhashh.lumen.data.edit.MaskArea): ImageVector = when (area) {
-        com.subhashh.lumen.data.edit.MaskArea.Subject -> Person
-        com.subhashh.lumen.data.edit.MaskArea.Background -> Scene
+        is com.subhashh.lumen.data.edit.MaskArea.Subject -> Person
+        is com.subhashh.lumen.data.edit.MaskArea.Background -> Scene
         com.subhashh.lumen.data.edit.MaskArea.Sky -> Cloud
         is com.subhashh.lumen.data.edit.MaskArea.Radial -> Radial
         is com.subhashh.lumen.data.edit.MaskArea.Linear -> Linear
