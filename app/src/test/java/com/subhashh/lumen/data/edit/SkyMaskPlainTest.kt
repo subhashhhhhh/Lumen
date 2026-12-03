@@ -41,8 +41,8 @@ class SkyMaskPlainTest {
     fun eitherMayBeMissingAndThatOneCoversNothing() {
         val onlySky = AiMasks.of(null, 2 to floatArrayOf(1f, 1f, 1f, 1f))!!
         assertNull(onlySky.subjects)
-        assertEquals(0f, MaskUniforms.weight(EditMask(MaskArea.Background), 0.5f, 0.5f, 1f, 1f, onlySky), 1e-6f)
-        assertEquals(0f, MaskUniforms.weight(EditMask(MaskArea.Subject, inverted = true), 0.5f, 0.5f, 1f, 1f, onlySky), 1e-6f)
+        assertEquals(0f, MaskUniforms.weight(EditMask(MaskArea.Background()), 0.5f, 0.5f, 1f, 1f, onlySky), 1e-6f)
+        assertEquals(0f, MaskUniforms.weight(EditMask(MaskArea.Subject(), inverted = true), 0.5f, 0.5f, 1f, 1f, onlySky), 1e-6f)
         assertEquals(1f, MaskUniforms.weight(EditMask(MaskArea.Sky), 0.5f, 0.5f, 1f, 1f, onlySky), 1e-6f)
         val onlySubjects = AiMasks.of(2 to floatArrayOf(1f, 1f, 1f, 1f), null)!!
         assertEquals(0f, MaskUniforms.weight(EditMask(MaskArea.Sky, inverted = true), 0.5f, 0.5f, 1f, 1f, onlySubjects), 1e-6f)
@@ -52,7 +52,7 @@ class SkyMaskPlainTest {
     @Test
     fun completeKnowsWhichModelMaskEachEditStillNeeds() {
         val sky = PhotoEdit(masks = listOf(EditMask(MaskArea.Sky)))
-        val both = PhotoEdit(masks = listOf(EditMask(MaskArea.Sky), EditMask(MaskArea.Background)))
+        val both = PhotoEdit(masks = listOf(EditMask(MaskArea.Sky), EditMask(MaskArea.Background())))
         val subjectsOnly = AiMasks(2, FloatArray(4))
         assertFalse(EditAiMasks.complete(subjectsOnly, sky))
         assertFalse(EditAiMasks.complete(subjectsOnly, both))

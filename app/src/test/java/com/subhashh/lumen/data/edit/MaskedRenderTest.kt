@@ -73,7 +73,7 @@ class MaskedRenderTest {
     @Test
     fun aBackgroundMaskWithoutTheModelLeavesTheSaveAlone() {
         // Cutout missing at save time (no AiMasks): the save must not darken everything.
-        val edit = PhotoEdit(masks = listOf(EditMask(MaskArea.Background, adjustments = mapOf(Adjustment.Exposure to -0.8f))))
+        val edit = PhotoEdit(masks = listOf(EditMask(MaskArea.Background(), adjustments = mapOf(Adjustment.Exposure to -0.8f))))
         val out = PhotoEditRenderer.render(photo(), edit, null)
         val g = Color.green(out.getPixel(150, 70))
         assertTrue("green=$g", kotlin.math.abs(g - 128) <= 3)
@@ -84,11 +84,33 @@ class MaskedRenderTest {
         // Model mask: the left half is the subject.
         val side = 64
         val ai = AiMasks(side, FloatArray(side * side) { if (it % side < side / 2) 1f else 0f })
-        val edit = PhotoEdit(quarterTurns = 2, masks = listOf(EditMask(MaskArea.Subject, adjustments = mapOf(Adjustment.Exposure to 0.5f))))
+        val edit = PhotoEdit(quarterTurns = 2, masks = listOf(EditMask(MaskArea.Subject(), adjustments = mapOf(Adjustment.Exposure to 0.5f))))
         val out = PhotoEditRenderer.render(photo(), edit, ai)
         // Turned 180°: the photo's left half is now on the right.
         assertTrue(Color.green(out.getPixel(170, 70)) > 160)
         assertTrue(kotlin.math.abs(Color.green(out.getPixel(30, 70)) - 128) <= 3)
+    }
+
+    @Test
+    fun aPickedSubjectStaysPickedThroughTurnsFlipsAndCrop() {
+        // Two subjects on the source photo: top-left quarter and bottom-right quarter. Pick the top-left one
+        // (picks are upright-photo fractions, the same space as the model mask), then turn, flip and crop.
+        val side = 64
+        val ai = AiMasks(side, FloatArray(side * side) { val x = it % side; val y = it / side; if ((x < 28 && y < 28) || (x > 36 && y > 36)) 1f else 0f })
+        for (turns in 0..3) for (flipped in listOf(false, true)) {
+            val edit = PhotoEdit(quarterTurns = turns, flipped = flipped, crop = CropRect(0.02f, 0.02f, 0.98f, 0.98f),
+                masks = listOf(EditMask(MaskArea.Subject(listOf(0.2f, 0.2f)), adjustments = mapOf(Adjustment.Exposure to 0.5f))))
+            val src = Bitmap.createBitmap(200, 100, Bitmap.Config.ARGB_8888).apply { eraseColor(grey); for (x in 10..14) for (y in 10..14) setPixel(x, y, Color.rgb(230, 20, 20)) }
+            val out = PhotoEditRenderer.render(src, edit, ai)
+            val (mx, my) = marker(out)
+            // The red marker sits in the picked (top-left) subject: the grey around it is brighter.
+            val nearX = (if (mx < out.width / 2) mx + 8 else mx - 8).toInt()
+            val nearY = (if (my < out.height / 2) my + 8 else my - 8).toInt()
+            assertTrue("turns=$turns flipped=$flipped near marker", Color.green(out.getPixel(nearX, nearY)) > 160)
+            // The opposite corner is the unpicked subject: untouched.
+            val farX = out.width - 1 - nearX; val farY = out.height - 1 - nearY
+            assertTrue("turns=$turns flipped=$flipped other subject", kotlin.math.abs(Color.green(out.getPixel(farX, farY)) - 128) <= 3)
+        }
     }
 
     @Test
@@ -97,7 +119,7 @@ class MaskedRenderTest {
         val ai = AiMasks.of(8 to FloatArray(64) { if (it / 8 >= 4 && it % 8 < 4) 1f else 0f }, 4 to FloatArray(16) { if (it < 8) 1f else 0f })!!
         val edit = PhotoEdit(masks = listOf(
             EditMask(MaskArea.Sky, adjustments = mapOf(Adjustment.Exposure to 0.5f)),
-            EditMask(MaskArea.Subject, adjustments = mapOf(Adjustment.Exposure to -0.5f)),
+            EditMask(MaskArea.Subject(), adjustments = mapOf(Adjustment.Exposure to -0.5f)),
         ))
         val out = PhotoEditRenderer.render(photo(), edit, ai)
         assertTrue("sky", Color.green(out.getPixel(150, 10)) > 160)

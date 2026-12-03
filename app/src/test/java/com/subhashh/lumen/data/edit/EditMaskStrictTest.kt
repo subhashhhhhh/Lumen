@@ -13,7 +13,7 @@ class EditMaskStrictTest {
         // restored from Lumen Backup, the model erroring at save). Subject already covers nothing;
         // Background and the inverted ones must not cover the whole photo instead, or Save puts
         // the background's sliders on the people too.
-        for (area in listOf(MaskArea.Subject, MaskArea.Background)) for (inverted in listOf(false, true)) {
+        for (area in listOf(MaskArea.Subject(), MaskArea.Background())) for (inverted in listOf(false, true)) {
             val mask = EditMask(area, inverted, mapOf(Adjustment.Exposure to -0.8f))
             for ((x, y) in listOf(0.1f to 0.1f, 0.5f to 0.5f, 0.9f to 0.3f)) {
                 assertEquals("$area inverted=$inverted at $x,$y", 0f, MaskUniforms.weight(mask, x, y, 1f, 0.75f, null), 1e-6f)
@@ -72,17 +72,17 @@ class EditMaskStrictTest {
 
     @Test
     fun aMaskSliderSetToZeroIsForgottenSoRecipesStayEqual() {
-        val m = EditMask(MaskArea.Subject).with(Adjustment.Exposure, 0.4f).with(Adjustment.Exposure, 0f)
-        assertEquals(EditMask(MaskArea.Subject), m)
+        val m = EditMask(MaskArea.Subject()).with(Adjustment.Exposure, 0.4f).with(Adjustment.Exposure, 0f)
+        assertEquals(EditMask(MaskArea.Subject()), m)
         // A slider out of range is held at its ends.
-        assertEquals(1f, EditMask(MaskArea.Subject).with(Adjustment.Exposure, 7f).level(Adjustment.Exposure), 0f)
+        assertEquals(1f, EditMask(MaskArea.Subject()).with(Adjustment.Exposure, 7f).level(Adjustment.Exposure), 0f)
     }
 
     @Test
     fun theCpuAndTheShaderAgreeOnHowStrongTheSlidersAre() {
         // Two masks over the same pixel add up, and the total is held at ±ToneLimit.
         val base = EditColor.params(PhotoEdit(adjustments = mapOf(Adjustment.Shadows to 1f)))
-        val m = EditMask(MaskArea.Subject, adjustments = mapOf(Adjustment.Shadows to 1f))
+        val m = EditMask(MaskArea.Subject(), adjustments = mapOf(Adjustment.Shadows to 1f))
         val p = MaskUniforms.local(base, listOf(m, m, m), floatArrayOf(1f, 1f, 1f))
         assertEquals(MaskUniforms.ToneLimit, p.shadows, 1e-6f)
     }
