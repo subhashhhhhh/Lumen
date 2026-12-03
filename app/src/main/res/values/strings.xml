@@ -1063,6 +1063,19 @@
     <string name="smart_download_from">Download From</string>
     <string name="smart_download_from_hf">Hugging Face</string>
     <string name="smart_download_from_mirror">hf-mirror.com (China)</string>
+    <string name="smart_import_files">Import Models</string>
+    <string name="smart_import_copy">Copy File List</string>
+    <string name="smart_import_working">Checking…</string>
+    <plurals name="smart_import_count">
+        <item quantity="one">Imported %d file</item>
+        <item quantity="other">Imported %d files</item>
+    </plurals>
+    <string name="smart_import_ready">Ready: %1$s</string>
+    <string name="smart_import_failed">Couldn\'t import</string>
+    <string name="smart_import_unknown">Unknown file</string>
+    <string name="smart_import_size">Wrong size</string>
+    <string name="smart_import_checksum">File doesn\'t match</string>
+    <string name="smart_import_space">Not enough space</string>
     <string name="smart_index_on_battery">Index on Battery</string>
     <string name="smart_pause_title">Pause Indexing</string>
     <string name="smart_pause_until">Until %1$s</string>
