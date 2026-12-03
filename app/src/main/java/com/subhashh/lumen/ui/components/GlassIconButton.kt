@@ -27,9 +27,11 @@ fun GlassIconButton(
     tint: Color = LocalGlassColors.current.content,
     /** A red dot at the top right: something new behind this button (an update for Settings). */
     badge: Boolean = false,
-) = HoverTooltip(contentDescription) {
+) = HoverTooltip(contentDescription, modifier) {
+    // The caller's modifier (its place: align, padding) is on the tooltip's box; the button
+    // inside takes none, or an align() here would place it in the tooltip, not the screen.
     if (Lumen.material) {
-        MaterialMorphSurface(onClick, LocalGlassColors.current.tint, modifier) {
+        MaterialMorphSurface(onClick, LocalGlassColors.current.tint, Modifier) {
             Icon(icon, contentDescription = contentDescription, tint = tint)
             if (badge) {
                 Box(
@@ -44,7 +46,7 @@ fun GlassIconButton(
         return@HoverTooltip
     }
     Box(
-        modifier = modifier
+        modifier = Modifier
             .size(48.dp)
             .pressable(onClick)
             .glass(backdrop),
@@ -80,7 +82,7 @@ fun GlassMorphButton(
     tint: Color = LocalGlassColors.current.content,
 ) {
     Box(
-        modifier = modifier
+        modifier = Modifier
             .size(48.dp)
             .pressable(onClick, shape = CircleShape)
             .glass(backdrop),
@@ -124,7 +126,7 @@ fun BareIconButton(
     tint: Color = LocalGlassColors.current.content,
 ) {
     Box(
-        modifier = modifier
+        modifier = Modifier
             .size(48.dp)
             .pressable(onClick, shape = CircleShape),
         contentAlignment = Alignment.Center,

@@ -81,11 +81,21 @@ fun Modifier.placedAt(at: Offset, margin: Int = 0): Modifier = layout { measurab
  */
 @OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
 @androidx.compose.runtime.Composable
-fun HoverTooltip(label: String, content: @androidx.compose.runtime.Composable () -> Unit) {
-    androidx.compose.material3.TooltipBox(
-        positionProvider = androidx.compose.material3.TooltipDefaults.rememberPlainTooltipPositionProvider(),
-        tooltip = { PlainTooltip { androidx.compose.material3.Text(label) } },
-        state = androidx.compose.material3.rememberTooltipState(),
-        content = content,
-    )
+fun HoverTooltip(
+    label: String,
+    /**
+     * Where it goes (align, padding…), on a box around it all: TooltipBox gives its own modifier
+     * to an inner box, where a parent's align() never arrives.
+     */
+    modifier: Modifier = Modifier,
+    content: @androidx.compose.runtime.Composable () -> Unit,
+) {
+    androidx.compose.foundation.layout.Box(modifier, propagateMinConstraints = true) {
+        androidx.compose.material3.TooltipBox(
+            positionProvider = androidx.compose.material3.TooltipDefaults.rememberPlainTooltipPositionProvider(),
+            tooltip = { PlainTooltip { androidx.compose.material3.Text(label) } },
+            state = androidx.compose.material3.rememberTooltipState(),
+            content = content,
+        )
+    }
 }
