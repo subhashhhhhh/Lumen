@@ -65,15 +65,15 @@ class SubjectPicksPlainTest {
         // Every bit survives the trip through a float uniform (the shader's geometry x).
         val all = ai.bits(squares.drop(6).flatMap { (sx, sy, s) -> listOf((sx + s / 2 + 0.5f) / side, (sy + s / 2 + 0.5f) / side) })
         assertEquals(0xFFFFFF, all)
-        // The shader reads them as int(g.x + 0.5) in 32-bit floats: must give back the same subjects.
-        assertEquals("all 24 picked", all, (all.toFloat() + 0.5f).toInt())
+        // The shader reads them as int(g.x) from a 32-bit float uniform (4b394a7): must give back the same subjects.
+        assertEquals("all 24 picked", all, all.toFloat().toInt())
         // Subjects 1 and 24 (bits 0 and 23): must not turn into 2 and 24.
         val firstAndLast = (1 shl 23) or 1
-        assertEquals("subjects 1 and 24", firstAndLast, (firstAndLast.toFloat() + 0.5f).toInt())
+        assertEquals("subjects 1 and 24", firstAndLast, firstAndLast.toFloat().toInt())
         // The smallest numbered one alone (bit 23) is exact too.
         val smallest = ai.bits(listOf((squares[6].first + 8.5f) / side, (squares[6].second + 8.5f) / side))
         assertEquals(1 shl 23, smallest)
-        assertEquals(smallest, (smallest.toFloat() + 0.5f).toInt())
+        assertEquals(smallest, smallest.toFloat().toInt())
     }
 
     @Test
