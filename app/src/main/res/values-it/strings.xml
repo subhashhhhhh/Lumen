@@ -148,4 +148,8 @@
         <item quantity="many">Nascondere %1$d cartelle?</item>
         <item quantity="other">Nascondere %1$d cartelle?</item>
     </plurals>
+    <string name="main_merge_proposal_message">Hai già qualcuno chiamato %1$s. Se questa persona è lui/lei, uniscili per vedere %2$s come una persona singola.</string>
+    <string name="main_hidden_locked">Bloccato</string>
+    <string name="main_hidden_set_up">Configura</string>
+    <string name="main_view_mosaic">Mosaico</string>
 </resources>
