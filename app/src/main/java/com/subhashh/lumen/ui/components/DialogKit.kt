@@ -122,7 +122,8 @@ fun DialogMessage(text: String, modifier: Modifier = Modifier, color: Color = Lu
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun DialogButtons(
-    cancel: String,
+    /** Null: the confirm button alone. */
+    cancel: String?,
     onCancel: () -> Unit,
     confirm: String,
     onConfirm: () -> Unit,
@@ -140,7 +141,7 @@ fun DialogButtons(
             horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            TextButton(onClick = onCancel, shapes = ButtonDefaults.shapes()) { Text(cancel) }
+            if (cancel != null) TextButton(onClick = onCancel, shapes = ButtonDefaults.shapes()) { Text(cancel) }
             Button(
                 onClick = onConfirm,
                 shapes = ButtonDefaults.shapes(),
@@ -157,17 +158,19 @@ fun DialogButtons(
     val pad = (height - 22.dp) / 2
     Box(Modifier.fillMaxWidth().height(0.5.dp).background(line))
     Row(Modifier.fillMaxWidth().height(height)) {
-        Text(
-            cancel,
-            color = colors.accent,
-            fontSize = 17.sp,
-            textAlign = TextAlign.Center,
-            modifier = Modifier
-                .weight(1f)
-                .clickable(onClick = onCancel)
-                .padding(vertical = pad),
-        )
-        Box(Modifier.width(0.5.dp).height(height).background(line))
+        if (cancel != null) {
+            Text(
+                cancel,
+                color = colors.accent,
+                fontSize = 17.sp,
+                textAlign = TextAlign.Center,
+                modifier = Modifier
+                    .weight(1f)
+                    .clickable(onClick = onCancel)
+                    .padding(vertical = pad),
+            )
+            Box(Modifier.width(0.5.dp).height(height).background(line))
+        }
         Text(
             confirm,
             color = when {

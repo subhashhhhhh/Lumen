@@ -201,25 +201,26 @@ class OfflineModelImportRowTest {
     @Test fun busyAndFailuresShowSpecificResultsAndReleaseTheSlot() {
         val controller = Robolectric.buildActivity(ComponentActivity::class.java).setup()
         val activity = controller.get()
-        val attempts = listOf<Pair<Int, () -> ModelImports.Result?>>(
-            R.string.smart_import_failed to { null },
-            R.string.smart_import_failed to { throw IOException() },
-            R.string.smart_import_failed to { throw FileNotFoundException() },
-            R.string.smart_import_failed to { throw SecurityException() },
-            R.string.smart_import_failed to { throw IllegalArgumentException("content://private/model.onnx") },
-            R.string.smart_import_failed to { throw IllegalStateException("Unexpected provider failure") },
-            R.string.smart_import_failed to { throw CancellationException() },
+        // Each outcome's own message; a cancelled import shows nothing.
+        val attempts = listOf<Pair<Int?, () -> ModelImports.Result?>>(
+            R.string.smart_import_busy to { null },
+            R.string.smart_import_unreadable to { throw IOException() },
+            R.string.smart_import_unreadable to { throw FileNotFoundException() },
+            R.string.smart_import_unreadable to { throw SecurityException() },
+            R.string.smart_import_unexpected to { throw IllegalArgumentException("content://private/model.onnx") },
+            R.string.smart_import_unexpected to { throw IllegalStateException("Unexpected provider failure") },
+            null to { throw CancellationException() },
             R.string.smart_import_checksum to {
                 ModelImports.Result(0, ModelImports.Rejection("model.onnx", ModelImports.Error.ChecksumMismatch), emptySet())
             },
-            R.string.smart_import_failed to {
+            R.string.smart_import_rollback to {
                 ModelImports.Result(0, ModelImports.Rejection("models.zip", ModelImports.Error.RollbackFailed), emptySet())
             },
-            R.string.smart_import_failed to {
+            R.string.smart_import_restart to {
                 ModelImports.Result(1, null, emptySet(), activationFailed = true)
             },
         ).iterator()
-        var expected = 0
+        var expected: Int? = 0
         val session = ModelImportSession(scope) { _, _ ->
             val (message, result) = attempts.next()
             expected = message
@@ -232,14 +233,43 @@ class OfflineModelImportRowTest {
                 compose.onNodeWithText(activity.getString(R.string.smart_import_files)).performClick()
                 val picker = shadow.nextStartedActivityForResult.intent
                 shadow.receiveResult(picker, Activity.RESULT_OK, Intent().setData(zip))
-                assertMessage(activity.getString(expected))
-                compose.onNodeWithText(activity.getString(android.R.string.ok)).performClick()
+                val message = expected
+                if (message == null) {
+                    compose.waitForIdle()
+                    compose.onNodeWithText(activity.getString(android.R.string.ok)).assertDoesNotExist()
+                } else {
+                    assertMessage(activity.getString(message))
+                    compose.onNodeWithText(activity.getString(R.string.common_cancel)).assertDoesNotExist()
+                    compose.onNodeWithText(activity.getString(android.R.string.ok)).performClick()
+                }
+                compose.waitForIdle()
                 assertEquals(ModelImportSession.State.Idle, session.state.value)
             }
             val diagnostics = ShadowLog.getLogsForTag("ModelImportSession")
             assertTrue(diagnostics.any { "IllegalArgumentException" in it.msg })
             assertTrue(diagnostics.any { "SecurityException" in it.msg })
             assertFalse(diagnostics.any { "content://private" in it.msg })
+        } finally {
+            controller.pause().stop().destroy()
+        }
+    }
+
+    @Test fun resultDialogComesBackAfterRecreationUntilClosed() {
+        val controller = Robolectric.buildActivity(ComponentActivity::class.java).setup()
+        val session = ModelImportSession(scope) { _, _ -> ModelImports.Result(2, null, setOf(ModelPack.Faces)) }
+        try {
+            val activity = controller.get()
+            activity.setContent { LumenTheme { TestImportRow(session) } }
+            session.start(activity, listOf(zip))
+            val message = activity.resources.getQuantityString(R.plurals.smart_import_count, 2, 2)
+            assertMessage(message)
+            controller.recreate()
+            val recreated = controller.get()
+            recreated.setContent { LumenTheme { TestImportRow(session) } }
+            assertMessage(message)
+            compose.onNodeWithText(recreated.getString(android.R.string.ok)).performClick()
+            compose.waitForIdle()
+            assertEquals(ModelImportSession.State.Idle, session.state.value)
         } finally {
             controller.pause().stop().destroy()
         }

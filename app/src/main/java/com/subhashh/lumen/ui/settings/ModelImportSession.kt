@@ -50,7 +50,10 @@ internal class ModelImportSession(
 
         scope.launch {
             val outcome = try {
-                importFiles(app, selection)?.let { Outcome.Imported(it) } ?: Outcome.Busy
+                importFiles(app, selection)?.let { result ->
+                    result.rejection?.let { Log.w(Tag, "Import rejected: ${it.error}") }
+                    Outcome.Imported(result)
+                } ?: Outcome.Busy
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (failure: Exception) {
@@ -72,6 +75,7 @@ internal class ModelImportSession(
         }
     }
 
+    /** The result was seen (its dialog closed): ready for the next import. */
     fun dismiss(result: State.Finished) {
         current.compareAndSet(result, State.Idle)
     }

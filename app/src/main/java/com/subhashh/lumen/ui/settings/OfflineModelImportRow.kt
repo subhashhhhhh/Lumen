@@ -11,17 +11,23 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import com.subhashh.lumen.R
-import com.subhashh.lumen.ai.ModelImports
 import com.subhashh.lumen.ai.ModelDownloads
+import com.subhashh.lumen.ai.ModelImports
 import com.subhashh.lumen.ai.ModelPack
 import com.subhashh.lumen.ui.components.Confirmation
 import com.subhashh.lumen.ui.icons.LumenIcons
+import java.io.File
 
 private object OpenModelDocuments : ActivityResultContracts.OpenMultipleDocuments() {
     override fun createIntent(context: Context, input: Array<String>): Intent =
         super.createIntent(context, input).addCategory(Intent.CATEGORY_OPENABLE)
 }
 
+/**
+ * Import Models: model files (or a ZIP of them) fetched on another device, picked with the system
+ * file picker and checked against the catalog like downloads. The result stays with the session
+ * until its dialog is closed, so it survives leaving the page and the activity being recreated.
+ */
 @Composable
 internal fun OfflineModelImportRow(
     session: ModelImportSession = ModelImportSession.process,
@@ -43,51 +49,66 @@ internal fun OfflineModelImportRow(
         icon = LumenIcons.Import,
         iconColor = Blue,
     )
-    (state as? ModelImportSession.State.Finished)?.let { finished ->
-        val message = when (val outcome = finished.outcome) {
-            is ModelImportSession.Outcome.Imported -> importMessage(context, outcome.result)
-            else -> stringResource(R.string.smart_import_failed)
-        }
-        val ok = stringResource(android.R.string.ok)
-        LaunchedEffect(finished) {
-            onConfirm(Confirmation(title = message.substringBefore('\n'),
-                message = message.substringAfter('\n', ""), confirm = ok))
+    val finished = state as? ModelImportSession.State.Finished ?: return
+    val ok = stringResource(android.R.string.ok)
+    LaunchedEffect(finished) {
+        val (heading, message) = importResult(context, finished.outcome) ?: run {
+            // Cancelled: nothing to tell.
             session.dismiss(finished)
+            return@LaunchedEffect
         }
+        onConfirm(Confirmation(heading, message, ok, confirmOnly = true, onClose = { session.dismiss(finished) }))
     }
 }
 
+/** Share File List: each pack's files for this phone (its chip's NPU files too), names and links. */
 @Composable
-internal fun CopyModelFileListRow() {
+internal fun ShareModelFileListRow() {
     val context = LocalContext.current
-    val title = stringResource(R.string.smart_import_copy)
-    ActionRow(title = title, action = LumenIcons.Import, actionLabel = title, icon = LumenIcons.Import,
+    val title = stringResource(R.string.smart_import_share)
+    ActionRow(title = title, action = LumenIcons.Share, actionLabel = title, icon = LumenIcons.Share,
         iconColor = Blue, onAction = {
             val list = ModelPack.entries.joinToString("\n\n") { pack ->
                 context.getString(packLabel(pack)) + "\n" + ModelDownloads.fileList(context, pack)
-                    .joinToString("\n") { (path, url) -> "$path\n$url" }
+                    .joinToString("\n") { (path, url) -> File(path).name + "\n" + url }
             }
-            context.getSystemService(android.content.ClipboardManager::class.java)
-                .setPrimaryClip(android.content.ClipData.newPlainText(title, list))
+            val send = Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, list)
+            context.startActivity(Intent.createChooser(send, title))
         })
 }
 
-private fun importMessage(context: Context, imported: ModelImports.Result): String = with(context) {
-    imported.rejection?.let { rejection ->
-        android.util.Log.w("ModelImport", "Import rejected: ${rejection.error}")
-        val reason = when (rejection.error) {
-            ModelImports.Error.UnknownFile -> getString(R.string.smart_import_unknown)
-            ModelImports.Error.SizeMismatch -> getString(R.string.smart_import_size)
-            ModelImports.Error.ChecksumMismatch -> getString(R.string.smart_import_checksum)
-            ModelImports.Error.InsufficientSpace -> getString(R.string.smart_import_space)
-            else -> getString(R.string.smart_import_failed)
+/** The result's title and message; null when there's nothing to say (cancelled). */
+internal fun importResult(context: Context, outcome: ModelImportSession.Outcome): Pair<String, String>? = with(context) {
+    val failed = getString(R.string.smart_import_failed)
+    when (outcome) {
+        ModelImportSession.Outcome.Cancelled -> null
+        ModelImportSession.Outcome.Busy -> failed to getString(R.string.smart_import_busy)
+        ModelImportSession.Outcome.AccessFailed -> failed to getString(R.string.smart_import_unreadable)
+        ModelImportSession.Outcome.UnexpectedFailure -> failed to getString(R.string.smart_import_unexpected)
+        is ModelImportSession.Outcome.Imported -> {
+            val result = outcome.result
+            result.rejection?.let { rejection ->
+                val reason = getString(when (rejection.error) {
+                    ModelImports.Error.UnknownFile -> R.string.smart_import_unknown
+                    ModelImports.Error.SizeMismatch -> R.string.smart_import_size
+                    ModelImports.Error.ChecksumMismatch -> R.string.smart_import_checksum
+                    ModelImports.Error.InsufficientSpace -> R.string.smart_import_space
+                    ModelImports.Error.Archive -> R.string.smart_import_archive
+                    ModelImports.Error.DuplicateFile -> R.string.smart_import_duplicate
+                    ModelImports.Error.ReadOrWrite -> R.string.smart_import_unreadable
+                    // Some models may have been left half replaced.
+                    ModelImports.Error.RollbackFailed -> R.string.smart_import_rollback
+                })
+                return failed to getString(R.string.smart_import_rejected, rejection.name, reason)
+            }
+            val lines = buildList {
+                fun names(packs: Collection<ModelPack>) = packs.sortedBy { it.ordinal }.joinToString { getString(packLabel(it)) }
+                if (result.ready.isNotEmpty()) add(getString(R.string.smart_import_ready, names(result.ready)))
+                val missing = result.incomplete - result.ready
+                if (missing.isNotEmpty()) add(getString(R.string.smart_import_missing, names(missing)))
+                if (result.activationFailed) add(getString(R.string.smart_import_restart))
+            }
+            resources.getQuantityString(R.plurals.smart_import_count, result.verified, result.verified) to lines.joinToString("\n")
         }
-        return "${rejection.name}\n$reason"
-    }
-    buildString {
-        append(resources.getQuantityString(R.plurals.smart_import_count, imported.verified, imported.verified))
-        val ready = imported.ready.sortedBy { it.ordinal }.joinToString { getString(packLabel(it)) }
-        if (ready.isNotEmpty()) append("\n" + getString(R.string.smart_import_ready, ready))
-        if (imported.activationFailed) append("\n" + getString(R.string.smart_import_failed))
     }
 }

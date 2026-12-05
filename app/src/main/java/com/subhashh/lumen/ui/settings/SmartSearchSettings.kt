@@ -566,7 +566,7 @@ internal fun SmartSearchGroup(
         Divider()
         OfflineModelImportRow(onConfirm = onConfirm)
         Divider()
-        CopyModelFileListRow()
+        ShareModelFileListRow()
         Divider()
         Anchor("wifi-only", highlight) {
             ToggleRow(
