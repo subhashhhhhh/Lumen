@@ -226,4 +226,51 @@
     <string name="backup_recovery_file_in_backup">Das ist dein Backup-Ordner: Jeder, der ihn hat, könnte deine Backups öffnen. Speichere den Schlüssel an einem anderen Ort.</string>
     <string name="backup_recovery_file">Lumen-Backup-Wiederherstellungsschlüssel\n\n\n\n%1$s\n\n\n\nMit diesem Schlüssel können Sie Ihre Lumen-Backups öffnen, falls Sie das Passwort vergessen haben. Bewahren Sie ihn an einem sicheren und vertraulichen Ort auf: Jeder, der diesen Schlüssel und Ihren Backup-Ordner besitzt, kann die Backups öffnen.</string>
     <string name="main_vault_wrong_lock">Dieser Tresor wurde mit einem anderen Lumen-Schloss ausgestattet; gib dieses ein, um ihn zu öffnen</string>
+    <string name="main_reset_cover">Cover zurücksetzen</string>
+    <string name="main_move_to_album_ellipsis">In Album verschieben…</string>
+    <string name="main_import_settings_title">Einstellungen importieren?</string>
+    <string name="main_import_settings_message">Ihre aktuellen Einstellungen, die Anordnung der Alben und die Ausschlüsse werden durch die aus der Sicherungskopie ersetzt. Die darin enthaltenen Favoriten werden Ihren Favoriten hinzugefügt.</string>
+    <string name="main_import">Importieren</string>
+    <string name="main_album_empty_hint">Dieses Album ist leer.\nFüge Fotos hinzu, indem du auf ⋯ klickst → „In Album verschieben“ oder „In Album kopieren“.</string>
+    <string name="main_empty_trash">Leer</string>
+    <string name="main_empty_trash_title">„Zuletzt gelöscht“ leeren?</string>
+    <string name="main_empty_trash_message_one">Dieses Element wird endgültig gelöscht.</string>
+    <plurals name="main_empty_trash_message">
+        <item quantity="one">Alle %1$d Elemente werden endgültig gelöscht.</item>
+        <item quantity="other">Alle %1$d Elemente werden endgültig gelöscht.</item>
+    </plurals>
+    <plurals name="main_delete_forever_message">
+        <item quantity="one">%1$d Element wird endgültig gelöscht.</item>
+        <item quantity="other">%1$d Elemente werden endgültig gelöscht.</item>
+    </plurals>
+    <string name="main_renamed_to">Umbenannt in %1$s</string>
+    <string name="main_rename_failed">Umbenehmen nicht möglich: Dieser Name ist möglicherweise bereits vergeben.</string>
+    <string name="main_new_album">Neues Album</string>
+    <string name="main_rename_album">Album umbenennen</string>
+    <string name="main_album_exists">Es gibt bereits ein Album mit dem Namen „%1$s“</string>
+    <string name="main_album_exists_there">Dort gibt es bereits ein Album mit dem Namen „%1$s“</string>
+    <string name="main_rename_album_needs_access">„%1$s“ konnte nicht umbenannt werden: Für diesen Ordner ist die Zugriffsberechtigung „Alle Dateien“ erforderlich (Einstellungen → Berechtigungen)</string>
+    <string name="main_rename_album_partial">Umbenannt: %1$d von %2$d; %3$d konnte nicht verschoben werden</string>
+    <plurals name="main_saving_copies">
+        <item quantity="one">%1$d Kopien werden gespeichert…</item>
+        <item quantity="other">%1$d Kopien werden gespeichert…</item>
+    </plurals>
+    <string name="main_saved_n_of">%1$d von %2$d gespeichert</string>
+    <string name="main_saved_copy_in">Eine Kopie in %1$s gespeichert</string>
+    <plurals name="main_saved_copies_in">
+        <item quantity="one">%1$d Exemplare in %2$s gespeichert</item>
+        <item quantity="other">%1$d Exemplare in %2$s gespeichert</item>
+    </plurals>
+    <plurals name="main_saved_copies">
+        <item quantity="one">%1$d Exemplare gespeichert</item>
+        <item quantity="other">%1$d Exemplare gespeichert</item>
+    </plurals>
+    <string name="main_date_changed">Datum geändert</string>
+    <string name="main_dates_changed_needs_access">%1$d von %2$d geändert: Für Videos und GIFs ist Zugriff auf „Alle Dateien“ erforderlich (Einstellungen → Berechtigungen)</string>
+    <string name="main_dates_changed_heic">Geändert: %1$d von %2$d: HEIC- und AVIF-Fotos können kein neues Datum speichern</string>
+    <string name="main_file_already_in">Bereits in %1$s</string>
+    <plurals name="main_file_moved">
+        <item quantity="one">%1$d Element wurde nach %2$s verschoben</item>
+        <item quantity="other">%1$d Elemente wurden nach %2$s verschoben</item>
+    </plurals>
 </resources>
