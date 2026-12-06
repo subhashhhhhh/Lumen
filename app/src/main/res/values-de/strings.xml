@@ -214,4 +214,16 @@
     <string name="settings_grid_footer">Die Überschriften werden angezeigt, wenn die Fotos nach Datum sortiert sind.</string>
     <string name="data_sort_date">Datum</string>
     <string name="data_sort_a_z">A bis Z</string>
+    <string name="main_delete_forever_title_case">Endgültig löschen</string>
+    <plurals name="main_trash_message">
+        <item quantity="one">Es bleibt 30 Tage lang im Ordner „Zuletzt gelöscht“</item>
+        <item quantity="other">Sie verbleiben 30 Tage lang im Ordner „Zuletzt gelöscht“.</item>
+    </plurals>
+    <string name="viewer_open_with">Öffnen mit…</string>
+    <string name="backup_recovery_message">Sollten Sie das Passwort vergessen, können Sie Ihre Backups mit diesem Schlüssel öffnen. Bewahren Sie ihn an einem sicheren Ort auf, jedoch nicht im Backup-Ordner: Lumen speichert ihn nicht, und ohne das Passwort oder diesen Schlüssel kann niemand die Backups öffnen.</string>
+    <string name="settings_permissions_footer">Lumen funktioniert auch ohne diese; sie schalten die genannten Funktionen frei. Jede davon öffnet die Android-Einstellungen.</string>
+    <string name="backup_encrypt_message">Wählen Sie ein Passwort mit mindestens 8 Zeichen. Nur damit oder mit dem Wiederherstellungsschlüssel lassen sich Ihre Sicherungen öffnen. Ohne eines davon kann jeder, der den Sicherungsordner öffnen kann, dessen Inhalt einsehen.</string>
+    <string name="backup_recovery_file_in_backup">Das ist dein Backup-Ordner: Jeder, der ihn hat, könnte deine Backups öffnen. Speichere den Schlüssel an einem anderen Ort.</string>
+    <string name="backup_recovery_file">Lumen-Backup-Wiederherstellungsschlüssel\n\n\n\n%1$s\n\n\n\nMit diesem Schlüssel können Sie Ihre Lumen-Backups öffnen, falls Sie das Passwort vergessen haben. Bewahren Sie ihn an einem sicheren und vertraulichen Ort auf: Jeder, der diesen Schlüssel und Ihren Backup-Ordner besitzt, kann die Backups öffnen.</string>
+    <string name="main_vault_wrong_lock">Dieser Tresor wurde mit einem anderen Lumen-Schloss ausgestattet; gib dieses ein, um ihn zu öffnen</string>
 </resources>
