@@ -1,0 +1,309 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Lumen's English text. Translations live in values-<language>/strings.xml and are edited on
+  Weblate; keep placeholders (%1$s, %2$d) and plural forms as they are.
+--><resources>
+    <string name="common_cancel">Hủy bỏ</string>
+    <string name="common_done">Xong</string>
+    <string name="common_delete">Xóa</string>
+    <string name="common_share">Chia sẻ</string>
+    <string name="common_copy">Sao chép</string>
+    <string name="common_copied">Đã sao chép</string>
+    <string name="common_rename">Đổi tên</string>
+    <string name="common_remove">Gỡ</string>
+    <string name="common_save">Lưu</string>
+    <string name="common_back">Quay lại</string>
+    <string name="common_open">Mở</string>
+    <string name="common_search">Tìm kiếm</string>
+    <string name="common_select_all">Chọn tất cả</string>
+    <string name="common_settings">Cài đặt</string>
+    <string name="common_details">Chi tiết</string>
+    <string name="common_hide">Ẩn</string>
+    <string name="common_unhide">Bỏ ẩn</string>
+    <string name="common_restore">Khôi phục</string>
+    <string name="common_favorite">Thích</string>
+    <string name="common_unfavorite">Bỏ thích</string>
+    <string name="common_continue">Tiếp tục</string>
+    <string name="common_next">Kế tiếp</string>
+    <string name="common_not_now">Để sau</string>
+    <string name="common_download">Tải xuống</string>
+    <string name="common_install">Cài đặt</string>
+    <string name="common_update">Cập nhật</string>
+    <string name="common_retry">Thử lại</string>
+    <string name="common_allow">Cho phép</string>
+    <string name="common_on">Bật</string>
+    <string name="common_off">Tắt</string>
+    <string name="main_people">Mọi người</string>
+    <string name="main_albums">Album</string>
+    <string name="main_add_name">Thêm tên</string>
+    <plurals name="main_search_results">
+        <item quantity="one">%1$,d kết quả</item>
+        <item quantity="other">%1$,d kết quả</item>
+    </plurals>
+    <string name="main_search_show_less">Hiện ít hơn</string>
+    <string name="main_search_see_all">Xem tất cả</string>
+    <string name="main_search_order_best">Phù hợp nhất</string>
+    <string name="main_search_no_results_hint">Thử mô tả những gì có trong ảnh, ví dụ như \"con mèo trên ghế sofa\" (sử dụng Tính năng Thông minh trong Cài đặt), hoặc tên tệp, thư mục, tháng hoặc năm.</string>
+    <string name="main_search_recent">Gần đây</string>
+    <string name="main_search_clear">Xóa</string>
+    <string name="main_search_from_your_photos">Từ ảnh của bạn</string>
+    <string name="main_search_try">Thử</string>
+    <string name="main_search_field_hint">Tệp, thư mục, tháng, năm…</string>
+    <string name="main_merge_with_name">Gộp với %1$s?</string>
+    <string name="main_merge_proposal_message">Bạn đã có một người tên là %1$s. Nếu đây là người đó, hãy gộp để xem tất cả %2$s như một người duy nhất.</string>
+    <plurals name="main_merge_photo_count">
+        <item quantity="one">%1$,d ảnh</item>
+        <item quantity="other">%1$,d ảnh</item>
+    </plurals>
+    <string name="main_merge">Gộp</string>
+    <string name="main_keep_separate">Tách riêng</string>
+    <plurals name="main_person_photo_count">
+        <item quantity="one">%1$,d ảnh</item>
+        <item quantity="other">%1$,d ảnh</item>
+    </plurals>
+    <string name="main_deselect_all">Bỏ chọn tất cả</string>
+    <string name="main_cancel_selection">Bỏ chọn</string>
+    <string name="main_delete_permanently">Xóa vĩnh viễn</string>
+    <string name="main_more">Thêm</string>
+    <string name="main_delete_forever">Xóa vĩnh viễn</string>
+    <string name="main_selected">Đã chọn</string>
+    <string name="main_new_album_ellipsis">Album mới…</string>
+    <string name="main_album_name_hint">Tên album</string>
+    <string name="main_create">Tạo</string>
+    <string name="main_utilities">Tiện ích</string>
+    <string name="main_hidden_locked">Đã khóa</string>
+    <string name="main_hidden_set_up">Thiết lập</string>
+    <string name="main_album_empty">Trống</string>
+    <string name="main_pinned">Đã ghim</string>
+    <plurals name="main_hero_photos">
+        <item quantity="one">%1$,d ảnh</item>
+        <item quantity="other">%1$,d ảnh</item>
+    </plurals>
+    <plurals name="main_hero_videos">
+        <item quantity="one">%1$,d video</item>
+        <item quantity="other">%1$,d video</item>
+    </plurals>
+    <string name="main_list_separator">", "</string>
+    <string name="main_library">Thư viện</string>
+    <string name="main_collections">Bộ sưu tập</string>
+    <string name="main_tabs">Tab</string>
+    <string name="main_zoom_years">Năm</string>
+    <string name="main_zoom_months">Tháng</string>
+    <string name="main_zoom_all">Toàn bộ</string>
+    <plurals name="main_item_count">
+        <item quantity="one">%1$d mục</item>
+        <item quantity="other">%1$d mục</item>
+    </plurals>
+    <string name="main_section_none">Không</string>
+    <string name="main_section_months">Tháng</string>
+    <string name="main_section_days">Ngày</string>
+    <string name="main_today">Hôm nay</string>
+    <string name="main_yesterday">Hôm qua</string>
+    <string name="main_no_photos_or_videos">Không có ảnh hoặc video</string>
+    <string name="main_badge_raw">RAW</string>
+    <string name="main_badge_gif">GIF</string>
+    <string name="main_view_filter">Lọc</string>
+    <string name="main_view_sort">Sắp xếp</string>
+    <string name="main_view_grid">Lưới</string>
+    <string name="main_view_square">Vuông</string>
+    <string name="main_view_aspect_ratio">Tỷ lệ khung hình</string>
+    <string name="main_view_mosaic">Mosaic</string>
+    <string name="main_unlock_lumen">Mở khóa Lumen</string>
+    <string name="main_pick_choose_photos">Chọn ảnh</string>
+    <string name="main_pick_choose_a_photo">Chọn một ảnh</string>
+    <string name="main_pick_choose_videos">Chọn video</string>
+    <string name="main_pick_choose_a_video">Chọn một video</string>
+    <string name="main_pick_choose_items">Chọn mục</string>
+    <string name="main_pick_choose_an_item">Chọn một mục</string>
+    <string name="main_favorites_import_bad_file">Đây không phải là tệp lượt thích của Fossify hay Aves</string>
+    <plurals name="main_favorites_import_none">
+        <item quantity="one">Không có lượt thích nào của %1$d trên điện thoại này</item>
+        <item quantity="other">Không có lượt thích nào của %1$d trên điện thoại này</item>
+    </plurals>
+    <plurals name="main_favorites_import_already">
+        <item quantity="one">Đã nhập xong lượt thích của %1$d</item>
+        <item quantity="other">Đã nhập xong lượt thích của %1$d</item>
+    </plurals>
+    <string name="main_favorites_import_found">Đã tìm thấy %1$d trong %2$d; đánh dấu %3$d là thích</string>
+    <string name="main_settings_exported">Cài đặt đã xuất</string>
+    <string name="main_backup_save_failed">Không thể lưu bản sao lưu</string>
+    <string name="main_backup_bad_file">Đây không phải là bản sao lưu Lumen</string>
+    <string name="main_settings_restored">Cài đặt đã khôi phục</string>
+    <string name="main_open_settings">Mở cài đặt</string>
+    <string name="main_reset">Đặt lại</string>
+    <string name="main_unhidden">Đã bỏ ẩn</string>
+    <string name="main_unhide_failed_count">Không thể bỏ ẩn %1$d</string>
+    <string name="main_unhide_failed">Không thể bỏ ẩn</string>
+    <string name="main_unhide_folder_title">Bỏ ẩn “%1$s”?</string>
+    <plurals name="main_unhide_folders_title">
+        <item quantity="one">Bỏ ẩn %1$d thư mục?</item>
+        <item quantity="other">Bỏ ẩn %1$d thư mục?</item>
+    </plurals>
+    <string name="main_hidden_encrypted_find">Ẩn và mã hóa. Tìm trong Bộ sưu tập → Đã ẩn</string>
+    <string name="main_hidden_find">Đã ẩn. Tìm trong Bộ sưu tập → Đã ẩn</string>
+    <string name="main_hide_some_folders_failed">Không thể ẩn một số thư mục</string>
+    <string name="main_hide_folder_title">Ẩn “%1$s”?</string>
+    <plurals name="main_hide_folders_title">
+        <item quantity="one">Ẩn %1$d thư mục?</item>
+        <item quantity="other">Ẩn %1$d thư mục?</item>
+    </plurals>
+    <plurals name="main_delete_items_title">
+        <item quantity="one">Xóa %1$d mục?</item>
+        <item quantity="other">Xóa %1$d mục?</item>
+    </plurals>
+    <string name="main_deleted">Đã xóa</string>
+    <string name="main_delete_failed">Không thể xóa %1$d trong %2$d</string>
+    <string name="main_metadata_changed">Đã thay đổi %1$s</string>
+    <string name="main_metadata_removed">Đã gỡ %1$s</string>
+    <string name="main_metadata_failed">Không thể thay đổi %1$s</string>
+    <string name="main_rotate_failed">Không thể xoay %1$d trong %2$d</string>
+    <string name="main_merge_with_ellipsis">Gộp với…</string>
+    <string name="main_select_people">Chọn người</string>
+    <plurals name="main_n_selected">
+        <item quantity="one">%1$d đã chọn</item>
+        <item quantity="other">%1$d đã chọn</item>
+    </plurals>
+    <string name="main_this_person">người này</string>
+    <string name="main_the_person_you_chose">người bạn chọn</string>
+    <string name="main_merge_people_title">Gộp người?</string>
+    <string name="main_merge_people_message_named">Ảnh của %1$s và %2$s sẽ hiển thị như một người, tên là %3$s.</string>
+    <string name="main_merge_people_message">Ảnh của %1$s và %2$s sẽ hiển thị như một người.</string>
+    <string name="main_biometrics_missing">Hãy thêm vân tay hoặc khuôn mặt vào cài đặt điện thoại của bạn trước</string>
+    <string name="main_encrypt">Mã hóa</string>
+    <string name="main_decrypt_hidden_title">Dừng mã hóa Đã ẩn?</string>
+    <string name="main_decrypt">Giải mã</string>
+    <string name="main_import_settings_title">Nhập cài đặt?</string>
+    <string name="main_import_settings_message">Các cài đặt hiện tại, cách sắp xếp album và các mục loại trừ của bạn sẽ được thay thế bằng dữ liệu từ bản sao lưu. Các mục thích trong bản sao lưu sẽ được thêm vào mục thích của bạn.</string>
+    <string name="main_import">Nhập</string>
+    <string name="main_empty_trash">Trống</string>
+    <string name="main_empty_trash_message_one">Mục này sẽ bị xóa vĩnh viễn.</string>
+    <plurals name="main_empty_trash_message">
+        <item quantity="one">Tất cả %1$d mục sẽ bị xóa vĩnh viễn.</item>
+        <item quantity="other">Tất cả %1$d mục sẽ bị xóa vĩnh viễn.</item>
+    </plurals>
+    <string name="main_delete_forever_title_case">Xóa vĩnh viễn</string>
+    <plurals name="main_delete_forever_message">
+        <item quantity="one">%1$d mục sẽ bị xóa vĩnh viễn.</item>
+        <item quantity="other">%1$d mục sẽ bị xóa vĩnh viễn.</item>
+    </plurals>
+    <string name="main_pick_add_count">Thêm %1$d</string>
+    <string name="main_view_options">Xem các tùy chọn</string>
+    <string name="main_album_options">Tùy chọn album</string>
+    <string name="main_people_options">Tùy chọn Mọi người</string>
+    <string name="main_people_squares">Vuông</string>
+    <string name="main_add_name_ellipsis">Thêm tên…</string>
+    <string name="main_rename_ellipsis">Đổi tên…</string>
+    <plurals name="main_merge_people_count_title">
+        <item quantity="one">Gộp %1$d người?</item>
+        <item quantity="other">Gộp %1$d người?</item>
+    </plurals>
+    <string name="main_merge_many_message">Ảnh của họ sẽ hiển thị như một người.</string>
+    <string name="main_merge_many_message_named">Ảnh của họ sẽ hiển thị như một người, tên là %1$s.</string>
+    <string name="main_merge_many_message_named_others">Ảnh của họ sẽ hiển thị như một người., tên là %1$s. Tên khác (%2$s) sẽ bỏ.</string>
+    <string name="main_rename_album_ellipsis">Đổi tên album…</string>
+    <string name="main_unpin">Bỏ ghim</string>
+    <string name="main_pin_to_top">Ghim lên đầu</string>
+    <string name="main_reset_cover">Đặt lại ảnh bìa</string>
+    <string name="main_move_to_album_ellipsis">Di chuyển vào album…</string>
+    <string name="main_copy_to_album_ellipsis">Sao chép vào album…</string>
+    <string name="main_adjust_date_time_ellipsis">Chỉnh ngày giờ…</string>
+    <string name="main_resize_or_convert_ellipsis">Resize hoặc chuyển đổi…</string>
+    <string name="main_slideshow">Slideshow</string>
+    <string name="main_album_cover_updated">Đã cập nhật ảnh bìa album</string>
+    <string name="main_cover_updated">Đã cập nhật ảnh bìa</string>
+    <string name="main_removed_from">Gỡ khỏi %1$s</string>
+    <string name="main_move_to_album">Di chuyển vào album</string>
+    <string name="main_copy_to_album">Sao chép vào album</string>
+    <string name="main_hf_token_title">Token Hugging Face</string>
+    <string name="main_renamed_to">Đã đổi tên thành %1$s</string>
+    <string name="main_rename_failed">Không thể đổi tên: tên đó có thể đã được dùng</string>
+    <string name="main_new_album">Album mới</string>
+    <string name="main_rename_album">Đổi tên album</string>
+    <string name="main_album_exists">Đã tồn tại album tên là “%1$s”</string>
+    <string name="main_album_exists_there">Đã tồn tại album tên là “%1$s” ở đây</string>
+    <string name="main_rename_album_needs_access">Không thể đổi tên “%1$s”: thư mục này cần quyền truy cập Toàn bộ tệp (Cài đặt → Quyền)</string>
+    <string name="main_rename_album_partial">Đã đổi tên %1$d trong %2$d; %3$d không thể di chuyển</string>
+    <plurals name="main_saving_copies">
+        <item quantity="one">Đang lưu %1$d bản sao…</item>
+        <item quantity="other">Đang lưu %1$d bản sao…</item>
+    </plurals>
+    <string name="main_save_copy_failed">Không thể lưu bản sao</string>
+    <string name="main_saved_n_of">Đã lưu %1$d trong %2$d</string>
+    <string name="main_saved_copy_in">Đã lưu một bản sao trong %1$s</string>
+    <plurals name="main_saved_copies_in">
+        <item quantity="one">Đã lưu %1$d bản sao trong %2$s</item>
+        <item quantity="other">Đã lưu %1$d bản sao trong %2$s</item>
+    </plurals>
+    <plurals name="main_saved_copies">
+        <item quantity="one">Đã lưu %1$d bản sao</item>
+        <item quantity="other">Đã lưu %1$d bản sao</item>
+    </plurals>
+    <string name="main_date_changed">Đã thay đổi ngày</string>
+    <string name="main_dates_changed">Đã thay đổi ngày</string>
+    <string name="main_dates_changed_needs_access">Đã thay đổi %1$d trong %2$d: video và GIF cần quyền truy cập Toàn bộ tệp (Cài đặt → Quyền)</string>
+    <string name="main_dates_changed_heic">Đã thay đổi %1$d trong %2$d: Ảnh HEIC và AVIF không thể lưu trữ ngày mới</string>
+    <string name="main_file_already_in">Đã có trong %1$s</string>
+    <plurals name="main_file_moved">
+        <item quantity="one">Đã di chuyển %1$d mục đến %2$s</item>
+        <item quantity="other">Đã di chuyển %1$d mục đến %2$s</item>
+    </plurals>
+    <plurals name="main_file_copied">
+        <item quantity="one">Đã sao chép %1$d mục đến %2$s</item>
+        <item quantity="other">Đã sao chép %1$d mục đến %2$s</item>
+    </plurals>
+    <string name="main_file_move_needs_access">Không thể di chuyển vào %1$s: thư mục này cần quyền truy cập Toàn bộ tệp (Cài đặt → Quyền)</string>
+    <string name="main_file_copy_needs_access">Không thể sao chép vào %1$s: thư mục này cần quyền truy cập Toàn bộ tệp (Cài đặt → Quyền)</string>
+    <string name="main_file_move_failed">Không thể di chuyển vào %1$s</string>
+    <string name="main_file_copy_failed">Không thể sao chép vào %1$s</string>
+    <plurals name="main_file_moved_some_need_access">
+        <item quantity="one">Đã di chuyển %1$d mục vào %2$s; %3$d cần quyền truy cập Toàn bộ tệp (Cài đặt → Quyền)</item>
+        <item quantity="many">%1$d éléments déplacés vers %2$s ; %3$d sans accès à tous les fichiers (Paramètres → Autorisations)</item>
+        <item quantity="other">Đã di chuyển %1$d mục vào %2$s; %3$d cần quyền truy cập Toàn bộ tệp (Cài đặt → Quyền)</item>
+    </plurals>
+    <plurals name="main_file_copied_some_need_access">
+        <item quantity="one">Đã sao chép %1$d mục vào %2$s; %3$d cần quyền truy cập Toàn bộ tệp (Cài đặt → Quyền)</item>
+        <item quantity="many">%1$d éléments copiés vers %2$s ; %3$d sans accès à tous les fichiers (Paramètres → Autorisations)</item>
+        <item quantity="other">Đã sao chép %1$d mục vào %2$s; %3$d cần quyền truy cập Toàn bộ tệp (Cài đặt → Quyền)</item>
+    </plurals>
+    <plurals name="main_file_moved_some_failed">
+        <item quantity="one">Đã di chuyển %1$d mục vào %2$s; %3$d không thành công</item>
+        <item quantity="other">Đã di chuyển %1$d mục vào %2$s; %3$d không thành công</item>
+    </plurals>
+    <plurals name="main_file_copied_some_failed">
+        <item quantity="one">Đã sao chép %1$d mục vào %2$s; %3$d không thành công</item>
+        <item quantity="other">Đã sao chép %1$d mục vào %2$s; %3$d không thành công</item>
+    </plurals>
+    <string name="main_not_person">Không %1$s</string>
+    <string name="main_not_this_person">Không chọn người này</string>
+    <string name="main_select_albums">Chọn nhiều album</string>
+    <string name="main_select_folders">Chọn nhiều thư mục</string>
+    <plurals name="main_albums_selected">
+        <item quantity="one">%1$d album đã được chọn</item>
+        <item quantity="other">%1$d album đã được chọn</item>
+    </plurals>
+    <plurals name="main_folders_selected">
+        <item quantity="one">%1$d thư mục đã được chọn</item>
+        <item quantity="other">%1$d thư mục đã được chọn</item>
+    </plurals>
+    <string name="main_select_items">Chọn nhiều mục</string>
+    <plurals name="main_photos_selected">
+        <item quantity="one">%1$d ảnh đã chọn</item>
+        <item quantity="other">%1$d ảnh đã chọn</item>
+    </plurals>
+    <plurals name="main_videos_selected">
+        <item quantity="one">%1$d video đã chọn</item>
+        <item quantity="other">%1$d video đã chọn</item>
+    </plurals>
+    <plurals name="main_items_selected">
+        <item quantity="one">%1$d mục đã chọn</item>
+        <item quantity="other">%1$d mục đã chọn</item>
+    </plurals>
+    <string name="main_permission_message">Lumen cần quyền truy cập vào ảnh và video của bạn. Mọi thứ giữ nguyên trên thiết bị này.</string>
+    <string name="main_allow_access">Cho phép truy cập</string>
+    <string name="main_search_section_names">Tên, thư mục và ngày tháng</string>
+    <string name="main_search_section_captions">Chú thích</string>
+    <string name="main_search_section_text">Văn bản trong ảnh</string>
+    <string name="main_search_section_smart">Tìm kiếm thông minh</string>
+    <string name="settings_category_appearance">Giao diện</string>
+    <string name="settings_category_library">Thư viện</string>
+</resources>
