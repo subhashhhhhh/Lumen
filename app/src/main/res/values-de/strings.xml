@@ -273,4 +273,42 @@
         <item quantity="one">%1$d Element wurde nach %2$s verschoben</item>
         <item quantity="other">%1$d Elemente wurden nach %2$s verschoben</item>
     </plurals>
+    <string name="main_metadata_removed">%1$s wurde entfernt</string>
+    <string name="main_metadata_failed">%1$s konnte nicht geändert werden</string>
+    <string name="main_excluded_name">„%1$s“ wurde ausgeschlossen. Unter „Einstellungen“ → „Ausgeschlossene Ordner“ rückgängig machen</string>
+    <plurals name="main_excluded_folders">
+        <item quantity="one">%1$d Ordner wurden ausgeschlossen. Unter „Einstellungen“ → „Ausgeschlossene Ordner“ rückgängig machen</item>
+        <item quantity="other">%1$d Ordner wurden ausgeschlossen. Unter „Einstellungen“ → „Ausgeschlossene Ordner“ rückgängig machen</item>
+    </plurals>
+    <string name="main_rotate_failed">%1$d von %2$d konnten nicht gedreht werden</string>
+    <string name="main_merge_with_ellipsis">Mit … zusammenführen</string>
+    <string name="main_select_people">Personen auswählen</string>
+    <plurals name="main_n_selected">
+        <item quantity="one">%1$d ausgewählt</item>
+        <item quantity="other">%1$d ausgewählt</item>
+    </plurals>
+    <string name="main_this_person">diese Person</string>
+    <string name="main_the_person_you_chose">die Person, die du ausgewählt hast</string>
+    <string name="main_exclude_folder">Ordner ausschließen</string>
+    <string name="main_exclude_folders">Ordner ausschließen</string>
+    <string name="main_hide_folder">Ordner ausblenden</string>
+    <string name="main_rename_album_ellipsis">Album umbenennen…</string>
+    <string name="main_unpin">Entpinnen</string>
+    <string name="main_pin_to_top">An den Anfang anpinnen</string>
+    <string name="main_not_person">Nicht %1$s</string>
+    <string name="backup_title">Sicherung</string>
+    <string name="backup_footer">Sichert in einem Ordner Ihrer Wahl: auf diesem Smartphone, einer SD-Karte oder einem USB-Stick oder in einer beliebigen App, die Ordner unterstützt, wie beispielsweise Google Drive, OneDrive, Nextcloud oder eine NAS-App. Bei der ersten Sicherung wird alles kopiert; bei späteren Sicherungen nur die Änderungen.</string>
+    <string name="backup_set_up">Sicherung einrichten</string>
+    <string name="backup_folder">Sicherungsordner</string>
+    <string name="backup_notification_title">Sichern</string>
+    <string name="backup_notification_paused">Sicherung angehalten</string>
+    <string name="backup_notification_progress">%1$s von %2$s</string>
+    <string name="backup_notification_done">Sicherung</string>
+    <string name="backup_notification_restoring">Wiederherstellen</string>
+    <string name="backup_notification_restore_paused">Wiederherstellung angehalten</string>
+    <string name="backup_restore_stopped">Die Wiederherstellung wurde abgebrochen. Die Daten von Lumen wurden nicht überschrieben; bereits wiederhergestellte Fotos bleiben erhalten.</string>
+    <string name="backup_restore_failed">Wiederherstellung fehlgeschlagen: %1$s</string>
+    <string name="backup_restore_ready">Wiederherstellung bereit. Öffnen Sie Lumen, um den Vorgang abzuschließen.</string>
+    <string name="backup_config_unreadable">Hier befindet sich eine Lumen-Sicherung, aber die Einstellungsdatei kann nicht gelesen werden.</string>
+    <string name="backup_already_here">Hier gibt es bereits eine Lumen-Sicherung.</string>
 </resources>
