@@ -311,4 +311,11 @@
     <string name="backup_restore_ready">Wiederherstellung bereit. Öffnen Sie Lumen, um den Vorgang abzuschließen.</string>
     <string name="backup_config_unreadable">Hier befindet sich eine Lumen-Sicherung, aber die Einstellungsdatei kann nicht gelesen werden.</string>
     <string name="backup_already_here">Hier gibt es bereits eine Lumen-Sicherung.</string>
+    <string name="main_deleted">Gelöscht</string>
+    <string name="main_delete_failed">%1$d von %2$d konnten nicht gelöscht werden</string>
+    <string name="main_metadata_changed">Geändert: %1$s</string>
+    <string name="main_app_lock_on">„App-Sperre“ ist aktiviert</string>
+    <string name="backup_disconnect">Stop</string>
+    <string name="backup_item_settings">Einstellungen und Favoriten</string>
+    <string name="backup_item_captions">Bildunterschriften</string>
 </resources>
