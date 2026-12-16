@@ -72,10 +72,14 @@ internal fun BoxScope.MainViewer(
     shareHidden: (List<MediaItem>) -> Unit,
     deleteHidden: (List<MediaItem>) -> Unit,
     confirmDelete: (List<MediaItem>, Boolean, () -> Unit) -> Unit,
+    /** Set when another app opened the photo: closing its viewer goes back there. */
+    onLeave: (() -> Unit)?,
 ) {
     with(s) {
         viewerSource?.let { source -> key(viewerSession) {
-            val list = remember(source, library, trash, searchSections, searchSection) { itemsOf(source) }
+            // Another app's photo: its folder comes from all photos, which [library] doesn't follow.
+            val list = if (CollectionKeys.rollId(source) != null) itemsOf(source)
+            else remember(source, library, trash, searchSections, searchSection) { itemsOf(source) }
             val grid = when (source) {
                 CollectionKeys.Library -> libraryGrid
                 CollectionKeys.Search -> searchGrid
@@ -130,7 +134,11 @@ internal fun BoxScope.MainViewer(
                 onUnhide = { unhide(listOf(it)) },
                 onDeleteHidden = { deleteHidden(listOf(it)) },
                 onConfirmDelete = { item, forever, proceed -> confirmDelete(listOf(item), forever, proceed) },
-                onClose = { exit ->
+                onClose = close@{ exit ->
+                    if (onLeave != null && CollectionKeys.rollId(source) != null) {
+                        onLeave()
+                        return@close
+                    }
                     viewerSource = null
                     slideshowOf = null
                     val item = list.getOrNull(exit.index)

@@ -16,6 +16,12 @@ object CollectionKeys {
     const val Hidden = "hidden"
     /** The current search results; the caller supplies them. */
     const val Search = "search"
+    private const val RollPrefix = "roll:"
+
+    /** The folder of a photo another app opened (the camera's review button), newest first. */
+    fun roll(bucketId: Long) = "$RollPrefix$bucketId"
+    fun rollId(key: String?): Long? = key?.takeIf { it.startsWith(RollPrefix) }?.removePrefix(RollPrefix)?.toLongOrNull()
+
     private const val HiddenFolderPrefix = "hidden:"
 
     /** One folder inside Hidden: its hidden files only. */
@@ -78,6 +84,9 @@ internal val RawExtensions = setOf(
 val MediaItem.isRaw: Boolean
     get() = mimeType == "image/x-adobe-dng" || mimeType.startsWith("image/x-") &&
         name.substringAfterLast('.', "").lowercase() in RawExtensions
+
+/** HEIC/HEIF: Android decodes the whole photo whatever size is asked for. */
+val MediaItem.isHeic: Boolean get() = mimeType == "image/heic" || mimeType == "image/heif"
 
 internal val MediaItem.isScreenshot: Boolean
     get() = relativePath.contains("screenshot", ignoreCase = true)

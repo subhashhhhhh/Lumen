@@ -24,9 +24,34 @@ object ExternalMedia {
      */
     fun roll(library: List<MediaItem>, id: Long): Pair<List<MediaItem>, Int>? {
         val opened = library.firstOrNull { it.id == id } ?: return null
-        val folder = library.filter { it.bucketId == opened.bucketId }
-            .sortedWith(compareByDescending<MediaItem> { it.takenAt }.thenByDescending { it.id })
+        val folder = folder(library, opened.bucketId)
         return folder to folder.indexOfFirst { it.id == id }
+    }
+
+    /** The photos and videos of one folder, newest first. */
+    fun folder(library: List<MediaItem>, bucketId: Long): List<MediaItem> =
+        library.filter { it.bucketId == bucketId }
+            .sortedWith(compareByDescending<MediaItem> { it.takenAt }.thenByDescending { it.id })
+
+    /**
+     * The library id of what another app handed over, however it named it: a MediaStore address, a
+     * file manager's document, or a plain file path. Null when it's not from the library.
+     */
+    suspend fun libraryId(context: Context, uri: Uri): Long? = withContext(Dispatchers.IO) {
+        runCatching {
+            when {
+                // The photo picker's addresses number its own items, not MediaStore's.
+                isMediaStore(uri) -> if (uri.pathSegments.firstOrNull()?.startsWith("picker") == true) null else ContentUris.parseId(uri)
+                uri.scheme == "file" -> context.contentResolver.query(
+                    MediaStore.Files.getContentUri(MediaStore.VOLUME_EXTERNAL),
+                    arrayOf(MediaStore.MediaColumns._ID),
+                    "${MediaStore.MediaColumns.DATA} = ?",
+                    arrayOf(uri.path),
+                    null,
+                )?.use { if (it.moveToFirst()) it.getLong(0) else null }
+                else -> MediaStore.getMediaUri(context, uri)?.let(ContentUris::parseId)
+            }
+        }.getOrNull()?.takeIf { it > 0 }
     }
 
     /**
