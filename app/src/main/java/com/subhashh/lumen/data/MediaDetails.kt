@@ -12,6 +12,7 @@ import android.media.MediaFormat
 import android.media.MediaMetadataRetriever
 import android.provider.MediaStore
 import android.provider.OpenableColumns
+import android.util.LruCache
 import androidx.compose.runtime.Immutable
 import androidx.core.content.ContextCompat
 import androidx.exifinterface.media.ExifInterface
@@ -96,7 +97,38 @@ data class MediaDetails(
 /** Reads per-item details on demand; too slow to do for every grid item. */
 object MediaDetailsLoader {
 
-    suspend fun load(context: Context, item: MediaItem): MediaDetails = withContext(Dispatchers.IO) {
+    /** "Ultra HDR" when the photo has a gain map. Apart from [load]: finding out can mean decoding it. */
+    suspend fun hdr(context: Context, item: MediaItem): String? = UltraHdr.fullHdrRatio(context, item)?.let { "Ultra HDR" }
+
+    /** The last photos' details: the viewer reads them as each one settles, before anyone asks. */
+    private val recent = LruCache<String, MediaDetails>(50)
+
+    /** A file's version, where it is, and whether its location may be read: a change of any reads it again. */
+    private fun key(context: Context, item: MediaItem) =
+        "${item.uri}@${item.modified}:${item.relativePath}${item.name}:${canReadLocation(context)}"
+
+    /** [load]'s answer when it's already there, to show from the first frame. */
+    fun cached(context: Context, item: MediaItem): MediaDetails? =
+        recent[key(context, item)]?.copy(hdr = UltraHdr.cached(item)?.let { "Ultra HDR" })
+
+    /** Everything but [hdr]. Encrypted Hidden items are never kept. */
+    suspend fun load(context: Context, item: MediaItem): MediaDetails {
+        cached(context, item)?.let { return it }
+        val key = key(context, item)
+        return read(context, item).also { if (!com.subhashh.lumen.data.vault.Vault.isVault(item)) recent.put(key, it) }
+    }
+
+    /** Reads what the details sheet shows first, ahead of it opening. */
+    suspend fun prepare(context: Context, item: MediaItem) {
+        if (com.subhashh.lumen.data.vault.Vault.isVault(item)) return
+        // The place names' table, read from the app on first use, takes a moment too.
+        load(context, item).location?.let { withContext(Dispatchers.Default) { PlaceLookup.describe(context, it) } }
+    }
+
+    private fun canReadLocation(context: Context) =
+        ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_MEDIA_LOCATION) == PackageManager.PERMISSION_GRANTED
+
+    private suspend fun read(context: Context, item: MediaItem): MediaDetails = withContext(Dispatchers.IO) {
         val resolver = context.contentResolver
         var name = ""
         val folder = item.relativePath
@@ -170,10 +202,7 @@ object MediaDetailsLoader {
         }
 
         // Without ACCESS_MEDIA_LOCATION, Android strips GPS from the stream we're given.
-        val canReadLocation = ContextCompat.checkSelfPermission(
-            context,
-            Manifest.permission.ACCESS_MEDIA_LOCATION,
-        ) == PackageManager.PERMISSION_GRANTED
+        val canReadLocation = canReadLocation(context)
         // Only MediaStore Uris carry redacted GPS; file Uris (hidden items) are read as-is.
         val sourceUri = if (canReadLocation && ExternalMedia.isMediaStore(item.uri)) MediaStore.setRequireOriginal(item.uri) else item.uri
 
@@ -214,8 +243,9 @@ object MediaDetailsLoader {
             }
         } else {
             runCatching {
-                resolver.openInputStream(sourceUri)?.use { stream ->
-                    val exif = ExifInterface(stream)
+                // Through the file itself where there is one: a HEIC's EXIF can be anywhere in it, and
+                // a stream has to be read up to it.
+                readExif(context, sourceUri)?.let { exif ->
                     location = exif.latLong?.let { GeoPoint(it[0], it[1]) }
                     offset = (exif.getAttribute(ExifInterface.TAG_OFFSET_TIME_ORIGINAL) ?: exif.getAttribute(ExifInterface.TAG_OFFSET_TIME))
                         ?.trim()?.takeIf { it.isNotEmpty() }
@@ -268,7 +298,6 @@ object MediaDetailsLoader {
                     ?.let { width = it.width; height = it.height }
             }
         }
-        val hdr = if (item.isVideo) null else UltraHdr.fullHdrRatio(context, item)?.let { "Ultra HDR" }
         val ai = AiInfo.read(context, item.uri)
 
         MediaDetails(
@@ -287,7 +316,7 @@ object MediaDetailsLoader {
             direction = direction,
             colorSpace = colorSpace,
             bitDepth = bitDepth,
-            hdr = hdr,
+            hdr = null,
             motionPhoto = motionPhoto,
             ai = ai,
             video = video,
@@ -298,7 +327,10 @@ object MediaDetailsLoader {
         )
     }
 
-    /** Each stream's format, from the file's track list. */
+    private fun readExif(context: Context, uri: android.net.Uri): ExifInterface? =
+        runCatching { context.contentResolver.openFileDescriptor(uri, "r")?.use { ExifInterface(it.fileDescriptor) } }.getOrNull()
+            ?: context.contentResolver.openInputStream(uri)?.use { ExifInterface(it) }
+
     /**
      * A video's bitrate in bits a second: the file's own figure when it makes sense, else its size
      * over its length. Fragmented MP4s with no length in their header report Long.MAX_VALUE.
@@ -326,6 +358,7 @@ object MediaDetailsLoader {
         }
     }.getOrNull()
 
+    /** Each stream's format, from the file's track list. */
     private fun readTracks(context: Context, uri: android.net.Uri, item: MediaItem, bitrate: Long?): VideoInfo {
         var codec: String? = null
         var hdr: String? = null

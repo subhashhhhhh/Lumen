@@ -40,6 +40,7 @@ import coil3.memory.MemoryCache
 import coil3.request.ImageRequest
 import com.subhashh.lumen.ui.images.ImageKeys
 import com.subhashh.lumen.ui.images.screenImage
+import com.subhashh.lumen.ui.images.slowToDecode
 import kotlin.math.roundToInt
 import android.os.Handler
 import android.os.Looper
@@ -375,6 +376,13 @@ fun ViewerScreen(
         hdrMode = LumenPrefs(context).hdrMode
         hdrRatio = if (current != null && hdrMode != HdrMode.Off) UltraHdr.fullHdrRatio(context, current) else null
     }
+    // The details sheet's contents, read while the photo is being looked at, so a swipe up shows
+    // them at once. Not for photos swiped past.
+    LaunchedEffect(current?.id, current?.modified, current?.name, current?.relativePath) {
+        val item = current ?: return@LaunchedEffect
+        delay(250)
+        runCatching { com.subhashh.lumen.data.MediaDetailsLoader.prepare(context, item) }
+    }
     // Full HDR turns the screen all the way up while an HDR photo or video is shown, like
     // Chrome: HDR needs brightness to work with. (desiredHdrHeadroom can only lower Android's
     // default, never raise the panel.) Your own brightness comes back as soon as it's gone.
@@ -641,6 +649,8 @@ fun ViewerScreen(
             val loader = SingletonImageLoader.get(context)
             for (i in pager.settledPage - 1..pager.settledPage + 1) {
                 val item = items.getOrNull(i) ?: continue
+                // Their pages decode these under the same key; asking here too would decode them twice.
+                if (item.slowToDecode) continue
                 val key = ImageKeys.screen(item)
                 if (loader.memoryCache?.get(MemoryCache.Key(key)) != null) continue
                 val target = fullScreenRect(item, width, height)
