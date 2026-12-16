@@ -79,6 +79,8 @@
     <string name="main_more">More</string>
     <string name="main_delete_forever">Delete forever</string>
     <string name="main_selected">Selected</string>
+    <string name="main_stack_of">Stack of %1$d photos</string>
+    <string name="main_stack_top_updated">Top photo updated</string>
 
     <!-- Album picker -->
     <string name="main_new_album_ellipsis">New Album…</string>
@@ -701,6 +703,7 @@
     <string name="settings_kw_pure_black">amoled oled black dark battery</string>
     <string name="settings_kw_liquid_glass">glass refraction lens effect gpu</string>
     <string name="settings_kw_reduce_blur">blur transparency solid frosted readability battery</string>
+    <string name="settings_kw_stacks">stacks group burst duplicates similar shots</string>
     <string name="settings_kw_date_headers">sections days months years grouping</string>
     <string name="settings_kw_excluded">ignore folders hide whatsapp junk</string>
     <string name="settings_kw_curved_edge">fast scroll scrollbar handle edge</string>
@@ -798,6 +801,8 @@
     <string name="settings_group_grid">Grid</string>
     <string name="settings_grid_footer">Headers show when photos are sorted by date.</string>
     <string name="settings_date_headers">Date Headers</string>
+    <string name="settings_stacks">Stack Similar Photos</string>
+    <string name="settings_stacks_needs_search">Needs Smart Search</string>
     <string name="settings_curved_edge">Curved Edge Display</string>
     <string name="settings_curved_edge_subtitle">Keep the fast-scroll handle off the curve, where touches are ignored</string>
     <string name="settings_group_folders">Folders</string>
@@ -1351,6 +1356,10 @@
     <string name="viewer_making_subtitles">Making subtitles…</string>
 
     <!-- Viewer: ⋯ menu -->
+    <string name="viewer_stack_photo">Photo %1$d of %2$d in this stack</string>
+    <string name="viewer_stack_make_top">Make Top Photo</string>
+    <string name="viewer_stack_remove">Remove from Stack</string>
+    <string name="viewer_stack_keep_only">Keep Only This Photo</string>
     <string name="viewer_make_album_cover">Make Album Cover</string>
     <string name="viewer_move_to_album">Move to Album…</string>
     <string name="viewer_copy_to_album">Copy to Album…</string>

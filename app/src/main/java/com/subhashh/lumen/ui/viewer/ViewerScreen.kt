@@ -215,6 +215,13 @@ fun ViewerScreen(
      * to the page.
      */
     parked: Boolean = false,
+    /** The stack a photo is in, oldest first; null when it's in none. [onStackPick] shows another of it. */
+    stackOf: (MediaItem) -> List<MediaItem>? = { null },
+    onStackPick: (MediaItem) -> Unit = {},
+    onStackTop: (MediaItem) -> Unit = {},
+    onStackRemove: (MediaItem) -> Unit = {},
+    /** Like [onConfirmDelete], to Recently Deleted, for several. */
+    onConfirmDeleteAll: (items: List<MediaItem>, proceed: () -> Unit) -> Unit = { _, proceed -> proceed() },
     modifier: Modifier = Modifier,
 ) {
     val context = LocalContext.current
@@ -647,8 +654,13 @@ fun ViewerScreen(
         // swipes land on an already-sharp placeholder.
         LaunchedEffect(pager.settledPage, items) {
             val loader = SingletonImageLoader.get(context)
-            for (i in pager.settledPage - 1..pager.settledPage + 1) {
-                val item = items.getOrNull(i) ?: continue
+            // In a stack, the photos either side of this one too: the next taps on its strip.
+            val shown = items.getOrNull(pager.settledPage)
+            val stack = shown?.let(stackOf).orEmpty()
+            val inStack = stack.indexOfFirst { it.id == shown?.id }
+            val near = (pager.settledPage - 1..pager.settledPage + 1).mapNotNull(items::getOrNull) +
+                listOfNotNull(stack.getOrNull(inStack - 1), stack.getOrNull(inStack + 1))
+            for (item in near) {
                 // Their pages decode these under the same key; asking here too would decode them twice.
                 if (item.slowToDecode) continue
                 val key = ImageKeys.screen(item)
@@ -1007,6 +1019,11 @@ fun ViewerScreen(
                             if (player != null) VideoControls(backdrop, player)
                             Spacer(Modifier.height(12.dp))
                         }
+                        val stack = stackOf(current)
+                        if (stack != null) {
+                            StackStrip(stack, current, onPick = onStackPick)
+                            Spacer(Modifier.height(12.dp))
+                        }
                         if (items.size > 1 && !external && filmStrip != FilmStripSize.Off) {
                             FilmStrip(items, pager, filmStrip.heightDp.dp)
                             Spacer(Modifier.height(12.dp))
@@ -1054,6 +1071,18 @@ fun ViewerScreen(
                     onRemind = onRemind,
                     onCopyEdit = onCopyEdit,
                     onPasteEdit = onPasteEdit,
+                    stack = stackOf(current)?.let { stack ->
+                        listOf(
+                            MenuItem(stringResource(R.string.viewer_stack_make_top)) { onStackTop(current) },
+                            MenuItem(stringResource(R.string.viewer_stack_remove)) { onStackRemove(current) },
+                            MenuItem(stringResource(R.string.viewer_stack_keep_only)) {
+                                val others = stack.filter { it.id != current.id }
+                                onConfirmDeleteAll(others) {
+                                    requestLauncher.launch(IntentSenderRequest.Builder(MediaActions.trashRequest(context, others)).build())
+                                }
+                            },
+                        )
+                    },
                 ),
                 origin = if (moreAt != null) TransformOrigin(0f, 0f) else TransformOrigin(1f, 0f),
                 modifier = moreAt?.let { at -> Modifier.placedAt(at, margin = 24) } ?: Modifier
@@ -1181,6 +1210,8 @@ private fun viewerMenu(
     onRemind: ((MediaItem) -> Unit)?,
     onCopyEdit: ((MediaItem) -> Unit)?,
     onPasteEdit: ((MediaItem) -> Unit)?,
+    /** What can be done with the photo's stack; null when it's in none. */
+    stack: List<MenuItem>?,
 ): List<List<MenuItem>> {
     val photo = !item.isVideo
     val editable = photo && com.subhashh.lumen.data.edit.PhotoEditSaver.canEdit(item)
@@ -1192,6 +1223,7 @@ private fun viewerMenu(
                 MenuItem(label) { action(item) },
             )
         },
+        stack,
         listOf(
             MenuItem(context.getString(R.string.viewer_move_to_album)) { onMoveToAlbum(item) },
             MenuItem(context.getString(R.string.viewer_copy_to_album)) { onCopyToAlbum(item) },

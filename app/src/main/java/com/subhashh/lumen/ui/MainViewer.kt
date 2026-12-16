@@ -43,6 +43,8 @@ import kotlinx.coroutines.withContext
 internal fun BoxScope.MainViewer(
     s: MainState,
     library: List<MediaItem>?,
+    libraryItems: List<MediaItem>,
+    stacked: com.subhashh.lumen.data.StackedItems,
     trash: List<MediaItem>,
     allPeople: List<Pair<com.subhashh.lumen.ai.Person, MediaItem>>,
     searchSections: List<SearchSection>?,
@@ -78,7 +80,14 @@ internal fun BoxScope.MainViewer(
     with(s) {
         viewerSource?.let { source -> key(viewerSession) {
             // Another app's photo: its folder comes from all photos, which [library] doesn't follow.
+            val stacks = source == CollectionKeys.Library && slideshowOf == null
             val list = if (CollectionKeys.rollId(source) != null) itemsOf(source)
+            else if (source == CollectionKeys.Library) remember(stacked, libraryItems, stacks, stackShown) {
+                // A page for each stack, with the photo picked from it.
+                if (!stacks) libraryItems
+                else if (stackShown.isEmpty()) stacked.shown
+                else stacked.shown.map { top -> stackShown[top.id]?.let { id -> stacked.stackOf(top.id)?.firstOrNull { it.id == id } } ?: top }
+            }
             else remember(source, library, trash, searchSections, searchSection) { itemsOf(source) }
             val grid = when (source) {
                 CollectionKeys.Library -> libraryGrid
@@ -141,7 +150,8 @@ internal fun BoxScope.MainViewer(
                     }
                     viewerSource = null
                     slideshowOf = null
-                    val item = list.getOrNull(exit.index)
+                    // A stack flies home to its cell, where its top photo is.
+                    val item = (if (stacks) stacked.shown else list).getOrNull(exit.index)
                     val from = exit.photoRect
                     if (item != null && from != null && !reduceMotion) {
                         // Same frame the viewer goes: the photo keeps flying from where it was.
@@ -219,6 +229,19 @@ internal fun BoxScope.MainViewer(
                         toast(context.getString(R.string.main_removed_from, person.name ?: context.getString(R.string.main_this_person)))
                     }
                 },
+                stackOf = { if (stacks) stacked.stackOf(it.id) else null },
+                onStackPick = { stackShown = stackShown + (stacked.top(it.id) to it.id) },
+                onStackTop = { item ->
+                    val others = stacked.stackOf(item.id).orEmpty().mapTo(HashSet()) { it.id } - item.id
+                    stackTops = stackTops - others + item.id
+                    stackChoices.tops = stackTops
+                    toast(context.getString(R.string.main_stack_top_updated))
+                },
+                onStackRemove = { item ->
+                    stackApart = stackApart + item.id
+                    stackChoices.apart = stackApart
+                },
+                onConfirmDeleteAll = { items, proceed -> confirmDelete(items, false, proceed) },
                 onHide = { hide(listOf(it)) },
                 onHideFolder = { hideFolders(listOf(it)) },
                 slideshowOf = slideshowOf,

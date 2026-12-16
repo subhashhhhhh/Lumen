@@ -139,14 +139,16 @@ fun LibraryScreen(
     sideWidth: Dp = 0.dp,
     /** This grid answers a keyboard's arrows, Enter, Shift and Ctrl+A (see [gridKeys]). */
     keyboard: Boolean = false,
+    /** How many photos are under a cell, when it's a stack; else 0. */
+    stackSize: (id: Long) -> Int = { 0 },
 ) {
     if (side == null) {
-        LibraryContent(title, items, gridState, contentPadding, transition, onOpen, selection, onSelectionChange, modifier, titleTopPadding, showHeader, gridStyle, emptyText, columns, onColumnsChange, startAtEnd, showMonth, scrollLabel, sections, curvedEdge, hero, heroHeight, topContent, 0.dp, keyboard)
+        LibraryContent(title, items, gridState, contentPadding, transition, onOpen, selection, onSelectionChange, modifier, titleTopPadding, showHeader, gridStyle, emptyText, columns, onColumnsChange, startAtEnd, showMonth, scrollLabel, sections, curvedEdge, hero, heroHeight, topContent, 0.dp, keyboard, stackSize)
         return
     }
     Row(modifier.fillMaxSize()) {
         side(Modifier.width(sideWidth).fillMaxHeight())
-        LibraryContent(title, items, gridState, contentPadding, transition, onOpen, selection, onSelectionChange, Modifier.weight(1f), titleTopPadding, showHeader, gridStyle, emptyText, columns, onColumnsChange, startAtEnd, showMonth, scrollLabel, sections, curvedEdge, null, 0.dp, topContent, sideWidth, keyboard)
+        LibraryContent(title, items, gridState, contentPadding, transition, onOpen, selection, onSelectionChange, Modifier.weight(1f), titleTopPadding, showHeader, gridStyle, emptyText, columns, onColumnsChange, startAtEnd, showMonth, scrollLabel, sections, curvedEdge, null, 0.dp, topContent, sideWidth, keyboard, stackSize)
     }
 }
 
@@ -178,6 +180,7 @@ private fun LibraryContent(
     /** Width taken beside the grid by a side column. */
     besides: Dp,
     keyboard: Boolean,
+    stackSize: (id: Long) -> Int,
 ) {
     val context = LocalContext.current
     val haptics = LocalHapticFeedback.current
@@ -312,6 +315,7 @@ private fun LibraryContent(
                     fit = flow == null && gridStyle == GridStyle.AspectRatio,
                     square = mosaic == null && flow == null,
                     showDuration = columns <= 5,
+                    stack = stackSize(item.id),
                     selected = selection?.let { item.id in it },
                     onClick = click@{
                         if (longPressActive[0]) return@click
@@ -434,6 +438,8 @@ internal fun Thumbnail(
     selected: Boolean?,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
+    /** Photos under this one, when it's a stack; else 0. */
+    stack: Int = 0,
 ) {
     val context = LocalContext.current
     // Selected cells shrink a little inside their slot, like iOS.
@@ -546,6 +552,18 @@ internal fun Thumbnail(
                     modifier = Modifier
                         .align(if (badgeAside) Alignment.BottomStart else Alignment.BottomEnd)
                         .padding(4.dp),
+                )
+            }
+            if (stack > 1 && showDuration) {
+                Icon(
+                    LumenIcons.Stack,
+                    contentDescription = stringResource(R.string.main_stack_of, stack),
+                    tint = Color.White,
+                    modifier = Modifier
+                        .align(Alignment.TopEnd)
+                        .padding(5.dp)
+                        .size(16.dp)
+                        .shadow(3.dp, CircleShape, clip = false),
                 )
             }
             if (item.isFavorite && showDuration && !badgeAside) {

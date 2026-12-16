@@ -100,6 +100,14 @@ internal class MainState(
     var sort by mutableStateOf(prefs.librarySort)
     var sortDescending by mutableStateOf(prefs.sortDescending)
 
+    /** Settings → Library → Stack Similar Photos, and the user's own say in what's stacked. */
+    var stackPhotos by mutableStateOf(prefs.stackPhotos)
+    val stackChoices = com.subhashh.lumen.data.PhotoStacks(appContext)
+    var stackTops by mutableStateOf(stackChoices.tops)
+    var stackApart by mutableStateOf(stackChoices.apart)
+    /** In the viewer: which photo of a stack is on screen, by the stack's top. */
+    var stackShown by mutableStateOf<Map<Long, Long>>(emptyMap())
+
     private val settingsScrolls = HashMap<String, androidx.compose.foundation.ScrollState>()
 
     /** Where each open Settings page is scrolled to, so going back to one finds it as it was. */

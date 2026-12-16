@@ -95,7 +95,7 @@ internal fun BoxScope.MainPages(
     hiddenFolderList: List<HiddenFolder>?,
     utilities: List<MediaCollection>,
     folders: List<MediaCollection>,
-    libraryItems: List<MediaItem>,
+    stacked: com.subhashh.lumen.data.StackedItems,
     librarySections: GridSections,
     openItems: List<MediaItem>?,
     collectionSections: GridSections?,
@@ -343,8 +343,9 @@ internal fun BoxScope.MainPages(
                         selection = if (pick?.multiple == true) picked.keys else selection,
                         onSelectionChange = {
                             when {
-                                pick?.multiple == true -> setPicked(it, libraryItems)
-                                pick == null -> selection = it
+                                pick?.multiple == true -> setPicked(it, stacked.shown)
+                                // A stack is chosen whole.
+                                pick == null -> selection = it?.let(stacked::expand)
                             }
                         },
                         gridStyle = gridStyle,
@@ -358,7 +359,8 @@ internal fun BoxScope.MainPages(
                         scrollLabel = scrollLabel,
                         sections = librarySections,
                         curvedEdge = curvedEdge,
-                        items = libraryItems,
+                        items = stacked.shown,
+                        stackSize = stacked::size,
                         gridState = libraryGrid,
                         contentPadding = gridPadding,
                         transition = transition,

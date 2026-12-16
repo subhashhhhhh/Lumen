@@ -119,6 +119,7 @@ private val Entries = listOf(
     SettingEntry("app-icon", R.string.settings_app_icon, SettingsCategory.Appearance, R.string.settings_kw_app_icon),
     SettingEntry("reduce-blur", R.string.settings_reduce_blur, SettingsCategory.Appearance, R.string.settings_kw_reduce_blur),
     SettingEntry("date-headers", R.string.settings_date_headers, SettingsCategory.Library, R.string.settings_kw_date_headers),
+    SettingEntry("stacks", R.string.settings_stacks, SettingsCategory.Library, R.string.settings_kw_stacks),
     SettingEntry("excluded", R.string.settings_excluded_folders, SettingsCategory.Library, R.string.settings_kw_excluded),
     SettingEntry("storage", R.string.settings_category_storage, SettingsCategory.Storage, R.string.settings_kw_storage),
     SettingEntry("curved-edge", R.string.settings_curved_edge, SettingsCategory.Library, R.string.settings_kw_curved_edge),
@@ -597,6 +598,7 @@ private fun ColumnScope.AppearancePage(highlight: String?) {
 private fun ColumnScope.LibraryPage(prefs: LumenPrefs, highlight: String?, excludedCount: Int, onOpenExcluded: () -> Unit) {
     var sections by remember { mutableStateOf(prefs.sectionMode) }
     var curvedEdge by remember { mutableStateOf(prefs.curvedEdge) }
+    var stacks by remember { mutableStateOf(prefs.stackPhotos) }
     Group(stringResource(R.string.settings_group_grid), footer = stringResource(R.string.settings_grid_footer)) {
         Anchor("date-headers", highlight) {
             PickerRow(
@@ -609,6 +611,23 @@ private fun ColumnScope.LibraryPage(prefs: LumenPrefs, highlight: String?, exclu
                 },
                 icon = LumenIcons.Library,
                 iconColor = Blue,
+            )
+        }
+        Divider()
+        Anchor("stacks", highlight) {
+            val context = LocalContext.current
+            val searchable = remember { com.subhashh.lumen.ai.ModelDownloads.installed(context) != null }
+            ToggleRow(
+                title = stringResource(R.string.settings_stacks),
+                // It goes by Smart Search's index: says so when there isn't one.
+                subtitle = if (searchable) null else stringResource(R.string.settings_stacks_needs_search),
+                checked = stacks,
+                onCheckedChange = {
+                    stacks = it
+                    prefs.stackPhotos = it
+                },
+                icon = LumenIcons.Stack,
+                iconColor = Purple,
             )
         }
         Divider()

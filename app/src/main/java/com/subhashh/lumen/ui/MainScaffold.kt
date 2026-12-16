@@ -282,6 +282,14 @@ private fun MainState.Scaffold(
             .let { all -> if (filter == LibraryFilter.All) all else all.filter(filter::matches) }
             .let { sort.apply(it, sortDescending) }
     }
+    // The Library by date shows takes of the same shot as one photo. Picking for another app, every photo counts.
+    val stackGroups by viewModel.stacks.collectAsState()
+    val stacking = stackPhotos && pick == null
+    LaunchedEffect(stacking) { if (stacking) viewModel.watchStacks() }
+    val stacked = remember(libraryItems, stackGroups, stacking, sort, stackTops, stackApart) {
+        if (stacking && sort == LibrarySort.Date) com.subhashh.lumen.data.StackedItems.of(libraryItems, stackGroups, stackTops, stackApart)
+        else com.subhashh.lumen.data.StackedItems.none(libraryItems)
+    }
     val search = searchResults(library, folders, people, allPeople)
     val searchSections = search.searchSections
     val smartPending = search.smartPending
@@ -328,13 +336,14 @@ private fun MainState.Scaffold(
     LaunchedEffect(settingsPage) {
         sectionMode = prefs.sectionMode
         curvedEdge = prefs.curvedEdge
+        stackPhotos = prefs.stackPhotos
     }
     val gridSectionMode = if (sort == LibrarySort.Date) sectionMode else SectionMode.None
     // A wide window's grids flow (days side by side, GridSections.flowed), at the columns its
     // grid shows: the album's or person's column beside it taken off when it has one.
     val libraryFlow = if (wideWindow) com.subhashh.lumen.ui.components.scaledColumns(gridColumns) else 0
-    val librarySections = remember(libraryItems, gridSectionMode, libraryFlow) {
-        GridSections.of(context, libraryItems, gridSectionMode).let { if (libraryFlow > 0) it.flowed(libraryFlow) else it }
+    val librarySections = remember(stacked, gridSectionMode, libraryFlow) {
+        GridSections.of(context, stacked.shown, gridSectionMode).let { if (libraryFlow > 0) it.flowed(libraryFlow) else it }
     }
     /** The open album's photos and their headers, shared by its grid and the viewer's close flight. */
     val openItems = remember(documentItems, openCollection, library, trash, hidden, hiddenUnlocked, sort, sortDescending, allPeople, personFilter, personSort, personSortDescending) {
@@ -428,8 +437,8 @@ private fun MainState.Scaffold(
             }
         }
     }
-    val months = remember(libraryItems) { periods(context, libraryItems, byYear = false) }
-    val years = remember(libraryItems) { periods(context, libraryItems, byYear = true) }
+    val months = remember(stacked) { periods(context, stacked.shown, byYear = false) }
+    val years = remember(stacked) { periods(context, stacked.shown, byYear = true) }
     // A new filter starts at its newest item, like opening the Library.
     // Also out of onboarding: the newest photos are the ones it showed, so they're on screen.
     LaunchedEffect(filter, sort, sortDescending, entrance) {
@@ -661,7 +670,9 @@ private fun MainState.Scaffold(
             return@open
         }
         if (transition.item != null) return@open
-        val item = itemsOf(key).getOrNull(index) ?: return@open
+        // A slideshow of chosen photos goes through all of them; else a stack is one page, as it's one cell.
+        val item = (if (key == CollectionKeys.Library && slideshowOf == null) stacked.shown else itemsOf(key)).getOrNull(index) ?: return@open
+        stackShown = emptyMap()
         if (viewerReturn != null) {
             viewerReturn = null
             viewerSource = null
@@ -686,8 +697,12 @@ private fun MainState.Scaffold(
 
     // A photo reminder's notification was tapped: open its photo once the library is in.
     OpenFromReminder(ready = library != null) { id ->
-        val index = itemsOf(CollectionKeys.Library).indexOfFirst { it.id == id }
-        if (index >= 0) openViewer(CollectionKeys.Library, index)
+        val top = stacked.top(id)
+        val index = stacked.shown.indexOfFirst { it.id == top }
+        if (index >= 0) {
+            openViewer(CollectionKeys.Library, index)
+            if (top != id) stackShown = mapOf(top to id)
+        }
         index >= 0
     }
 
@@ -742,7 +757,7 @@ private fun MainState.Scaffold(
                     }
                 },
             ) {
-            if (!alone) MainPages(this@Scaffold, pick, library, allItems, excluded, hidden, hiddenAll, hiddenFolderList, utilities, folders, libraryItems, librarySections, openItems, collectionSections, months, years, selectedItems, searchSections, searchAlbums, personMatches, unnamedSubject, smartPending, smartSuggestions, searchSuggestions, chronological, scrollLabel, statusTop, navBottom, gridPadding, heroHeight, libraryGrid, collectionGrid, hiddenGrid, searchGrid, monthsList, yearsList, zoomBarScroll, transition, coverTransition, activity, exportLauncher, favoritesLauncher, importLauncher, itemsOf, personOf, heroWithLabel, setPicked, onGridColumns, onAlbumColumns, rememberSearch, toast, needsAllFiles, openHidden, openViewer, collectionsPage, peoplePage, people, previousNav, navTrail, coverOpen && !searching && settingsPage == null, backGesture, documentsPage)
+            if (!alone) MainPages(this@Scaffold, pick, library, allItems, excluded, hidden, hiddenAll, hiddenFolderList, utilities, folders, stacked, librarySections, openItems, collectionSections, months, years, selectedItems, searchSections, searchAlbums, personMatches, unnamedSubject, smartPending, smartSuggestions, searchSuggestions, chronological, scrollLabel, statusTop, navBottom, gridPadding, heroHeight, libraryGrid, collectionGrid, hiddenGrid, searchGrid, monthsList, yearsList, zoomBarScroll, transition, coverTransition, activity, exportLauncher, favoritesLauncher, importLauncher, itemsOf, personOf, heroWithLabel, setPicked, onGridColumns, onAlbumColumns, rememberSearch, toast, needsAllFiles, openHidden, openViewer, collectionsPage, peoplePage, people, previousNav, navTrail, coverOpen && !searching && settingsPage == null, backGesture, documentsPage)
             }
             if (!coverTransition.overViewer) CoverTransitionOverlay(coverTransition)
         }
@@ -857,7 +872,7 @@ private fun MainState.Scaffold(
 
         MainSelectionBars(this@Scaffold, backdrop, navBottom, viewerOpen, selecting, selectionScope, selectableKey, selectableItems, selectedItems, folders, hidden, selectionLauncher, personOf, toast, endSelection, updateAlbums, openViewer, rotate, excludeFolders, excludeFromHidden, hide, hideFolders, unhide, shareHidden, deleteHidden, confirmDelete)
 
-        MainViewer(this@Scaffold, library, trash, allPeople, searchSections, searchAlbums, personMatches, unnamedSubject, smartPending, librarySections, collectionSections, libraryGrid, searchGrid, collectionGrid, transition, coverTransition, reduceMotion, itemsOf, personOf, heroWithLabel, heroRect, toast, updateAlbums, rotate, excludeFolders, hide, hideFolders, unhide, shareHidden, deleteHidden, confirmDelete, onLeave.takeIf { opened != null })
+        MainViewer(this@Scaffold, library, libraryItems, stacked, trash, allPeople, searchSections, searchAlbums, personMatches, unnamedSubject, smartPending, librarySections, collectionSections, libraryGrid, searchGrid, collectionGrid, transition, coverTransition, reduceMotion, itemsOf, personOf, heroWithLabel, heroRect, toast, updateAlbums, rotate, excludeFolders, hide, hideFolders, unhide, shareHidden, deleteHidden, confirmDelete, onLeave.takeIf { opened != null })
 
         MainDialogs(this@Scaffold, pick, library, folders, allPeople, coverTransition, viewerOpen, selecting, activity, toast, endSelection, finish, withWriteAccess, toAlbum, updateAlbums, regroup, resetLock, runEncryption, showHidden)
 
