@@ -482,7 +482,14 @@ internal fun Thumbnail(
                     }
                 }
                 // Letterboxed cells stay clear around the photo; square crops get a loading tint.
-                .then(if (fit) Modifier else Modifier.background(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.08f))),
+                .then(
+                    when {
+                        // See-through pictures: the theme's background, as in the viewer.
+                        com.subhashh.lumen.data.SeeThrough.possible(item) -> Modifier.background(MaterialTheme.colorScheme.background)
+                        fit -> Modifier
+                        else -> Modifier.background(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.08f))
+                    },
+                ),
         ) {
             AsyncImage(
                 model = remember(item.version, bucket) {

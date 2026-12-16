@@ -16,6 +16,7 @@ import coil3.svg.SvgDecoder
 import coil3.video.VideoFrameDecoder
 import com.subhashh.lumen.data.GridThumbnailFetcher
 import com.subhashh.lumen.data.MediaThumbnailFetcher
+import com.subhashh.lumen.data.RawStillDecoder
 import com.subhashh.lumen.ui.AppLock
 import androidx.work.WorkManager
 import com.subhashh.lumen.ai.LumenAi
@@ -74,6 +75,8 @@ class LumenApplication : Application(), SingletonImageLoader.Factory {
                 // JPEG XL: Android has no decoder for it. Picks its files by their first bytes, so
                 // it works whatever type the phone gave them. Animated ones show their first frame.
                 add(JxlDecoder.Factory())
+                // Camera RAW: Android's decoder leaves portraits on their side.
+                add(RawStillDecoder.Factory())
                 add(SvgDecoder.Factory())
                 // Animated GIF, WebP, AVIF and HEIF play in the viewer. Grid cells stay still:
                 // they come from GridThumbnail's cached stills, not through this decoder.

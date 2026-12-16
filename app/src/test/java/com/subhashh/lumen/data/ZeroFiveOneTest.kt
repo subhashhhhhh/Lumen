@@ -29,53 +29,27 @@ class ZeroFiveOneTest {
     private val context: Context = RuntimeEnvironment.getApplication()
     private val raw = context.getSharedPreferences("lumen", Context.MODE_PRIVATE)
 
-    // --- Checkerboard (#27) ---
+    // --- See-through pictures (#27) ---
 
     @Test
-    fun onlyPicturesThatCanBeSeeThroughGetSquares() {
-        assertTrue(Checkerboard.mayBeTransparent(media(1, name = "sig.png", mimeType = "image/png", relativePath = "Download/")))
-        assertTrue(Checkerboard.mayBeTransparent(media(2, name = "s.webp", mimeType = "image/webp")))
-        assertFalse(Checkerboard.mayBeTransparent(media(3, name = "a.jpg", mimeType = "image/jpeg")))
-        assertFalse(Checkerboard.mayBeTransparent(media(4, name = "v.mp4")))
+    fun onlyPicturesThatCanBeSeeThroughCount() {
+        assertTrue(SeeThrough.possible(media(1, name = "sig.png", mimeType = "image/png", relativePath = "Download/")))
+        assertTrue(SeeThrough.possible(media(2, name = "s.webp", mimeType = "image/webp")))
+        assertFalse(SeeThrough.possible(media(3, name = "a.jpg", mimeType = "image/jpeg")))
+        assertFalse(SeeThrough.possible(media(4, name = "v.mp4")))
         // Screenshots are PNGs that are never see-through.
-        assertFalse(Checkerboard.mayBeTransparent(media(5, name = "Screenshot_1.png", mimeType = "image/png", relativePath = "Pictures/Screenshots/")))
+        assertFalse(SeeThrough.possible(media(5, name = "Screenshot_1.png", mimeType = "image/png", relativePath = "Pictures/Screenshots/")))
+        // Camera photos: checking each would decode the whole photo for its grid cell.
+        assertFalse(SeeThrough.possible(media(6, name = "IMG_1.heic", mimeType = "image/heic")))
     }
 
     @Test
-    fun anOpaquePictureIsLeftAlone() {
-        val opaque = Bitmap.createBitmap(40, 30, Bitmap.Config.ARGB_8888).apply { eraseColor(Color.RED) }
-        assertTrue(opaque.hasAlpha())
-        assertSame(opaque, Checkerboard.under(opaque))
-    }
-
-    @Test
-    fun seeThroughPartsShowSquaresAndTheRestShowsThePicture() {
-        // A black mark on a clear background: the signature of #27.
-        val sig = Bitmap.createBitmap(120, 60, Bitmap.Config.ARGB_8888).apply {
-            eraseColor(Color.TRANSPARENT)
-            for (x in 50 until 70) for (y in 20 until 40) setPixel(x, y, Color.BLACK)
-        }
-        val out = Checkerboard.under(sig)
-        assertNotSame(sig, out)
-        assertEquals(120, out.width)
-        assertEquals(60, out.height)
-        assertEquals(Color.BLACK, out.getPixel(60, 30))
-        // 12 squares across the shorter side: squares of 5 px, alternating.
-        assertEquals(Checkerboard.Dark, out.getPixel(1, 1))
-        assertEquals(Checkerboard.Light, out.getPixel(6, 1))
-        assertEquals(Checkerboard.Light, out.getPixel(1, 6))
-        assertEquals(Checkerboard.Dark, out.getPixel(6, 6))
-        // Nothing see-through is left: a JPEG thumbnail of it can't turn black.
-        for (x in 0 until out.width step 7) for (y in 0 until out.height step 7) assertEquals(0xFF, Color.alpha(out.getPixel(x, y)))
-    }
-
-    @Test
-    fun aTinyPictureStillGetsSquaresItCanShow() {
-        val small = Bitmap.createBitmap(12, 12, Bitmap.Config.ARGB_8888).apply { eraseColor(Color.TRANSPARENT) }
-        val out = Checkerboard.under(small)
-        // Squares of at least 4 px, so both colours show.
-        assertEquals(Checkerboard.Dark, out.getPixel(0, 0))
-        assertEquals(Checkerboard.Light, out.getPixel(5, 0))
+    fun onlyRealSeeThroughPixelsKeepTransparency() {
+        val bitmap = Bitmap.createBitmap(40, 30, Bitmap.Config.ARGB_8888).apply { eraseColor(Color.RED) }
+        assertTrue(bitmap.hasAlpha())
+        assertFalse(SeeThrough.any(bitmap))
+        bitmap.setPixel(39, 29, Color.TRANSPARENT)
+        assertTrue(SeeThrough.any(bitmap))
     }
 
     // --- All Metadata editing (#9) ---

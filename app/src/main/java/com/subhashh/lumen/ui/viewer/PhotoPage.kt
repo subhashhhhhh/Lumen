@@ -4,6 +4,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
@@ -16,14 +17,16 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.unit.IntSize
-import androidx.compose.ui.unit.dp
-import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
 import coil3.request.ImageRequest
 import com.subhashh.lumen.data.MediaItem
+import com.subhashh.lumen.data.SeeThrough
+import com.subhashh.lumen.data.isHeic
+import com.subhashh.lumen.ui.images.ImageKeys
+import com.subhashh.lumen.ui.images.slowToDecode
 import com.subhashh.lumen.ui.images.versioned
 import com.subhashh.lumen.ui.images.version
 import coil3.SingletonImageLoader
@@ -91,13 +94,13 @@ fun PhotoPage(
             }
         }
         .pointerHoverIcon(if (overText) androidx.compose.ui.input.pointer.PointerIcon.Text else androidx.compose.ui.input.pointer.PointerIcon.Default)) {
-    // Squares behind see-through parts (#27), fixed to the screen while the picture moves over
-    // them. An opaque picture covers them completely.
-    if (com.subhashh.lumen.data.Checkerboard.mayBeTransparent(item)) {
-        val squares = rememberCheckerboardBrush()
+    // See-through parts show the theme's background, also while the controls are hidden and the
+    // screen around the picture is black.
+    if (SeeThrough.possible(item) || item.isHeic) {
+        val behind = MaterialTheme.colorScheme.background
         androidx.compose.foundation.Canvas(Modifier.fillMaxSize()) {
             val bounds = state.zoomableState.transformedContentBounds
-            if (bounds.width > 0f && bounds.height > 0f) drawRect(squares, topLeft = bounds.topLeft, size = bounds.size)
+            if (bounds.width > 0f && bounds.height > 0f) drawRect(behind, topLeft = bounds.topLeft, size = bounds.size)
         }
     }
     ZoomableAsyncImage(
@@ -105,6 +108,8 @@ fun PhotoPage(
             ImageRequest.Builder(context)
                 .data(item.uri)
                 .versioned(item)
+                // One decode for the open flight, this page and the close flight.
+                .apply { if (item.slowToDecode) memoryCacheKey(ImageKeys.screen(item)) }
                 // Sharp from the first frame when the open transition already decoded it at
                 // screen size; neighbors not decoded yet start from the grid thumbnail.
                 .placeholderMemoryCacheKey(bestPlaceholderKey(SingletonImageLoader.get(context), item))
@@ -144,28 +149,5 @@ fun PhotoPage(
     if (outline != null && (state.zoomableState.zoomFraction ?: 0f) <= 0.01f) {
         OutlineSweep(outline, state.zoomableState.transformedContentBounds)
     }
-    }
-}
-
-/** Two by two squares, repeated across whatever it fills. */
-@Composable
-private fun rememberCheckerboardBrush(): androidx.compose.ui.graphics.Brush {
-    val density = androidx.compose.ui.platform.LocalDensity.current
-    return remember(density) {
-        val cell = with(density) { 12.dp.roundToPx() }.coerceAtLeast(4)
-        val tile = android.graphics.Bitmap.createBitmap(cell * 2, cell * 2, android.graphics.Bitmap.Config.ARGB_8888).apply {
-            eraseColor(com.subhashh.lumen.data.Checkerboard.Light)
-            val canvas = android.graphics.Canvas(this)
-            val paint = android.graphics.Paint().apply { color = com.subhashh.lumen.data.Checkerboard.Dark }
-            canvas.drawRect(0f, 0f, cell.toFloat(), cell.toFloat(), paint)
-            canvas.drawRect(cell.toFloat(), cell.toFloat(), cell * 2f, cell * 2f, paint)
-        }
-        androidx.compose.ui.graphics.ShaderBrush(
-            androidx.compose.ui.graphics.ImageShader(
-                tile.asImageBitmap(),
-                androidx.compose.ui.graphics.TileMode.Repeated,
-                androidx.compose.ui.graphics.TileMode.Repeated,
-            ),
-        )
     }
 }
