@@ -45,7 +45,7 @@
     <string name="main_search_show_less">Mostrar Menos</string>
     <string name="main_search_see_all">Mostrar tudo</string>
     <string name="main_search_order_best">Melhor Resultado</string>
-    <string name="main_search_no_results_hint">Tente descrever a foto, como \"gato em cima do sofa\" (com Busca Inteligente nas confiigurações), ou um nome de arquivo, uma pasta, um mês ou ano</string>
+    <string name="main_search_no_results_hint">Tente descrever o que há na foto, como \"gato em cima do sofa\" (com Busca Inteligente nas configurações), ou um nome de arquivo, uma pasta, um mês ou ano.</string>
     <string name="main_search_recent">Recentes</string>
     <string name="main_search_clear">Limpar</string>
     <string name="main_search_from_your_photos">Da suas fotos</string>
@@ -72,4 +72,81 @@
     <string name="main_delete_forever">Apagar para sempre</string>
     <string name="main_selected">Selecionado</string>
     <string name="main_new_album_ellipsis">Novo Álbum…</string>
+    <string name="main_album_name_hint">Nome do álbum</string>
+    <string name="main_create">Criar</string>
+    <string name="main_hidden_set_up">Configurar</string>
+    <string name="main_list_separator">", "</string>
+    <string name="main_library">Biblioteca</string>
+    <string name="main_collections">Coleções</string>
+    <string name="main_tabs">Abas</string>
+    <string name="main_zoom_years">Anos</string>
+    <string name="main_zoom_months">Meses</string>
+    <plurals name="main_item_count">
+        <item quantity="one">Item</item>
+        <item quantity="many">Itens</item>
+        <item quantity="other">Itens</item>
+    </plurals>
+    <string name="main_section_none">Nenhum</string>
+    <string name="main_section_months">Meses</string>
+    <string name="main_section_days">Dias</string>
+    <string name="main_today">Hoje</string>
+    <string name="main_yesterday">Ontem</string>
+    <string name="main_no_photos_or_videos">Nenhuma foto ou vídeo</string>
+    <string name="main_badge_raw">RAW</string>
+    <string name="main_badge_gif">GIF</string>
+    <string name="main_view_filter">Filtro</string>
+    <string name="main_view_sort">Organizar</string>
+    <string name="main_view_grid">Grade</string>
+    <string name="main_view_square">Quadrada</string>
+    <string name="main_unlock_lumen">Desbloquear o Lumen</string>
+    <string name="main_pick_choose_photos">Escolher fotos</string>
+    <string name="main_pick_choose_a_photo">Escolha uma foto</string>
+    <string name="main_pick_choose_videos">Escolher vídeos</string>
+    <string name="main_pick_choose_a_video">Escolha um vídeo</string>
+    <string name="main_pick_choose_items">Escolher itens</string>
+    <string name="main_pick_choose_an_item">Escola um item</string>
+    <plurals name="main_favorites_import_none">
+        <item quantity="one">Nenhum dos seus %1$d favoritos está neste telefone</item>
+        <item quantity="many">Nenhum dos seus %1$d favoritos está neste telefone</item>
+        <item quantity="other">Nenhum de seus %1$d favoritos está neste telefone</item>
+    </plurals>
+    <plurals name="main_favorites_import_already">
+        <item quantity="one">Todos os %1$d já são favoritos</item>
+        <item quantity="many">Todos os %1$d já são favoritos</item>
+        <item quantity="other">Todos esses %1$d já são favoritos</item>
+    </plurals>
+    <string name="main_favorites_import_found">Encontrados %1$d de %2$d; marcando %3$d como favoritos</string>
+    <string name="main_settings_exported">Configurações exportadas</string>
+    <string name="main_backup_save_failed">Não foi possível salvar o backup</string>
+    <string name="main_backup_bad_file">Esse não é um arquivo de backup do Lumen</string>
+    <string name="main_settings_restored">Configurações restauradas</string>
+    <string name="main_all_files_title">Essa função precisa da permissão \"Acesso a todos os arquivos\"</string>
+    <string name="main_all_files_message">O índice de mídia do Android ignora fotos ocultas propositalmente, então o Lumen precisa acessar o armazenamento diretamente para ocultá-las e exibi-las. Nada sai do seu telefone.</string>
+    <string name="main_open_settings">Abrir Configurações</string>
+    <string name="main_reset_lock_message">Seu telefone não possui bloqueio de tela, então qualquer pessoa que o estiver segurando poderá fazer isso. As fotos ocultas permanecerão ocultas; você definirá um novo bloqueio em seguida.</string>
+    <string name="main_reset">Redefinir</string>
+    <string name="main_utilities">Utilitários</string>
+    <string name="main_encrypt_hidden_on">“Criptografar arquivos ocultos” está ligado</string>
+    <plurals name="main_encrypted_items">
+        <item quantity="one">Criptografado %1$d item oculto</item>
+        <item quantity="many">Criptografados %1$d itens ocultos</item>
+        <item quantity="other">Criptografados %1$d itens ocultos</item>
+    </plurals>
+    <plurals name="main_decrypted_items">
+        <item quantity="one">Descriptografou %1$d item; ele está oculto da forma convencional novamente</item>
+        <item quantity="many">Descriptografou %1$d itens; eles estão ocultos da forma convencional novamente</item>
+        <item quantity="other">Descriptografou %1$d itens; eles estão ocultos da forma convencional novamente</item>
+    </plurals>
+    <string name="main_delete_this_item">Excluir esse item?</string>
+    <plurals name="main_delete_items_title">
+        <item quantity="one">Excluir %1$d item?</item>
+        <item quantity="many">Excluir %1$d itens?</item>
+        <item quantity="other">Excluir %1$d itens?</item>
+    </plurals>
+    <string name="main_delete_hidden_message">Os itens ocultos não podem ser movidos para a pasta \"Excluídos Recentemente\", portanto, essa alteração é permanente.</string>
+    <string name="main_deleted">Excluído</string>
+    <string name="main_delete_failed">Não foi possível excluir %1$d de %2$d</string>
+    <string name="main_metadata_changed">Alterado %1$s</string>
+    <string name="main_metadata_removed">Removido %1$s</string>
+    <string name="main_metadata_failed">Não foi possível alterar %1$s</string>
 </resources>
