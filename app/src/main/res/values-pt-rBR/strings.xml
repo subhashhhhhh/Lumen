@@ -54,17 +54,11 @@
     <string name="main_merge_with_name">Mesclar com %1$s?</string>
     <string name="main_merge_proposal_message">Você ja tem alguém nomeado %1$s. se é a mesma pessoa, mescle %2$s para ver como uma pessoa só.</string>
     <plurals name="main_merge_photo_count">
-        <item quantity="one">%1$,d foto</item>
-        <item quantity="many">%1$,d fotos</item>
-        <item quantity="other">%1$,d fotos</item>
-    </plurals>
+        </plurals>
     <string name="main_merge">Mesclar</string>
     <string name="main_keep_separate">Manter Separado</string>
     <plurals name="main_person_photo_count">
-        <item quantity="one">%1$,d foto</item>
-        <item quantity="many">%1$,d fotos</item>
-        <item quantity="other">%1$,d fotos</item>
-    </plurals>
+        </plurals>
     <string name="main_deselect_all">Desselecionar tudo</string>
     <string name="main_cancel_selection">Cancelar seleção</string>
     <string name="main_delete_permanently">Apagar permanentemente</string>
@@ -82,9 +76,9 @@
     <string name="main_zoom_years">Anos</string>
     <string name="main_zoom_months">Meses</string>
     <plurals name="main_item_count">
-        <item quantity="one">Item</item>
-        <item quantity="many">Itens</item>
-        <item quantity="other">Itens</item>
+        <item quantity="one">%1$d item</item>
+        <item quantity="many">%1$d itens</item>
+        <item quantity="other">%1$d itens</item>
     </plurals>
     <string name="main_section_none">Nenhum</string>
     <string name="main_section_months">Meses</string>
@@ -149,4 +143,100 @@
     <string name="main_metadata_changed">Alterado %1$s</string>
     <string name="main_metadata_removed">Removido %1$s</string>
     <string name="main_metadata_failed">Não foi possível alterar %1$s</string>
+    <string name="main_hidden_locked">Bloqueado</string>
+    <string name="main_album_empty">Vazio</string>
+    <string name="main_pinned">Fixado</string>
+    <plurals name="main_hero_photos">
+        </plurals>
+    <plurals name="main_hero_videos">
+        </plurals>
+    <string name="main_view_aspect_ratio">Proporção de aspecto</string>
+    <string name="main_view_mosaic">Mosaico</string>
+    <string name="main_favorites_import_bad_file">Esse não é um arquivo de favoritos do Fossify ou do Aves</string>
+    <string name="keys_fewer_columns">­Menos colunas</string>
+    <string name="main_zoom_all">Todos</string>
+    <string name="main_reset_lock_title">Redefinir bloqueio oculto?</string>
+    <string name="main_unhidden">Visível</string>
+    <string name="main_unhide_failed_count">Não foi possível exibir %1$d novamente</string>
+    <string name="main_unhide_failed">Não foi possível exibir</string>
+    <string name="main_unhide_dot_folder">“%1$s” está oculto devido ao ponto no início de seu nome; renomeie essa pasta em um gerenciador de arquivos para torná-la visível</string>
+    <string name="main_unhide_folder_title">Mostrar “%1$s”?</string>
+    <plurals name="main_unhide_folders_title">
+        <item quantity="one">Mostrar %1$d pasta?</item>
+        <item quantity="many">Mostrar %1$d pastas?</item>
+        <item quantity="other">Mostrar %1$d pastas?</item>
+    </plurals>
+    <plurals name="main_unhide_folders_message">
+        <item quantity="one">Estes estão ocultos na forma de pastas completa; portanto, todos os %1$d itens contidos nelas reaparecem na biblioteca do Lumen e em outros aplicativos de galeria.</item>
+        <item quantity="many">Estes estão ocultos na forma de pastas completas; portanto, todos os %1$d itens contidos nelas reaparecem na biblioteca do Lumen e em outros aplicativos de galeria.</item>
+        <item quantity="other">Estes estão ocultos na forma de pastas completas; portanto, todos os %1$d itens contidos nelas reaparecem na biblioteca do Lumen e em outros aplicativos de galeria.</item>
+    </plurals>
+    <string name="main_hidden_encrypted_find">Oculto e criptografado. Encontre-o em Coleções → Ocultos</string>
+    <string name="main_hidden_find">Oculto. Encontre em Coleções → Oculto</string>
+    <string name="main_hidden_and_encrypted">Oculto e criptografado</string>
+    <string name="main_hid_n_of">Ocultou %1$d de %2$d</string>
+    <string name="main_hide_some_folders_failed">Não foi possível ocultar algumas pastas</string>
+    <string name="main_hide_folder_title">Ocultar “%1$s”?</string>
+    <plurals name="main_hide_folders_title">
+        <item quantity="one">Ocultar pasta %1$d?</item>
+        <item quantity="many">Ocultar pastas %1$d?</item>
+        <item quantity="other">Ocultar pastas %1$d?</item>
+    </plurals>
+    <plurals name="main_hide_folder_encrypt_message">
+        </plurals>
+    <string name="reminder_dialog_title">lembre-me</string>
+    <string name="reminder_note_hint">Descrição</string>
+    <string name="reminder_set">Definir</string>
+    <string name="reminder_in_past">Escolha um momento no futuro.</string>
+    <string name="reminder_not_exact">O Android pode enviar este lembrete com alguns minutos de atraso. Para que ele seja enviado no horário, conceda permissão de \"Alarmes e lembretes\" ao Lumen.</string>
+    <string name="reminder_saved">Lembrete definido para %1$s</string>
+    <string name="reminder_notifications_off">Lembrete definido, mas o Lumen não consegue exibir notificações. Permita-as em \"Informações do app\".</string>
+    <string name="reminder_photo_gone">Esta foto não está mais na sua biblioteca.</string>
+    <string name="reminder_channel">Lembretes com fotos</string>
+    <string name="reminder_channel_description">Lembretes que você definiu nas fotos</string>
+    <plurals name="reminder_title">
+        </plurals>
+    <string name="settings_photo_reminders">Lembretes por foto</string>
+    <string name="settings_photo_reminders_footer">Adiciona a opção “Lembrar-me disto…” ao menu ⋯ no visualizador e ao menu de fotos selecionadas. No momento que você definir, o Lumen envia uma notificação contendo a foto e a sua descrição.</string>
+    <string name="settings_kw_photo_reminders">lembrar, lembrete, notificação, alarme, foto, desenvolvedor</string>
+    <string name="settings_reminders_waiting">Lembretes de pendências</string>
+    <string name="settings_reminders_waiting_footer">Toque em um lembrete para cancelá-lo.</string>
+    <string name="settings_reminder_no_note">Sem descrição</string>
+    <string name="settings_reminder_cancel_title">Cancelar este lembrete?</string>
+    <string name="settings_reminder_cancel">Cancelar lembrete</string>
+    <plurals name="cover_side_items">
+        <item quantity="one">%d item</item>
+        <item quantity="many">%d itens</item>
+        <item quantity="other">%d itens</item>
+    </plurals>
+    <string name="cover_side_since">desde %1$s</string>
+    <string name="cover_side_rename">Renomear</string>
+    <string name="cover_side_add_name">Adicionar nome</string>
+    <string name="cover_side_merge">Mesclar…</string>
+    <string name="cover_side_often_with">Frequentemente com</string>
+    <string name="cover_side_people_in_it">Pessoas envolvidas</string>
+    <string name="keys_group_anywhere">em qualquer lugar</string>
+    <string name="keys_group_viewer">­Visualizador</string>
+    <string name="keys_group_grid">Grades de fotos</string>
+    <string name="keys_search">Pesquisar</string>
+    <string name="keys_library">Biblioteca</string>
+    <string name="keys_collections">Coleção</string>
+    <string name="keys_settings">Configirações</string>
+    <string name="keys_back">Volte</string>
+    <string name="keys_previous">Foto anterior</string>
+    <string name="keys_next">Próxima foto</string>
+    <string name="keys_play">Reproduzir ou pausar</string>
+    <string name="keys_details">Detalhes</string>
+    <string name="keys_favorite">Favorita</string>
+    <string name="keys_delete">Deletar</string>
+    <string name="keys_zoom_in">Ampliar</string>
+    <string name="keys_zoom_out">Diminuir</string>
+    <string name="keys_zoom_fit">Ajustar à tela</string>
+    <string name="keys_edit">Editar</string>
+    <string name="keys_copy">Copiar foto</string>
+    <string name="keys_move">Navegar entre fotos</string>
+    <string name="keys_open">Abrir</string>
+    <string name="keys_select_range">Selecione um intervalo</string>
+    <string name="keys_select_all">Selecionar tudo</string>
+    <string name="keys_more_columns">Mais colunas</string>
 </resources>
