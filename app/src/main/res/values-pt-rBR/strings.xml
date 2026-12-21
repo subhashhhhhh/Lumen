@@ -53,12 +53,8 @@
     <string name="main_search_field_hint">Arquivos, pastas, meses, anos…</string>
     <string name="main_merge_with_name">Mesclar com %1$s?</string>
     <string name="main_merge_proposal_message">Você ja tem alguém nomeado %1$s. se é a mesma pessoa, mescle %2$s para ver como uma pessoa só.</string>
-    <plurals name="main_merge_photo_count">
-        </plurals>
     <string name="main_merge">Mesclar</string>
     <string name="main_keep_separate">Manter Separado</string>
-    <plurals name="main_person_photo_count">
-        </plurals>
     <string name="main_deselect_all">Desselecionar tudo</string>
     <string name="main_cancel_selection">Cancelar seleção</string>
     <string name="main_delete_permanently">Apagar permanentemente</string>
@@ -146,10 +142,6 @@
     <string name="main_hidden_locked">Bloqueado</string>
     <string name="main_album_empty">Vazio</string>
     <string name="main_pinned">Fixado</string>
-    <plurals name="main_hero_photos">
-        </plurals>
-    <plurals name="main_hero_videos">
-        </plurals>
     <string name="main_view_aspect_ratio">Proporção de aspecto</string>
     <string name="main_view_mosaic">Mosaico</string>
     <string name="main_favorites_import_bad_file">Esse não é um arquivo de favoritos do Fossify ou do Aves</string>
@@ -182,8 +174,6 @@
         <item quantity="many">Ocultar pastas %1$d?</item>
         <item quantity="other">Ocultar pastas %1$d?</item>
     </plurals>
-    <plurals name="main_hide_folder_encrypt_message">
-        </plurals>
     <string name="reminder_dialog_title">lembre-me</string>
     <string name="reminder_note_hint">Descrição</string>
     <string name="reminder_set">Definir</string>
@@ -194,8 +184,6 @@
     <string name="reminder_photo_gone">Esta foto não está mais na sua biblioteca.</string>
     <string name="reminder_channel">Lembretes com fotos</string>
     <string name="reminder_channel_description">Lembretes que você definiu nas fotos</string>
-    <plurals name="reminder_title">
-        </plurals>
     <string name="settings_photo_reminders">Lembretes por foto</string>
     <string name="settings_photo_reminders_footer">Adiciona a opção “Lembrar-me disto…” ao menu ⋯ no visualizador e ao menu de fotos selecionadas. No momento que você definir, o Lumen envia uma notificação contendo a foto e a sua descrição.</string>
     <string name="settings_kw_photo_reminders">lembrar, lembrete, notificação, alarme, foto, desenvolvedor</string>
