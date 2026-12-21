@@ -148,4 +148,44 @@
         <item quantity="many">Nascondere %1$d cartelle?</item>
         <item quantity="other">Nascondere %1$d cartelle?</item>
     </plurals>
+    <string name="main_merge_proposal_message">Hai già qualcuno chiamato %1$s. Se questa persona è lui/lei, uniscili per vedere %2$s come una persona singola.</string>
+    <string name="main_hidden_locked">Bloccato</string>
+    <string name="main_hidden_set_up">Configura</string>
+    <string name="main_view_mosaic">Mosaico</string>
+    <plurals name="main_favorites_import_already">
+        <item quantity="one">Tutte le %1$d sono già nei preferiti</item>
+        <item quantity="many">Tutte le %1$d sono già nei preferiti</item>
+    </plurals>
+    <string name="main_reset_lock_title">Reimposta codice delle foto nascoste?</string>
+    <plurals name="main_favorites_import_none">
+        <item quantity="one">Nessuno dei suoi %1$d preferiti è su questo dispositivo</item>
+        <item quantity="many">Nessuno dei suoi %1$d preferiti è su questo dispositivo</item>
+        <item quantity="other">Nessuno dei suoi %1$d preferiti è su questo dispositivo</item>
+    </plurals>
+    <string name="main_favorites_import_found">Trovato %1$d di %2$d; salvo %3$d come preferito</string>
+    <plurals name="main_unhide_folders_message">
+        <item quantity="one">Queste cartelle sono nascoste, i %1$d elementi ivi contenuti non lo sono e verranno visualizzati in Lumen e altre app.</item>
+        <item quantity="many">Queste cartelle sono nascoste, i %1$d elementi ivi contenuti non lo sono e verranno visualizzati in Lumen e altre app.</item>
+        <item quantity="other">Queste cartelle sono nascoste, i %1$d elementi ivi contenuti non lo sono e verranno visualizzati in Lumen e altre app.</item>
+    </plurals>
+    <plurals name="main_hide_folder_encrypt_message">
+        <item quantity="one">%1$d elemento sarà criptato in Lumen, altre app non potranno vederlo. Puoi trovarlo in Raccolte → Nascosti</item>
+        <item quantity="many">%1$d elementi saranno criptati in Lumen, altre app non potranno vederli. Puoi trovarli in Raccolte → Nascosti</item>
+        <item quantity="other">%1$d elementi saranno criptati in Lumen, altre app non potranno vederli. Puoi trovarli in Raccolte → Nascosti</item>
+    </plurals>
+    <plurals name="main_hide_folders_encrypt_message">
+        <item quantity="one">%1$d elemento sarà criptato in Lumen, altre app non potranno vederlo. Puoi trovarlo in Raccolte → Nascosti</item>
+        <item quantity="many">%1$d elementi saranno criptati in Lumen, altre app non potranno vederli. Puoi trovarli in Raccolte → Nascosti</item>
+        <item quantity="other">%1$d elementi saranno criptati in Lumen, altre app non potranno vederli. Puoi trovarli in Raccolte → Nascosti</item>
+    </plurals>
+    <plurals name="main_hide_folder_message">
+        <item quantity="one">%1$d elemento sarà nascosto da Lumen e da tutte le app che usano l\'indice multimediale di Android. Le app che usano l\'accesso diretto alla memoria potranno vederlo. Puoi trovarlo in Raccolte → Nascosti</item>
+        <item quantity="many">%1$d elementi saranno nascosti da Lumen e da tutte le app che usano l\'indice multimediale di Android. Le app che usano l\'accesso diretto alla memoria potranno vederli. Puoi trovarli in Raccolte → Nascosti</item>
+        <item quantity="other">%1$d elementi saranno nascosti da Lumen e da tutte le app che usano l\'indice multimediale di Android. Le app che usano l\'accesso diretto alla memoria potranno vederli. Puoi trovarli in Raccolte → Nascosti</item>
+    </plurals>
+    <plurals name="main_hide_folders_message">
+        <item quantity="one">%1$d elemento sarà nascosto da Lumen e da tutte le app che usano l\'indice multimediale di Android. Le app che usano l\'accesso diretto alla memoria potranno vederlo. Puoi trovarlo in Raccolte → Nascosti</item>
+        <item quantity="many">%1$d elementi saranno nascosti da Lumen e da tutte le app che usano l\'indice multimediale di Android. Le app che usano l\'accesso diretto alla memoria potranno vederli. Puoi trovarli in Raccolte → Nascosti</item>
+        <item quantity="other">%1$d elementi saranno nascosti da Lumen e da tutte le app che usano l\'indice multimediale di Android. Le app che usano l\'accesso diretto alla memoria potranno vederli. Puoi trovarli in Raccolte → Nascosti</item>
+    </plurals>
 </resources>
