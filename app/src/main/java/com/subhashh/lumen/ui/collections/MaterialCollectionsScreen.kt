@@ -1,5 +1,13 @@
 package com.subhashh.lumen.ui.collections
 
+import com.subhashh.lumen.ui.components.arrive
+import com.subhashh.lumen.ui.components.LocalArrivalOrder
+import com.subhashh.lumen.ui.components.ArrivalOrder
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.foundation.interaction.collectIsPressedAsState
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.lazy.grid.itemsIndexed
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.annotation.StringRes
 import androidx.compose.animation.core.animateFloatAsState
@@ -115,6 +123,7 @@ fun MaterialCollectionsScreen(
     // Not selectable: dimmed while albums are being selected.
     val dim = Modifier.graphicsLayer { alpha = if (selection != null) 0.4f else 1f }
     val open = { key: String -> if (selection == null) onOpen(key) }
+    CompositionLocalProvider(LocalArrivalOrder provides remember { ArrivalOrder() }) {
     LazyVerticalGrid(
         columns = GridCells.Fixed(com.subhashh.lumen.ui.components.scaledColumns(columns)),
         state = gridState,
@@ -132,12 +141,14 @@ fun MaterialCollectionsScreen(
                 Carousel(dim) {
                     items(people.take(PeopleInRow), key = { it.first.id }) { (person, cover) ->
                         val key = CollectionKeys.person(person.id)
+                        val touch = remember { MutableInteractionSource() }
+                        val pressed by touch.collectIsPressedAsState()
                         // Just the face and the name, no card around them.
                         Column(
-                            Modifier.width(104.dp).pressable({ open(key) }, pressedScale = 0.96f, shape = RoundedCornerShape(20.dp)),
+                            Modifier.width(104.dp).pressable({ open(key) }, pressedScale = 0.92f, shape = RoundedCornerShape(20.dp), interactionSource = touch),
                             horizontalAlignment = Alignment.CenterHorizontally,
                         ) {
-                            FaceAvatar(person, cover, Modifier.fillMaxWidth().coverCell(coverTransition, key, circle = true))
+                            FaceAvatar(person, cover, Modifier.fillMaxWidth().coverCell(coverTransition, key, circle = true), pressed = pressed)
                             Text(
                                 person.name.orEmpty(),
                                 fontSize = 14.sp,
@@ -175,21 +186,13 @@ fun MaterialCollectionsScreen(
                 }
             }
         }
-        if (wideWindow) wide { RowHeader(stringResource(R.string.collections_other)) } else wide {
-            Text(
-                stringResource(R.string.collections_other),
-                style = com.subhashh.lumen.ui.theme.Lumen.type.sectionTitle,
-                color = MaterialTheme.colorScheme.onBackground,
-                textAlign = TextAlign.Center,
-                modifier = Modifier.fillMaxWidth().padding(top = 28.dp, bottom = 8.dp),
-            )
-        }
+        wide { RowHeader(stringResource(R.string.collections_other)) }
         wide { if (wideWindow) WideUtilityTiles(utilities, hiddenLockSet, open, dim) else UtilityTiles(utilities, hiddenLockSet, open, dim) }
         wide { RowHeader(stringResource(R.string.main_albums), folders.size.toString()) }
-        items(folders, key = { it.key }) { album ->
+        itemsIndexed(folders, key = { _, album -> album.key }) { i, album ->
             val selected = selection?.let { album.key in it }
             val scale by animateFloatAsState(if (selected == true) 0.92f else 1f, spring(dampingRatio = 0.7f, stiffness = 700f), label = "selectScale")
-            Box(Modifier.aspectRatio(if (wideWindow) 1f else 0.74f)) {
+            Box(Modifier.arrive(i + 2).aspectRatio(if (wideWindow) 1f else 0.74f)) {
                 CoverCard(
                     album.title,
                     album.cover,
@@ -204,9 +207,13 @@ fun MaterialCollectionsScreen(
             }
         }
     }
+    }
 }
 
-private fun LazyGridScope.wide(content: @Composable () -> Unit) = item(span = { GridItemSpan(maxLineSpan) }) { content() }
+private fun LazyGridScope.wide(content: @Composable () -> Unit) = item(span = { GridItemSpan(maxLineSpan) }) {
+    val order = LocalArrivalOrder.current
+    Box(Modifier.arrive(remember { order?.take() ?: 0 })) { content() }
+}
 
 /** A row's name, and what's at its end: a link ([onTrailing]) or just a number. */
 @Composable
@@ -250,7 +257,7 @@ private fun TonalCard(label: String, onClick: () -> Unit, picture: @Composable (
         Modifier
             .width(132.dp)
             .heightIn(min = 176.dp)
-            .pressable(onClick, pressedScale = 0.96f, shape = CardShape)
+            .pressable(onClick, pressedScale = 0.92f, shape = CardShape)
             .clip(CardShape)
             .background(MaterialTheme.colorScheme.surfaceContainer)
             .padding(12.dp),
@@ -283,7 +290,7 @@ private fun CoverCard(
     val scheme = MaterialTheme.colorScheme
     Box(
         modifier
-            .pressable(onClick, pressedScale = 0.96f, shape = CardShape)
+            .pressable(onClick, pressedScale = 0.92f, shape = CardShape)
             .clip(CardShape)
             .background(scheme.surfaceContainer),
     ) {

@@ -1,5 +1,6 @@
 package com.subhashh.lumen.ui.viewer
 
+import com.subhashh.lumen.ui.components.popWhen
 import com.subhashh.lumen.ui.components.onSecondaryClick
 import com.subhashh.lumen.ui.components.placedAt
 import com.subhashh.lumen.R
@@ -1360,6 +1361,7 @@ private fun TopBar(
                         if (item.isFavorite) LumenIcons.HeartFilled else LumenIcons.Heart,
                         stringResource(R.string.common_favorite),
                         onFavorite,
+                        modifier = Modifier.popWhen(item.isFavorite),
                         tint = if (item.isFavorite) Lumen.colors.favorite else colors.content,
                     )
                 }

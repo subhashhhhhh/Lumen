@@ -733,17 +733,22 @@ private fun MainState.Scaffold(
             }
             val arrival = remember { androidx.compose.animation.core.Animatable(1f) }
             val lastPage = remember { arrayOfNulls<String>(1) }
+            val sideways = remember { FloatArray(1) }
+            val rtl = androidx.compose.ui.platform.LocalLayoutDirection.current == androidx.compose.ui.unit.LayoutDirection.Rtl
             LaunchedEffect(pageKey) {
                 if (pageKey == null) return@LaunchedEffect
                 val first = lastPage[0] == null
                 val changed = lastPage[0] != pageKey
+                // Between the tabs: sideways, the way the tab lies. (A page deeper has its own way in, in MainPages.)
+                val tabs = listOf("library", "collections")
+                sideways[0] = if (lastPage[0] in tabs && pageKey in tabs) (if (pageKey == "library") -1f else 1f) else 0f
                 lastPage[0] = pageKey
                 // Not after a back: that page was already there, under the one that left.
                 val cameBack = backGesture.arrived
                 backGesture.arrived = false
-                if (material && changed && !first && !reduceMotion && !cameBack) {
+                if (material && changed && !first && !reduceMotion && !cameBack && previousNav == null) {
                     arrival.snapTo(0f)
-                    arrival.animateTo(1f, androidx.compose.animation.core.spring(dampingRatio = 0.9f, stiffness = 380f))
+                    arrival.animateTo(1f, androidx.compose.animation.core.spring(dampingRatio = 0.72f, stiffness = 380f))
                 }
             }
             Box(
@@ -752,8 +757,9 @@ private fun MainState.Scaffold(
                 Modifier.fillMaxSize().padding(end = if (wideWindow) com.subhashh.lumen.ui.components.SideRail else 0.dp).graphicsLayer {
                     val a = arrival.value
                     if (a != 1f) {
-                        alpha = a.coerceIn(0f, 1f)
-                        translationY = 20.dp.toPx() * (1f - a)
+                        alpha = (a * 1.8f).coerceIn(0f, 1f)
+                        if (sideways[0] != 0f) translationX = sideways[0] * (if (rtl) -1f else 1f) * size.width * 0.22f * (1f - a)
+                        else translationY = 20.dp.toPx() * (1f - a)
                     }
                 },
             ) {

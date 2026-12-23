@@ -1,5 +1,11 @@
 package com.subhashh.lumen.ui.components
 
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.runtime.remember
+import androidx.compose.foundation.interaction.collectIsPressedAsState
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.material3.ripple
+import androidx.compose.material3.MaterialShapes
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.animateContentSize
@@ -46,6 +52,7 @@ import com.subhashh.lumen.ui.icons.LumenIcons
  * its icon) and search as a round button beside it, together in the middle. It stays as it is
  * while the Library scrolls: this style has no Years or Months to switch to.
  */
+@OptIn(androidx.compose.material3.ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 internal fun MaterialTabBar(
     selected: LumenTab?,
@@ -94,15 +101,19 @@ internal fun MaterialTabBar(
         // Search: the screen's one floating action button, filled while search is open.
         val searchContainer by animateColorAsState(if (searchSelected) scheme.primary else scheme.primaryContainer, label = "searchContainer")
         val searchContent by animateColorAsState(if (searchSelected) scheme.onPrimary else scheme.onPrimaryContainer, label = "searchContent")
-        MaterialMorphSurface(
-            onClick = {
-                if (!searchSelected) haptics.performHapticFeedback(HapticFeedbackType.SegmentTick)
-                onSearch()
-            },
-            color = searchContainer,
-            size = BarHeight,
-            pressedCorner = 20.dp,
-            enabled = enabled,
+        val touch = remember { MutableInteractionSource() }
+        val pressed by touch.collectIsPressedAsState()
+        val shape = rememberMorphShape(MaterialShapes.Cookie9Sided, MaterialShapes.Cookie4Sided, pressed)
+        Box(
+            Modifier
+                .size(BarHeight + 4.dp)
+                .materialSurface(searchContainer, shape)
+                .clip(shape)
+                .clickable(interactionSource = touch, indication = ripple(), enabled = enabled) {
+                    if (!searchSelected) haptics.performHapticFeedback(HapticFeedbackType.SegmentTick)
+                    onSearch()
+                },
+            contentAlignment = Alignment.Center,
         ) {
             Icon(
                 if (searchSelected) LumenIcons.SearchFilled else LumenIcons.Search,
@@ -155,12 +166,15 @@ private fun TabPill(icon: ImageVector, label: String, selected: Boolean, enabled
         }
         return
     }
+    val touch = remember { MutableInteractionSource() }
+    val pressed by touch.collectIsPressedAsState()
+    val corner by animateDpAsState(if (pressed) 14.dp else 24.dp, expressiveSpatial(), label = "tabCorner")
     Row(
         Modifier
             .height(48.dp)
-            .clip(CircleShape)
+            .clip(RoundedCornerShape(corner.coerceAtLeast(0.dp)))
             .background(container)
-            .clickable(enabled = enabled, role = Role.Tab, onClick = onClick)
+            .clickable(interactionSource = touch, indication = ripple(), enabled = enabled, role = Role.Tab, onClick = onClick)
             .semantics { this.selected = selected }
             .padding(horizontal = 16.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -171,7 +185,7 @@ private fun TabPill(icon: ImageVector, label: String, selected: Boolean, enabled
             exit = fadeOut() + shrinkHorizontally(shrinkTowards = Alignment.Start),
         ) {
             Row {
-                Icon(icon, contentDescription = null, tint = content, modifier = Modifier.size(24.dp))
+                Icon(icon, contentDescription = null, tint = content, modifier = Modifier.popWhen(selected).size(24.dp))
                 Spacer(Modifier.width(8.dp))
             }
         }
