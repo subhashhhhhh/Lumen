@@ -1,6 +1,7 @@
 package com.subhashh.lumen.data
 
 import android.content.Context
+import android.provider.MediaStore
 import com.subhashh.lumen.R
 import androidx.annotation.StringRes
 import androidx.compose.runtime.Immutable
@@ -112,6 +113,8 @@ data class MediaCollection(
     val pinned: Boolean = false,
     /** The cover was chosen with Make Album Cover rather than being the newest item. */
     val customCover: Boolean = false,
+    /** Folder albums: the storage [relativePath] is on ([MediaItem.volume]). */
+    val volume: String = MediaStore.VOLUME_EXTERNAL_PRIMARY,
 )
 
 /** How the Albums section is ordered; pinned albums always come first. */
@@ -182,6 +185,7 @@ object MediaCollections {
                 latestAt = newest.takenAt,
                 pinned = path in settings.pinned,
                 customCover = chosen != null,
+                volume = newest.volume,
             )
         }
         val paths = real.mapTo(HashSet()) { it.relativePath }

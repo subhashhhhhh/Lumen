@@ -65,8 +65,12 @@ import com.subhashh.lumen.ui.images.ImageKeys
 import androidx.compose.ui.res.stringResource
 import com.subhashh.lumen.R
 
-/** Where to put photos: an existing album (by folder) or a new one. */
-data class AlbumTarget(val relativePath: String, val title: String)
+/** Where to put photos: an existing album (by folder, on the phone or an SD card) or a new one (on the phone). */
+data class AlbumTarget(
+    val relativePath: String,
+    val title: String,
+    val volume: String = android.provider.MediaStore.VOLUME_EXTERNAL_PRIMARY,
+)
 
 private data class PickerColors(val sheet: Color, val row: Color, val text: Color, val secondary: Color)
 
@@ -227,7 +231,7 @@ private fun Sheet(
             }
             items(albums, key = { it.key }) { album ->
                 val path = album.relativePath.ifEmpty { album.cover?.relativePath } ?: return@items
-                AlbumRow(album, colors, onClick = { onPick(AlbumTarget(path, album.title)) })
+                AlbumRow(album, colors, onClick = { onPick(AlbumTarget(path, album.title, album.volume)) })
             }
             item { Spacer(Modifier.height(24.dp)) }
         }

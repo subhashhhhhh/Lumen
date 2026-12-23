@@ -41,6 +41,7 @@ class MediaRepository(private val context: Context) {
             MediaStore.MediaColumns.ORIENTATION,
             MediaStore.MediaColumns.DISPLAY_NAME,
             MediaStore.MediaColumns.SIZE,
+            MediaStore.MediaColumns.VOLUME_NAME,
         )
         // MediaStore classifies TypeScript sources (.ts) as MPEG-TS video. Real transport streams
         // get a duration when scanned; source files never do, so drop mp2ts rows without one.
@@ -81,6 +82,7 @@ class MediaRepository(private val context: Context) {
             val orientationCol = cursor.getColumnIndexOrThrow(MediaStore.MediaColumns.ORIENTATION)
             val nameCol = cursor.getColumnIndexOrThrow(MediaStore.MediaColumns.DISPLAY_NAME)
             val sizeCol = cursor.getColumnIndexOrThrow(MediaStore.MediaColumns.SIZE)
+            val volumeCol = cursor.getColumnIndexOrThrow(MediaStore.MediaColumns.VOLUME_NAME)
 
             while (cursor.moveToNext()) {
                 val id = cursor.getLong(idCol)
@@ -116,6 +118,7 @@ class MediaRepository(private val context: Context) {
                     name = cursor.getString(nameCol).orEmpty(),
                     size = cursor.getLong(sizeCol),
                     hdrVideo = isVideo && id in hdrIds,
+                    volume = cursor.getString(volumeCol) ?: MediaStore.VOLUME_EXTERNAL_PRIMARY,
                 )
             }
         }

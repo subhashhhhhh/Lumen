@@ -330,10 +330,10 @@ object PhotoEditSaver {
             val name = "${item.name.substringBeforeLast('.', item.name)}_edited.${output.extension}"
             val resolver = context.contentResolver
             // Next to the original if MediaStore lets Lumen add files there, else Pictures/Edited.
-            for (folder in listOf(item.relativePath, "Pictures/Edited/")) {
+            for ((folder, volume) in listOf(item.relativePath to item.volume, "Pictures/Edited/" to MediaStore.VOLUME_EXTERNAL_PRIMARY)) {
                 val uri = runCatching {
                     resolver.insert(
-                        MediaStore.Images.Media.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY),
+                        MediaStore.Images.Media.getContentUri(volume),
                         ContentValues().apply {
                             put(MediaStore.MediaColumns.DISPLAY_NAME, name)
                             put(MediaStore.MediaColumns.MIME_TYPE, output.mime)

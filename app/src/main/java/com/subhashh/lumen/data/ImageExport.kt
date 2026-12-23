@@ -86,10 +86,10 @@ object ImageExport {
             else -> "$base.${format.extension}"
         }
         // Next to the original if MediaStore lets us add files there, else Pictures/Resized.
-        for (folder in listOf(item.relativePath, "Pictures/Resized/")) {
+        for ((folder, volume) in listOf(item.relativePath to item.volume, "Pictures/Resized/" to MediaStore.VOLUME_EXTERNAL_PRIMARY)) {
             val uri = runCatching {
                 context.contentResolver.insert(
-                    MediaStore.Images.Media.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY),
+                    MediaStore.Images.Media.getContentUri(volume),
                     ContentValues().apply {
                         put(MediaStore.MediaColumns.DISPLAY_NAME, name)
                         put(MediaStore.MediaColumns.MIME_TYPE, format.mime)

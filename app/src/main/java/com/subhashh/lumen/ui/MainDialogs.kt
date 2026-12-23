@@ -310,17 +310,17 @@ internal fun BoxScope.MainDialogs(
                     val parent = album.relativePath.trimEnd('/').substringBeforeLast('/', "")
                     val newPath = (if (parent.isEmpty()) "" else "$parent/") + clean + "/"
                     when {
-                        folders.any { it.relativePath.equals(newPath, ignoreCase = true) } ->
+                        folders.any { it.volume == album.volume && it.relativePath.equals(newPath, ignoreCase = true) } ->
                             toast(context.getString(R.string.main_album_exists_there, clean))
                         album.count == 0 -> {
                             updateAlbums { it.renamed(album.relativePath, newPath) }
                             endSelection()
                         }
                         else -> {
-                            val items = library.orEmpty().filter { it.relativePath == album.relativePath }
+                            val items = library.orEmpty().filter { it.relativePath == album.relativePath && it.volume == album.volume }
                             val run = {
                                 scope.launch {
-                                    val result = MediaFiles.renameAlbum(context, items, album.relativePath, newPath)
+                                    val result = MediaFiles.renameAlbum(context, items, album.relativePath, newPath, album.volume)
                                     if (result.done > 0) updateAlbums { it.renamed(album.relativePath, newPath) }
                                     finish(
                                         when {

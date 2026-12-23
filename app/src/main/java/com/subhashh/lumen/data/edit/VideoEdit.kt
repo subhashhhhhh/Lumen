@@ -165,10 +165,10 @@ object VideoEditSaver {
         val resolver = context.contentResolver
         val name = "${item.name.substringBeforeLast('.', item.name)}_edited.mp4"
         // Next to the original if MediaStore lets Lumen add videos there, else Movies/Edited.
-        for (folder in listOf(item.relativePath, "Movies/Edited/")) {
+        for ((folder, volume) in listOf(item.relativePath to item.volume, "Movies/Edited/" to MediaStore.VOLUME_EXTERNAL_PRIMARY)) {
             val uri = runCatching {
                 resolver.insert(
-                    MediaStore.Video.Media.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY),
+                    MediaStore.Video.Media.getContentUri(volume),
                     ContentValues().apply {
                         put(MediaStore.MediaColumns.DISPLAY_NAME, name)
                         put(MediaStore.MediaColumns.MIME_TYPE, "video/mp4")
