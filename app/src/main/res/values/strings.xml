@@ -1492,6 +1492,10 @@
     <string name="index_chip_done">Up to date</string>
     <string name="index_chip_paused">Paused · %1$d to index</string>
     <string name="index_title_paused">Indexing paused</string>
+    <!-- The phone is warm, so indexing waits. %1$d: photos and videos left. -->
+    <string name="index_chip_cooling">Cooling down · %1$d to index</string>
+    <string name="index_title_cooling">Waiting for your phone to cool down</string>
+    <string name="index_note_cooling">Indexing carries on by itself after that.</string>
     <string name="index_resume">Resume</string>
     <plurals name="index_chip_left">
         <item quantity="one">%1$,d to index</item>
