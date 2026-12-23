@@ -70,6 +70,7 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.boundsInRoot
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
@@ -287,6 +288,16 @@ internal fun badgeTones(color: Color): Pair<Color, Color> {
     }
 }
 
+/**
+ * For a row's value: at most 60% of what the row has left for it and the title. A long one ("Up to
+ * Date" in Russian) took everything, and the title went down the row a letter at a time.
+ */
+private fun Modifier.leavesRoomForTitle(): Modifier = layout { measurable, constraints ->
+    val limit = if (constraints.hasBoundedWidth) constraints.copy(minWidth = 0, maxWidth = constraints.maxWidth * 3 / 5) else constraints
+    val placeable = measurable.measure(limit)
+    layout(placeable.width, placeable.height) { placeable.place(0, 0) }
+}
+
 /** The shared row layout: badge, title (and subtitle), then whatever control goes on the right. */
 @Composable
 private fun RowShell(
@@ -385,6 +396,15 @@ internal fun NumberRow(
     }
 }
 
+/** What a row is set to, at its end; a long one takes a second line. */
+@Composable
+private fun RowValue(text: String, color: Color) {
+    Text(
+        text, fontSize = 16.sp, color = color, maxLines = 2, overflow = TextOverflow.Ellipsis,
+        textAlign = androidx.compose.ui.text.style.TextAlign.End, modifier = Modifier.leavesRoomForTitle(),
+    )
+}
+
 /** A row that opens something: a page, a system screen. Shows a value and a chevron. */
 @Composable
 internal fun SettingsRow(
@@ -409,7 +429,7 @@ internal fun SettingsRow(
         badge?.invoke()
         if (value != null) {
             Spacer(Modifier.width(8.dp))
-            Text(value, fontSize = 16.sp, color = colors.secondary, maxLines = 1)
+            RowValue(value, colors.secondary)
         }
         // Android's lists don't point onward: no chevron in the Material style.
         if (onClick != null && !Lumen.material) {
@@ -644,7 +664,7 @@ internal fun PickerRow(
         modifier = Modifier.onGloballyPositioned { bounds = it.boundsInRoot() },
     ) {
         Spacer(Modifier.width(8.dp))
-        Text(options.getOrElse(selected) { "" }, fontSize = 16.sp, color = colors.secondary, maxLines = 1)
+        RowValue(options.getOrElse(selected) { "" }, colors.secondary)
         Spacer(Modifier.width(4.dp))
         // ⌃⌄, like iOS pop-up buttons: the two chevrons stacked.
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
