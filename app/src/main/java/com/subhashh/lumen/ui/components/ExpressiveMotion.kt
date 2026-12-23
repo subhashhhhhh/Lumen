@@ -112,7 +112,7 @@ fun Modifier.arrive(index: Int): Modifier = composed {
 }
 
 private const val ArrivalCount = 10
-private const val ArrivalStep = 38L
+private const val ArrivalStep = 28L
 
 /** A jump and a wobble each time [on] turns true (a heart just given). */
 @Composable

@@ -212,7 +212,8 @@ fun MaterialCollectionsScreen(
 
 private fun LazyGridScope.wide(content: @Composable () -> Unit) = item(span = { GridItemSpan(maxLineSpan) }) {
     val order = LocalArrivalOrder.current
-    Box(Modifier.arrive(remember { order?.take() ?: 0 })) { content() }
+    // A heading comes in with the row under it.
+    Box(Modifier.arrive(remember { (order?.take() ?: 0) / 2 })) { content() }
 }
 
 /** A row's name, and what's at its end: a link ([onTrailing]) or just a number. */
@@ -455,7 +456,7 @@ fun DocumentsHeader(
             fontSize = 32.sp,
             lineHeight = 40.sp,
             maxLines = 1,
-            modifier = words.padding(start = 20.dp, end = 20.dp, top = 20.dp),
+            modifier = words.padding(start = 20.dp, end = 20.dp, top = 64.dp),
         )
         androidx.compose.material3.Text(
             androidx.compose.ui.res.pluralStringResource(R.plurals.collections_doc_count, count, count),

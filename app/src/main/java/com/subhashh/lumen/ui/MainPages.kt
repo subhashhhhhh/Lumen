@@ -190,8 +190,8 @@ internal fun BoxScope.MainPages(
                         recentSearches = emptyList()
                     },
                     gridState = searchGrid,
-                    // Material's field is at the bottom: the page starts right under the status bar.
-                    contentPadding = PaddingValues(top = statusTop + (if (material && !com.subhashh.lumen.ui.components.isWideWindow()) 8.dp else 72.dp), bottom = navBottom + 96.dp),
+                    // Material's field is at the bottom: the page starts just under its Back button.
+                    contentPadding = PaddingValues(top = statusTop + (if (material && !com.subhashh.lumen.ui.components.isWideWindow()) 56.dp else 72.dp), bottom = navBottom + 96.dp),
                     topPeople = people,
                     selection = selection.takeIf { pick == null },
                     onSelectionChange = { section, chosen ->
@@ -435,7 +435,6 @@ internal fun BoxScope.MainPages(
                         // Material: a kind of document has a page of its own design (a plain
                         // title, how many, and the other kinds a tap away), not an album's.
                         val docQuery = if (material && pick == null) CollectionKeys.documentQuery(key) else null
-                        val docTop = statusTop + 152.dp
                         // What's worked out for the open collection is this page's when it's the one open.
                         val isOpen = key == openCollection
                         val items = if (isOpen) openItems ?: itemsOf(key) else itemsOf(key)
@@ -467,7 +466,7 @@ internal fun BoxScope.MainPages(
                             showMonth = sort == LibrarySort.Date || key == CollectionKeys.RecentlyDeleted,
                             scrollLabel = if (key == CollectionKeys.RecentlyDeleted) { item -> ScrollMonth.format(java.util.Date(item.takenAt)) } else scrollLabel,
                             gridState = collectionGrid,
-                            contentPadding = PaddingValues(top = if (split) statusTop + 72.dp else if (cover != null) heroHeight + 2.dp else statusTop + 152.dp, bottom = navBottom + 96.dp),
+                            contentPadding = PaddingValues(top = if (split) statusTop + 72.dp else if (cover != null) heroHeight + 2.dp else if (docQuery != null) statusTop + 196.dp else statusTop + 152.dp, bottom = navBottom + 96.dp),
                             titleTopPadding = if (split) 8.dp else 64.dp,
                             // Beside the cover's column, the title is there already: over the grid only for a selection's count.
                             showHeader = docQuery == null && (!split || selection != null),
