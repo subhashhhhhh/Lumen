@@ -1,6 +1,7 @@
 package com.subhashh.lumen.data
 
 import android.content.Context
+import android.provider.MediaStore
 import com.subhashh.lumen.R
 import androidx.annotation.StringRes
 import androidx.compose.runtime.Immutable
@@ -16,6 +17,12 @@ object CollectionKeys {
     const val Hidden = "hidden"
     /** The current search results; the caller supplies them. */
     const val Search = "search"
+    private const val RollPrefix = "roll:"
+
+    /** The folder of a photo another app opened (the camera's review button), newest first. */
+    fun roll(bucketId: Long) = "$RollPrefix$bucketId"
+    fun rollId(key: String?): Long? = key?.takeIf { it.startsWith(RollPrefix) }?.removePrefix(RollPrefix)?.toLongOrNull()
+
     private const val HiddenFolderPrefix = "hidden:"
 
     /** One folder inside Hidden: its hidden files only. */
@@ -79,6 +86,9 @@ val MediaItem.isRaw: Boolean
     get() = mimeType == "image/x-adobe-dng" || mimeType.startsWith("image/x-") &&
         name.substringAfterLast('.', "").lowercase() in RawExtensions
 
+/** HEIC/HEIF: Android decodes the whole photo whatever size is asked for. */
+val MediaItem.isHeic: Boolean get() = mimeType == "image/heic" || mimeType == "image/heif"
+
 internal val MediaItem.isScreenshot: Boolean
     get() = relativePath.contains("screenshot", ignoreCase = true)
 
@@ -103,6 +113,8 @@ data class MediaCollection(
     val pinned: Boolean = false,
     /** The cover was chosen with Make Album Cover rather than being the newest item. */
     val customCover: Boolean = false,
+    /** Folder albums: the storage [relativePath] is on ([MediaItem.volume]). */
+    val volume: String = MediaStore.VOLUME_EXTERNAL_PRIMARY,
 )
 
 /** How the Albums section is ordered; pinned albums always come first. */
@@ -173,6 +185,7 @@ object MediaCollections {
                 latestAt = newest.takenAt,
                 pinned = path in settings.pinned,
                 customCover = chosen != null,
+                volume = newest.volume,
             )
         }
         val paths = real.mapTo(HashSet()) { it.relativePath }

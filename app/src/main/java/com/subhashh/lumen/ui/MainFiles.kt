@@ -90,13 +90,13 @@ internal fun MainState.fileActions(
         if (request.move) {
             withWriteAccess(request.items) {
                 scope.launch {
-                    val result = MediaFiles.move(context, request.items, target.relativePath)
+                    val result = MediaFiles.move(context, request.items, target.relativePath, target.volume)
                     finish(fileMessage(context, move = true, result, target.title))
                 }
             }
         } else {
             scope.launch {
-                val result = MediaFiles.copy(context, request.items, target.relativePath)
+                val result = MediaFiles.copy(context, request.items, target.relativePath, target.volume)
                 finish(fileMessage(context, move = false, result, target.title))
             }
         }

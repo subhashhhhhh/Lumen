@@ -1,5 +1,6 @@
 package com.subhashh.lumen.data
 
+import android.content.ContentUris
 import android.content.ContentValues
 import android.content.Context
 import android.graphics.Bitmap
@@ -13,6 +14,7 @@ import android.media.MediaMuxer
 import android.media.MediaScannerConnection
 import android.net.Uri
 import android.os.Environment
+import android.os.storage.StorageManager
 import android.provider.MediaStore
 import androidx.exifinterface.media.ExifInterface
 import com.subhashh.lumen.data.edit.EditOriginals
@@ -51,16 +53,23 @@ object MediaFiles {
         return "${Environment.DIRECTORY_PICTURES}/$folder/"
     }
 
-    suspend fun copy(context: Context, items: List<MediaItem>, relativePath: String): FileResult =
+    suspend fun copy(
+        context: Context,
+        items: List<MediaItem>,
+        relativePath: String,
+        /** The storage [relativePath] is on ([MediaItem.volume]). */
+        volume: String = MediaStore.VOLUME_EXTERNAL_PRIMARY,
+    ): FileResult =
         withContext(Dispatchers.IO) {
+            val written = ArrayList<File>()
             var done = 0
             var failed = 0
             var needsAccess = false
             for (item in items) {
                 val name = displayName(context, item) ?: run { failed++; continue }
                 val ok = when {
-                    mediaStoreCanWrite(item, relativePath) -> copyViaMediaStore(context, item, name, relativePath)
-                    Environment.isExternalStorageManager() -> copyViaFile(context, item, name, relativePath)
+                    mediaStoreCanWrite(item, relativePath) -> copyViaMediaStore(context, item, name, relativePath, volume) != null
+                    Environment.isExternalStorageManager() -> copyViaFile(context, item, name, relativePath, volume, written)
                     else -> {
                         needsAccess = true
                         false
@@ -68,20 +77,29 @@ object MediaFiles {
                 }
                 if (ok) done++ else failed++
             }
+            scan(context, *written.toTypedArray())
             FileResult(done, failed, needsAccess)
         }
 
-    /** Moves into [relativePath]. Items already there are skipped. */
-    suspend fun move(context: Context, items: List<MediaItem>, relativePath: String): FileResult =
-        withContext(Dispatchers.IO) {
+    /** Moves into [relativePath] on [volume]. Items already there are skipped. */
+    suspend fun move(
+        context: Context,
+        items: List<MediaItem>,
+        relativePath: String,
+        volume: String = MediaStore.VOLUME_EXTERNAL_PRIMARY,
+    ): FileResult =
+        // Not cancelled half-way when the screen goes: moved files are indexed together at the end.
+        withContext(Dispatchers.IO + kotlinx.coroutines.NonCancellable) {
+            val changed = ArrayList<File>()
             var done = 0
             var failed = 0
             var needsAccess = false
             for (item in items) {
-                if (item.relativePath == relativePath) continue
+                if (item.relativePath == relativePath && item.volume == volume) continue
                 val ok = when {
-                    Environment.isExternalStorageManager() -> moveViaFile(context, item, relativePath)
-                    mediaStoreCanWrite(item, relativePath) -> runCatching {
+                    Environment.isExternalStorageManager() -> moveViaFile(context, item, relativePath, volume, changed)
+                    mediaStoreCanWrite(item, relativePath) && item.volume != volume && canReadWhole(context) -> moveAcross(context, item, relativePath, volume)
+                    mediaStoreCanWrite(item, relativePath) && item.volume == volume -> runCatching {
                         // MediaStore moves the file itself when its folder changes.
                         val values = ContentValues().apply { put(MediaStore.MediaColumns.RELATIVE_PATH, relativePath) }
                         context.contentResolver.update(item.uri, values, null, null) > 0
@@ -93,6 +111,8 @@ object MediaFiles {
                 }
                 if (ok) done++ else failed++
             }
+            // One go for all of them: a scan per photo made a big move crawl.
+            scan(context, *changed.toTypedArray())
             FileResult(done, failed, needsAccess)
         }
 
@@ -251,9 +271,42 @@ object MediaFiles {
         }
     }
 
-    private suspend fun moveViaFile(context: Context, item: MediaItem, relativePath: String): Boolean {
+    /** The top folder of [volume], or null when it isn't there (an SD card taken out). */
+    private fun root(context: Context, volume: String): File? =
+        if (volume == MediaStore.VOLUME_EXTERNAL_PRIMARY) {
+            Environment.getExternalStorageDirectory()
+        } else {
+            context.getSystemService(StorageManager::class.java).storageVolumes
+                .firstOrNull { it.mediaStoreVolumeName == volume }?.directory
+        }
+
+    /**
+     * Moves to another storage without All files access: MediaStore can't move a file between
+     * them, so it's copied there and the original deleted (under the caller's write grant).
+     */
+    private fun moveAcross(context: Context, item: MediaItem, relativePath: String, volume: String): Boolean {
+        val resolver = context.contentResolver
+        val name = displayName(context, item) ?: return false
+        val copy = copyViaMediaStore(context, item, name, relativePath, volume, modified = item.modified * 1000) ?: return false
+        if (runCatching { resolver.delete(item.uri, null, null) }.getOrDefault(0) <= 0) {
+            resolver.delete(copy, null, null)
+            return false
+        }
+        if (item.isFavorite) runCatching {
+            resolver.update(copy, ContentValues().apply { put(MediaStore.MediaColumns.IS_FAVORITE, 1) }, null, null)
+        }
+        EditOriginals.movedTo(context, item.id, ContentUris.parseId(copy), relativePath, displayName(context, item.copy(uri = copy)) ?: name)
+        return true
+    }
+
+    /** Whether Android gives Lumen a photo's file with its location in it: a move without would lose it for good. */
+    private fun canReadWhole(context: Context): Boolean =
+        context.checkSelfPermission(android.Manifest.permission.ACCESS_MEDIA_LOCATION) == android.content.pm.PackageManager.PERMISSION_GRANTED
+
+    /** Moves the file; the paths to index again go into [changed]. */
+    private fun moveViaFile(context: Context, item: MediaItem, relativePath: String, volume: String, changed: MutableList<File>): Boolean {
         val source = filePath(context, item)?.let(::File) ?: return false
-        val dir = File(Environment.getExternalStorageDirectory(), relativePath)
+        val dir = File(root(context, volume) ?: return false, relativePath)
         if (!dir.exists() && !dir.mkdirs()) return false
         val target = uniqueFile(dir, source.name)
         // Its kept original (Revert) follows it; the next library load files it under the new id.
@@ -266,7 +319,8 @@ object MediaFiles {
                 return false
             }
         }
-        scan(context, source, target)
+        changed += source
+        changed += target
         return true
     }
 
@@ -286,13 +340,14 @@ object MediaFiles {
         return top in allowed || top == Environment.DIRECTORY_DOWNLOADS
     }
 
-    private fun copyViaMediaStore(context: Context, item: MediaItem, name: String, relativePath: String): Boolean {
+    /** The copy's Uri, or null if it failed. */
+    private fun copyViaMediaStore(context: Context, item: MediaItem, name: String, relativePath: String, volume: String, modified: Long = item.takenAt): Uri? {
         val resolver = context.contentResolver
         val collection = when {
             relativePath.startsWith(Environment.DIRECTORY_DOWNLOADS) ->
-                MediaStore.Downloads.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY)
-            item.isVideo -> MediaStore.Video.Media.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY)
-            else -> MediaStore.Images.Media.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY)
+                MediaStore.Downloads.getContentUri(volume)
+            item.isVideo -> MediaStore.Video.Media.getContentUri(volume)
+            else -> MediaStore.Images.Media.getContentUri(volume)
         }
         val values = ContentValues().apply {
             // MediaStore renames on a clash ("IMG_1 (1).jpg"), so no overwrite is possible.
@@ -302,24 +357,31 @@ object MediaFiles {
             put(MediaStore.MediaColumns.DATE_TAKEN, item.takenAt)
             put(MediaStore.MediaColumns.IS_PENDING, 1)
         }
-        val target: Uri = resolver.insert(collection, values) ?: return false
+        // Throws when the card was taken out.
+        val target: Uri = runCatching { resolver.insert(collection, values) }.getOrNull() ?: return null
         return try {
-            resolver.openInputStream(item.uri).use { input ->
+            // With the location in it, when Lumen may have that.
+            resolver.openInputStream(if (canReadWhole(context) && ExternalMedia.isMediaStore(item.uri)) MediaStore.setRequireOriginal(item.uri) else item.uri).use { input ->
                 resolver.openOutputStream(target).use { output ->
                     if (input == null || output == null) error("stream unavailable")
                     input.copyTo(output)
                 }
             }
+            // A photo without EXIF is dated by its file: the copy keeps its place in the timeline.
+            runCatching { filePath(context, item.copy(uri = target))?.let { File(it).setLastModified(modified) } }
             resolver.update(target, ContentValues().apply { put(MediaStore.MediaColumns.IS_PENDING, 0) }, null, null)
-            true
+            target
         } catch (e: Exception) {
             resolver.delete(target, null, null)
-            false
+            null
         }
     }
 
-    private suspend fun copyViaFile(context: Context, item: MediaItem, name: String, relativePath: String): Boolean {
-        val dir = File(Environment.getExternalStorageDirectory(), relativePath)
+    /** Copies the file; the path to index goes into [written]. */
+    private fun copyViaFile(
+        context: Context, item: MediaItem, name: String, relativePath: String, volume: String, written: MutableList<File>,
+    ): Boolean {
+        val dir = File(root(context, volume) ?: return false, relativePath)
         if (!dir.exists() && !dir.mkdirs()) return false
         val target = uniqueFile(dir, name)
         val ok = runCatching {
@@ -333,7 +395,7 @@ object MediaFiles {
             target.delete()
             return false
         }
-        scan(context, target)
+        written += target
         return true
     }
 
@@ -361,6 +423,10 @@ object MediaFiles {
 
     /** Re-indexes [files]; scanning a path that no longer exists removes its stale entry. */
     private suspend fun scan(context: Context, vararg files: File) = suspendCancellableCoroutine { cont ->
+        if (files.isEmpty()) {
+            cont.resume(Unit)
+            return@suspendCancellableCoroutine
+        }
         var remaining = files.size
         MediaScannerConnection.scanFile(context, files.map { it.absolutePath }.toTypedArray(), null) { _, _ ->
             if (--remaining == 0 && cont.isActive) cont.resume(Unit)
@@ -373,10 +439,16 @@ object MediaFiles {
      * its photos and videos move through MediaStore (the caller gets the write grant), leaving
      * the old folder behind with anything that isn't media.
      */
-    suspend fun renameAlbum(context: Context, items: List<MediaItem>, oldPath: String, newPath: String): FileResult =
+    suspend fun renameAlbum(
+        context: Context,
+        items: List<MediaItem>,
+        oldPath: String,
+        newPath: String,
+        volume: String = MediaStore.VOLUME_EXTERNAL_PRIMARY,
+    ): FileResult =
         withContext(Dispatchers.IO) {
-            if (Environment.isExternalStorageManager()) {
-                val root = Environment.getExternalStorageDirectory()
+            val root = root(context, volume)
+            if (Environment.isExternalStorageManager() && root != null) {
                 val from = File(root, oldPath)
                 val to = File(root, newPath)
                 if (!to.exists() && from.renameTo(to)) {
@@ -386,7 +458,7 @@ object MediaFiles {
                     return@withContext FileResult(done = items.size, failed = 0, needsAllFilesAccess = false)
                 }
             }
-            move(context, items, newPath)
+            move(context, items, newPath, volume)
         }
 
     fun displayName(context: Context, item: MediaItem): String? =

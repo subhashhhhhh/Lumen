@@ -54,6 +54,19 @@ fun pageWidth(besides: Dp = 0.dp): Dp = windowWidth() - (if (isWideWindow()) Sid
 @Composable
 fun splitPages(): Boolean = pageWidth() >= 800.dp
 
+/**
+ * Settings shows its list and a category side by side: only with room for both. A tablet held
+ * upright (660 dp, less the side bar and the list) left the category a strip of a few letters.
+ */
+@Composable
+fun splitSettings(): Boolean = isWideWindow() && settingsFitSplit(pageWidth())
+
+/** Whether a page [width] wide has room for the list and a phone's width less a little beside it. */
+fun settingsFitSplit(width: Dp): Boolean = width >= SettingsList + 360.dp
+
+/** The list's width when Settings is split. */
+val SettingsList: Dp = 380.dp
+
 /** Centres the content at most [ReadableWidth] wide (fills the width on a phone). */
 fun Modifier.readableWidth(): Modifier = fillMaxWidth().wrapContentWidth().widthIn(max = ReadableWidth).fillMaxWidth()
 

@@ -19,6 +19,8 @@ import coil3.BitmapImage
 import coil3.request.CachePolicy
 import coil3.request.ImageRequest
 import coil3.request.allowHardware
+import coil3.size.Scale
+import com.subhashh.lumen.data.edit.RawDecoder
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import okio.Path.Companion.toOkioPath
@@ -51,10 +53,13 @@ class GridThumbnailFetcher(
     override suspend fun fetch(): FetchResult = withContext(Dispatchers.IO) {
         // One entry per file version and size: a rotate or edit changes the version. Videos are
         // v2: first frames now, where v1 had Android's mid-video pick.
-        // Images that can be see-through are t1: squares behind them now (#27), where v1 was black.
+        // Images that can be see-through are t2: kept see-through (t1 had squares behind them).
+        // RAW is r1: upright, where v1 could lie on its side.
+        val raw = RawDecoder.isRaw(data.item)
         val version = when {
             data.item.isVideo -> "v2"
-            Checkerboard.mayBeTransparent(data.item) -> "t1"
+            SeeThrough.possible(data.item) -> "t2"
+            raw -> "r1"
             else -> "v1"
         }
         val key = "$version:${data.item.id}@${data.item.modified}:${data.sizePx}"
@@ -63,26 +68,26 @@ class GridThumbnailFetcher(
                 return@withContext ImageFetchResult(cached.asImage(), isSampled = true, dataSource = DataSource.DISK)
             }
         }
-        val decoded = if (data.item.mimeType in BundledDecoderTypes || com.subhashh.lumen.data.vault.Vault.isVault(data.item)) {
+        val bitmap = if (data.item.mimeType in BundledDecoderTypes || raw || com.subhashh.lumen.data.vault.Vault.isVault(data.item)) {
             decodeWithLoader(data.item, data.sizePx)
         } else {
             create(options.context, data.item, data.sizePx)
         }
-        val bitmap = if (Checkerboard.mayBeTransparent(data.item)) Checkerboard.under(decoded) else decoded
-        if (data.persist) save(key, bitmap)
+        if (data.persist) save(key, bitmap, seeThrough = SeeThrough.possible(data.item) && SeeThrough.any(bitmap))
         ImageFetchResult(bitmap.asImage(), isSampled = true, dataSource = DataSource.DISK)
     }
 
     /**
      * AVIF and JPEG XL go through Coil's own pipeline, where Lumen's bundled decoders live: the
      * phone's AVIF decoder (used by ImageDecoder and Android's thumbnails) fails on some devices,
-     * and no phone has a JPEG XL one.
+     * and no phone has a JPEG XL one. Camera RAW too, which is turned upright there.
      */
     private suspend fun decodeWithLoader(item: MediaItem, sizePx: Int): Bitmap {
         val result = imageLoader.execute(
             ImageRequest.Builder(options.context)
                 .data(item.uri)
                 .size(sizePx, sizePx)
+                .apply { if (RawDecoder.isRaw(item)) scale(Scale.FILL) }
                 .allowHardware(false)
                 .memoryCachePolicy(CachePolicy.DISABLED)
                 .build(),
@@ -90,12 +95,14 @@ class GridThumbnailFetcher(
         return (result.image as? BitmapImage)?.bitmap ?: error("Couldn't decode ${item.uri}")
     }
 
-    private fun save(key: String, bitmap: Bitmap) {
+    private fun save(key: String, bitmap: Bitmap, seeThrough: Boolean) {
         // Null when another request is writing the same thumbnail right now; it'll be there next time.
         val editor = cache.openEditor(key) ?: return
         try {
             val software = if (bitmap.config == Bitmap.Config.HARDWARE) bitmap.copy(Bitmap.Config.ARGB_8888, false) else bitmap
-            editor.data.toFile().outputStream().use { software.compress(Bitmap.CompressFormat.JPEG, JpegQuality, it) }
+            // JPEG has no transparency: see-through parts would come back black.
+            val format = if (seeThrough) Bitmap.CompressFormat.WEBP_LOSSY else Bitmap.CompressFormat.JPEG
+            editor.data.toFile().outputStream().use { software.compress(format, JpegQuality, it) }
             editor.commit()
         } catch (e: Exception) {
             editor.abort()
@@ -141,9 +148,11 @@ class GridThumbnailFetcher(
                 // Hidden files aren't in MediaStore: no system thumbnails.
                 isFile -> decodeOriginal(ImageDecoder.createSource(File(item.uri.path!!)), sizePx)
                 // Android's thumbnails are JPEG: see-through parts come out black. From the original.
-                Checkerboard.mayBeTransparent(item) -> decodeOriginal(ImageDecoder.createSource(context.contentResolver, item.uri), sizePx)
+                SeeThrough.possible(item) -> decodeOriginal(ImageDecoder.createSource(context.contentResolver, item.uri), sizePx)
                 // Small cells don't need the original: Android's thumbnail cache is sharp enough.
-                sizePx <= SystemThumbnailMaxPx -> context.contentResolver.loadThumbnail(item.uri, size, null)
+                // HEIC takes as long to decode small as whole (five times a JPEG), so it uses them for
+                // the usual three columns too.
+                sizePx <= (if (item.isHeic) HeicSystemThumbnailMaxPx else SystemThumbnailMaxPx) -> context.contentResolver.loadThumbnail(item.uri, size, null)
                 else -> decodeOriginal(ImageDecoder.createSource(context.contentResolver, item.uri), sizePx)
             }
         }
@@ -200,5 +209,8 @@ class GridThumbnailFetcher(
 
         /** Matches ImageKeys.SystemThumbnailMaxPx: above it, Android's thumbnails look soft. */
         const val SystemThumbnailMaxPx = 320
+
+        /** Android keeps its thumbnails at 512 px. */
+        const val HeicSystemThumbnailMaxPx = 512
     }
 }

@@ -40,6 +40,7 @@ import coil3.memory.MemoryCache
 import coil3.request.ImageRequest
 import com.subhashh.lumen.ui.images.ImageKeys
 import com.subhashh.lumen.ui.images.screenImage
+import com.subhashh.lumen.ui.images.slowToDecode
 import kotlin.math.roundToInt
 import android.os.Handler
 import android.os.Looper
@@ -67,6 +68,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.mandatorySystemGestures
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -214,6 +216,13 @@ fun ViewerScreen(
      * to the page.
      */
     parked: Boolean = false,
+    /** The stack a photo is in, oldest first; null when it's in none. [onStackPick] shows another of it. */
+    stackOf: (MediaItem) -> List<MediaItem>? = { null },
+    onStackPick: (MediaItem) -> Unit = {},
+    onStackTop: (MediaItem) -> Unit = {},
+    onStackRemove: (MediaItem) -> Unit = {},
+    /** Like [onConfirmDelete], to Recently Deleted, for several. */
+    onConfirmDeleteAll: (items: List<MediaItem>, proceed: () -> Unit) -> Unit = { _, proceed -> proceed() },
     modifier: Modifier = Modifier,
 ) {
     val context = LocalContext.current
@@ -374,6 +383,13 @@ fun ViewerScreen(
     LaunchedEffect(current?.id) {
         hdrMode = LumenPrefs(context).hdrMode
         hdrRatio = if (current != null && hdrMode != HdrMode.Off) UltraHdr.fullHdrRatio(context, current) else null
+    }
+    // The details sheet's contents, read while the photo is being looked at, so a swipe up shows
+    // them at once. Not for photos swiped past.
+    LaunchedEffect(current?.id, current?.modified, current?.name, current?.relativePath) {
+        val item = current ?: return@LaunchedEffect
+        delay(250)
+        runCatching { com.subhashh.lumen.data.MediaDetailsLoader.prepare(context, item) }
     }
     // Full HDR turns the screen all the way up while an HDR photo or video is shown, like
     // Chrome: HDR needs brightness to work with. (desiredHdrHeadroom can only lower Android's
@@ -639,8 +655,15 @@ fun ViewerScreen(
         // swipes land on an already-sharp placeholder.
         LaunchedEffect(pager.settledPage, items) {
             val loader = SingletonImageLoader.get(context)
-            for (i in pager.settledPage - 1..pager.settledPage + 1) {
-                val item = items.getOrNull(i) ?: continue
+            // In a stack, the photos either side of this one too: the next taps on its strip.
+            val shown = items.getOrNull(pager.settledPage)
+            val stack = shown?.let(stackOf).orEmpty()
+            val inStack = stack.indexOfFirst { it.id == shown?.id }
+            val near = (pager.settledPage - 1..pager.settledPage + 1).mapNotNull(items::getOrNull) +
+                listOfNotNull(stack.getOrNull(inStack - 1), stack.getOrNull(inStack + 1))
+            for (item in near) {
+                // Their pages decode these under the same key; asking here too would decode them twice.
+                if (item.slowToDecode) continue
                 val key = ImageKeys.screen(item)
                 if (loader.memoryCache?.get(MemoryCache.Key(key)) != null) continue
                 val target = fullScreenRect(item, width, height)
@@ -716,6 +739,8 @@ fun ViewerScreen(
             if (liveText.selection != null) liveText.clear() else liveText.showAll = false
         }
 
+        val systemGestures = WindowInsets.mandatorySystemGestures
+        val gestureDensity = LocalDensity.current
         Box(
             Modifier
                 .fillMaxSize()
@@ -725,6 +750,7 @@ fun ViewerScreen(
                     motion = motion,
                     enabled = { !zoomed && !panelTouch },
                     dismissDistance = { height * DismissThreshold },
+                    systemGestureBottom = { systemGestures.getBottom(gestureDensity) },
                     onDismiss = close,
                 ),
         ) {
@@ -997,6 +1023,11 @@ fun ViewerScreen(
                             if (player != null) VideoControls(backdrop, player)
                             Spacer(Modifier.height(12.dp))
                         }
+                        val stack = stackOf(current)
+                        if (stack != null) {
+                            StackStrip(stack, current, onPick = onStackPick)
+                            Spacer(Modifier.height(12.dp))
+                        }
                         if (items.size > 1 && !external && filmStrip != FilmStripSize.Off) {
                             FilmStrip(items, pager, filmStrip.heightDp.dp)
                             Spacer(Modifier.height(12.dp))
@@ -1044,6 +1075,18 @@ fun ViewerScreen(
                     onRemind = onRemind,
                     onCopyEdit = onCopyEdit,
                     onPasteEdit = onPasteEdit,
+                    stack = stackOf(current)?.let { stack ->
+                        listOf(
+                            MenuItem(stringResource(R.string.viewer_stack_make_top)) { onStackTop(current) },
+                            MenuItem(stringResource(R.string.viewer_stack_remove)) { onStackRemove(current) },
+                            MenuItem(stringResource(R.string.viewer_stack_keep_only)) {
+                                val others = stack.filter { it.id != current.id }
+                                onConfirmDeleteAll(others) {
+                                    requestLauncher.launch(IntentSenderRequest.Builder(MediaActions.trashRequest(context, others)).build())
+                                }
+                            },
+                        )
+                    },
                 ),
                 origin = if (moreAt != null) TransformOrigin(0f, 0f) else TransformOrigin(1f, 0f),
                 modifier = moreAt?.let { at -> Modifier.placedAt(at, margin = 24) } ?: Modifier
@@ -1171,6 +1214,8 @@ private fun viewerMenu(
     onRemind: ((MediaItem) -> Unit)?,
     onCopyEdit: ((MediaItem) -> Unit)?,
     onPasteEdit: ((MediaItem) -> Unit)?,
+    /** What can be done with the photo's stack; null when it's in none. */
+    stack: List<MenuItem>?,
 ): List<List<MenuItem>> {
     val photo = !item.isVideo
     val editable = photo && com.subhashh.lumen.data.edit.PhotoEditSaver.canEdit(item)
@@ -1182,6 +1227,7 @@ private fun viewerMenu(
                 MenuItem(label) { action(item) },
             )
         },
+        stack,
         listOf(
             MenuItem(context.getString(R.string.viewer_move_to_album)) { onMoveToAlbum(item) },
             MenuItem(context.getString(R.string.viewer_copy_to_album)) { onCopyToAlbum(item) },

@@ -446,9 +446,14 @@ private fun SectionTitle(
         Text(text, fontSize = 20.sp, fontWeight = Lumen.type.strong, color = MaterialTheme.colorScheme.onBackground)
         if (detail != null) {
             Spacer(Modifier.width(8.dp))
-            Text(detail, fontSize = 15.sp, color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.6f))
+            // Cut short before the action is: that one was left a letter's width in Russian.
+            Text(
+                detail, fontSize = 15.sp, color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.6f),
+                maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f),
+            )
+        } else {
+            Spacer(Modifier.weight(1f))
         }
-        Spacer(Modifier.weight(1f))
         if (action != null && material) {
             // Material: a tonal chip, as Android's own apps offer a list's order.
             val scheme = MaterialTheme.colorScheme

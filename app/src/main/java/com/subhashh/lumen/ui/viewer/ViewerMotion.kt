@@ -236,11 +236,13 @@ fun Modifier.viewerDrag(
     motion: ViewerMotion,
     enabled: () -> Boolean,
     dismissDistance: () -> Float,
+    /** Pixels along the bottom that are Android's: its swipe up goes home, and mustn't open the details too. */
+    systemGestureBottom: () -> Int,
     onDismiss: (Velocity) -> Unit,
 ): Modifier = pointerInput(motion) {
     awaitEachGesture {
         val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
-        if (!enabled()) return@awaitEachGesture
+        if (!enabled() || down.position.y >= size.height - systemGestureBottom()) return@awaitEachGesture
         val slop = viewConfiguration.touchSlop
         val tracker = VelocityTracker()
         tracker.addPointerInputChange(down)

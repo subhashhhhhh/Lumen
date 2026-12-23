@@ -15,6 +15,7 @@ import com.subhashh.lumen.ai.AiSettings
 import com.subhashh.lumen.ai.IndexSchedule
 import com.subhashh.lumen.ai.LumenAiHost
 import com.subhashh.lumen.ai.MediaRef
+import com.subhashh.lumen.data.edit.RawDecoder
 import com.subhashh.lumen.data.vault.Vault
 import com.subhashh.lumen.data.vault.VaultMediaDataSource
 
@@ -41,8 +42,14 @@ class AiHost(context: Context) : LumenAiHost {
         }
     }
 
-    /** JPEG XL photos, which Android can't decode: read with the bundled decoder, so they're searchable too. */
+    /**
+     * JPEG XL photos, which Android can't decode: read with the bundled decoder, so they're searchable
+     * too. RAW photos, turned upright as Lumen shows them: faces and text are found where they are.
+     */
     override fun photo(context: Context, item: MediaRef, maxSide: Int): Bitmap? {
+        if (RawDecoder.isRaw(item.mimeType, item.name) && item.uri.scheme == "content") {
+            return runCatching { RawStill.decode(context, item.uri, maxSide) }.getOrNull()
+        }
         if (item.mimeType != JxlType || item.uri.scheme != "content") return null
         val bytes = context.contentResolver.openInputStream(item.uri)?.use { it.readBytes() } ?: return null
         val size = JxlCoder.getSize(bytes) ?: return null
@@ -90,8 +97,9 @@ fun MediaItem.toRef() = MediaRef(
     takenAt = takenAt,
     durationMs = durationMs,
     // JPEG XL files indexed before Lumen could decode them were recorded as unreadable. A version
-    // of its own (the indexes are keyed by it) has them read once more.
-    modified = if (mimeType == JxlType) modified + 1 else modified,
+    // of its own (the indexes are keyed by it) has them read once more. RAW files likewise: they
+    // were read lying on their side.
+    modified = if (mimeType == JxlType || RawDecoder.isRaw(mimeType, name)) modified + 1 else modified,
     name = name,
 )
 

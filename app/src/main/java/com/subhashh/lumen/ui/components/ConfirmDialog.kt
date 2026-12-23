@@ -59,6 +59,10 @@ data class Confirmation(
     /** With [toggle]: runs instead of [onConfirm], with the switch's state. */
     val onConfirmToggle: ((Boolean) -> Unit)? = null,
     val onConfirm: () -> Unit = {},
+    /** Only the confirm button (a result to acknowledge), no Cancel. */
+    val confirmOnly: Boolean = false,
+    /** Runs however the dialog closes (a button, Back, a tap outside). */
+    val onClose: (() -> Unit)? = null,
 )
 
 /**
@@ -69,6 +73,8 @@ data class Confirmation(
 @Composable
 fun ConfirmDialog(confirmation: Confirmation?, onDismiss: () -> Unit) {
     val open = confirmation != null
+    val closing = confirmation?.onClose
+    val onDismiss = { onDismiss(); closing?.invoke(); Unit }
     // Added when it opens, not composed all along and switched on: Back goes to the newest
     // handler, and a viewer opened since (its own handlers) would otherwise take it (#24).
     if (open) BackHandler(onBack = onDismiss)
@@ -107,7 +113,7 @@ fun ConfirmDialog(confirmation: Confirmation?, onDismiss: () -> Unit) {
                 }
                 Spacer(Modifier.height(18.dp))
                 DialogButtons(
-                    cancel = c.cancel ?: stringResource(R.string.common_cancel),
+                    cancel = if (c.confirmOnly) null else c.cancel ?: stringResource(R.string.common_cancel),
                     onCancel = { onDismiss(); c.onCancel?.invoke() },
                     confirm = c.confirm,
                     onConfirm = {

@@ -3,6 +3,8 @@ package com.subhashh.lumen.ui.images
 import coil3.ImageLoader
 import coil3.request.ImageRequest
 import com.subhashh.lumen.data.MediaItem
+import com.subhashh.lumen.data.edit.RawDecoder
+import com.subhashh.lumen.data.isHeic
 import coil3.memory.MemoryCache
 
 /**
@@ -13,6 +15,12 @@ import coil3.memory.MemoryCache
  */
 fun screenImage(item: MediaItem, width: Int, height: Int): Any =
     if (item.isVideo) com.subhashh.lumen.data.GridThumbnail(item, minOf(width, height).coerceAtLeast(1), persist = false) else item.uri
+
+/**
+ * HEIC and RAW take Android several times as long as a JPEG, at any size: the viewer decodes each
+ * once and shares it ([ImageKeys.screen]), where a JPEG's page and flights decode their own.
+ */
+val MediaItem.slowToDecode: Boolean get() = isHeic || RawDecoder.isRaw(this)
 
 /** Identifies one version of a file: a rotate or edit changes [MediaItem.modified], and with it every key. */
 val MediaItem.version: String get() = "$id@$modified"

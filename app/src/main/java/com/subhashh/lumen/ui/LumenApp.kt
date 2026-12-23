@@ -59,7 +59,7 @@ private val MediaPermissions = when {
 }
 
 /** Full or partial ("Select photos") access both count — partial users just see fewer items. */
-private fun Context.hasMediaAccess(): Boolean = MediaPermissions.any {
+internal fun Context.hasMediaAccess(): Boolean = MediaPermissions.any {
     ContextCompat.checkSelfPermission(this, it) == PackageManager.PERMISSION_GRANTED
 }
 

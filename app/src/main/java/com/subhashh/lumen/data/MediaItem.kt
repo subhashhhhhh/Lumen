@@ -1,6 +1,7 @@
 package com.subhashh.lumen.data
 
 import android.net.Uri
+import android.provider.MediaStore
 import androidx.compose.runtime.Immutable
 
 @Immutable
@@ -28,4 +29,6 @@ data class MediaItem(
     val size: Long = 0,
     /** HDR video (PQ or HLG: HDR10, HDR10+, Dolby Vision's base layer, HLG). */
     val hdrVideo: Boolean = false,
+    /** MediaStore's name for the storage it's on: the phone's own, or an SD card's. [relativePath] is within it. */
+    val volume: String = MediaStore.VOLUME_EXTERNAL_PRIMARY,
 )

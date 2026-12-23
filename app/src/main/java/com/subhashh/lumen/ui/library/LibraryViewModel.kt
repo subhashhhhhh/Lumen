@@ -10,6 +10,7 @@ import com.subhashh.lumen.data.HiddenMedia
 import com.subhashh.lumen.data.LumenPrefs
 import com.subhashh.lumen.data.MediaItem
 import com.subhashh.lumen.data.MediaRepository
+import com.subhashh.lumen.data.PhotoStacks
 import com.subhashh.lumen.data.edit.EditOriginals
 import android.database.ContentObserver
 import android.os.Handler
@@ -17,12 +18,16 @@ import android.os.Looper
 import android.provider.MediaStore
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.conflate
+import kotlinx.coroutines.flow.filterNotNull
+import kotlinx.coroutines.flow.merge
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -45,6 +50,30 @@ class LibraryViewModel(application: Application) : AndroidViewModel(application)
     val items: StateFlow<List<MediaItem>?> = combine(_allItems, _excluded) { all, excluded ->
         all?.let { list -> if (excluded.isEmpty) list else list.filterNot { excluded.covers(it) } }
     }.stateIn(viewModelScope, SharingStarted.Eagerly, null)
+
+    private val photoStacks = PhotoStacks(application)
+    private val _stacks = MutableStateFlow<List<List<Long>>>(emptyList())
+    /** Photos that are takes of the same shot ([PhotoStacks]), by id; what was found last time until it's looked at again. */
+    val stacks: StateFlow<List<List<Long>>> = _stacks.asStateFlow()
+    private val savedStacks = viewModelScope.launch { _stacks.value = photoStacks.saved() }
+
+    /**
+     * Keeps [stacks] up to date while it's collected (the main screen, with stacks on): after the
+     * library changes, and as Smart Search and Text Reading get through it, at most every few seconds.
+     */
+    @OptIn(com.subhashh.lumen.ai.LumenAiEngine::class)
+    suspend fun watchStacks() {
+        merge(items.filterNotNull(), com.subhashh.lumen.ai.SmartIndex.progress, com.subhashh.lumen.ai.SmartIndex.textProgress)
+            .conflate()
+            .collect {
+                val library = items.value ?: return@collect
+                savedStacks.join()
+                runCatching { photoStacks.find(library) }
+                    .onSuccess { _stacks.value = it }
+                    .onFailure { if (it is kotlinx.coroutines.CancellationException) throw it }
+                delay(5_000)
+            }
+    }
 
     private val _trash = MutableStateFlow<List<MediaItem>>(emptyList())
     val trash: StateFlow<List<MediaItem>> = _trash.asStateFlow()
@@ -82,11 +111,34 @@ class LibraryViewModel(application: Application) : AndroidViewModel(application)
 
     override fun onCleared() = watchMedia(false)
 
+    private var loading: Job? = null
+    private var loadAgain = false
+
+    /**
+     * Reads the library again. One read at a time: asked for during one, another follows it.
+     * Moving photos one after another asks twice per photo, and each read holds the whole library.
+     */
     fun refresh() {
-        viewModelScope.launch {
+        if (loading?.isActive == true) {
+            loadAgain = true
+            return
+        }
+        loading = viewModelScope.launch {
+            do {
+                loadAgain = false
+                load()
+            } while (loadAgain)
+        }
+    }
+
+    private suspend fun load() {
+        coroutineScope {
             val library = async { repository.loadLibrary() }
             val trash = async { repository.loadTrash() }
-            _allItems.value = library.await()
+            val loaded = library.await()
+            // Stacks first, so the grid opens with them closed.
+            savedStacks.join()
+            _allItems.value = loaded
             _trash.value = trash.await()
             // Kept originals follow photos that got a new id (shown again after hiding, moved) and
             // let go of those that are gone (see EditOriginals.prune); only with the whole library

@@ -38,6 +38,7 @@ ICONS = [
     ("Close", "dismiss", "regular"),
     ("Filter", "filter", "regular"),
     ("Settings", "settings", "regular"),
+    ("Stack", "square_multiple", "filled"),
     ("Check", "checkmark", "regular"),
     ("More", "more_vertical", "regular"),
     ("Add", "add", "regular"),

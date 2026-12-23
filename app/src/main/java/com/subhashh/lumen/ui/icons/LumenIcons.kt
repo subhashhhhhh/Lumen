@@ -41,6 +41,7 @@ object LumenIcons {
     val Close: ImageVector get() = if (material) MaterialIcons.Close else FluentIcons.Close
     val Filter: ImageVector get() = if (material) MaterialIcons.Filter else FluentIcons.Filter
     val Settings: ImageVector get() = if (material) MaterialIcons.Settings else FluentIcons.Settings
+    val Stack: ImageVector get() = if (material) MaterialIcons.Stack else FluentIcons.Stack
     val Check: ImageVector get() = if (material) MaterialIcons.Check else FluentIcons.Check
     val More: ImageVector get() = if (material) MaterialIcons.More else FluentIcons.More
     val Add: ImageVector get() = if (material) MaterialIcons.Add else FluentIcons.Add

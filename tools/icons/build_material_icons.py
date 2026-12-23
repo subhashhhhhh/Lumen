@@ -41,6 +41,7 @@ ICONS = [
     ("Close", "close", False),
     ("Filter", "filter_list", False),
     ("Settings", "settings", False),
+    ("Stack", "filter_none", False),
     ("Check", "check", False),
     ("More", "more_vert", False),
     ("Add", "add", False),

@@ -387,6 +387,11 @@ class LumenPrefs(context: Context) {
         get() = prefs.getBoolean(KeyAiMoved, false)
         set(value) = prefs.edit { putBoolean(KeyAiMoved, value) }
 
+    /** Settings → Library → Stack Similar Photos ([PhotoStacks]). */
+    var stackPhotos: Boolean
+        get() = prefs.getBoolean(KeyStackPhotos, true)
+        set(value) = prefs.edit { putBoolean(KeyStackPhotos, value) }
+
     var curvedEdge: Boolean
         get() = prefs.getBoolean(KeyCurvedEdge, false)
         set(value) = prefs.edit { putBoolean(KeyCurvedEdge, value) }
@@ -463,6 +468,7 @@ class LumenPrefs(context: Context) {
         const val KeyAppLock = "app_lock"
         const val KeyAppLockMinutes = "app_lock_minutes"
         const val KeyCurvedEdge = "curved_edge"
+        const val KeyStackPhotos = "stack_photos"
         const val KeyPeopleSquare = "people_square"
         const val KeyVideoDetail = "video_detail"
         const val KeyTextRateShort = "text_rate_short"

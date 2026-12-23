@@ -247,6 +247,12 @@ object EditOriginals {
         }
     }
 
+    /** Lumen moved [from]'s photo to another storage as a new file, [to]: its kept original goes with it. */
+    fun movedTo(context: Context, from: Long, to: Long, relativePath: String, name: String) {
+        moved(context, from, relativePath, name)
+        rekey(folder(context), from, to)
+    }
+
     /** Files [from]'s original, edit and details under [to]; not if [to] already has an original. */
     internal fun rekey(folder: File, from: Long, to: Long): Boolean {
         if (original(folder, to) != null || File(folder, "$to.properties").exists()) return false

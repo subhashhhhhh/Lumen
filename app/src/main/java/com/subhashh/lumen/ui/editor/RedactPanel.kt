@@ -44,7 +44,7 @@ internal class RedactFound(val faces: List<Redaction>, val lines: List<Redaction
                 val store = FaceStore.of(context)
                 // Only faces found in the file as it is now: if it changed since (edited in another
                 // app), the boxes could sit beside the faces and leave them showing.
-                if (store.indexed()[item.id] != item.modified) return@runCatching emptyList()
+                if (store.indexed()[item.id] != item.toRef().modified) return@runCatching emptyList()
                 store.facesIn(item.id).filter { it.atMs == null }.map { face ->
                     val (l, t, r, b) = face.box
                     // A little bigger than the detector's box: hair, ears and the chin's edge.

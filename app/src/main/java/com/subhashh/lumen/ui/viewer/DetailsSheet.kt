@@ -156,8 +156,11 @@ fun DetailsSheet(
     val colors = sheetColors()
     val glass = LocalGlassColors.current
     // Read again when the file is renamed, moved or changed while the sheet is open (#58): its id stays.
-    val details by produceState<MediaDetails?>(null, item.id, locationRefresh, item.name, item.relativePath, item.modified) {
-        value = MediaDetailsLoader.load(context, item)
+    // Usually there already: the viewer reads them as the photo settles.
+    val details by produceState(remember { MediaDetailsLoader.cached(context, item) }, item.id, locationRefresh, item.name, item.relativePath, item.modified) {
+        val details = MediaDetailsLoader.load(context, item)
+        value = details
+        MediaDetailsLoader.hdr(context, item)?.let { value = details.copy(hdr = it) }
     }
     // Every face here, read again when faces change (one was just named).
     val faceVersion by FaceStore.changes.collectAsState()
