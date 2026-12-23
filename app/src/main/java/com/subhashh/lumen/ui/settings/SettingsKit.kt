@@ -289,11 +289,11 @@ internal fun badgeTones(color: Color): Pair<Color, Color> {
 }
 
 /**
- * For a row's value: at most 60% of what the row has left for it and the title. A long one ("Up to
+ * For a row's value: at most 55% of what the row has left for it and the title. A long one ("Up to
  * Date" in Russian) took everything, and the title went down the row a letter at a time.
  */
 private fun Modifier.leavesRoomForTitle(): Modifier = layout { measurable, constraints ->
-    val limit = if (constraints.hasBoundedWidth) constraints.copy(minWidth = 0, maxWidth = constraints.maxWidth * 3 / 5) else constraints
+    val limit = if (constraints.hasBoundedWidth) constraints.copy(minWidth = 0, maxWidth = constraints.maxWidth * 55 / 100) else constraints
     val placeable = measurable.measure(limit)
     layout(placeable.width, placeable.height) { placeable.place(0, 0) }
 }
