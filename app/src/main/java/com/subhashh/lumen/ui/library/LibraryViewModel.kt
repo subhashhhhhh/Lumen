@@ -18,6 +18,7 @@ import android.os.Looper
 import android.provider.MediaStore
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -110,8 +111,28 @@ class LibraryViewModel(application: Application) : AndroidViewModel(application)
 
     override fun onCleared() = watchMedia(false)
 
+    private var loading: Job? = null
+    private var loadAgain = false
+
+    /**
+     * Reads the library again. One read at a time: asked for during one, another follows it.
+     * Moving photos one after another asks twice per photo, and each read holds the whole library.
+     */
     fun refresh() {
-        viewModelScope.launch {
+        if (loading?.isActive == true) {
+            loadAgain = true
+            return
+        }
+        loading = viewModelScope.launch {
+            do {
+                loadAgain = false
+                load()
+            } while (loadAgain)
+        }
+    }
+
+    private suspend fun load() {
+        coroutineScope {
             val library = async { repository.loadLibrary() }
             val trash = async { repository.loadTrash() }
             val loaded = library.await()
