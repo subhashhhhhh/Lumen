@@ -332,12 +332,12 @@ fun SettingsScreen(
                     SettingsCategory.Developer -> DeveloperPage(prefs, highlight, onConfirm)
                 }
     }
-    if (com.subhashh.lumen.ui.components.isWideWindow()) {
+    if (com.subhashh.lumen.ui.components.splitSettings()) {
         // Two panes, like iPad and Android tablet Settings: the list on the left, the page beside
         // it (Appearance until one is chosen). Each scrolls on its own.
         Row(modifier.fillMaxSize()) {
             CompositionLocalProvider(LocalSettingsBadges provides true, LocalSettingsScroll provides null) {
-                SettingsPage(contentPadding, Modifier.width(380.dp)) {
+                SettingsPage(contentPadding, Modifier.width(com.subhashh.lumen.ui.components.SettingsList)) {
                     mainList()
                     Spacer(Modifier.height(24.dp))
                 }
