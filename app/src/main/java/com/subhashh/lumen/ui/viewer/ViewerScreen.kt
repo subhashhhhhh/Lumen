@@ -68,6 +68,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.mandatorySystemGestures
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -738,6 +739,8 @@ fun ViewerScreen(
             if (liveText.selection != null) liveText.clear() else liveText.showAll = false
         }
 
+        val systemGestures = WindowInsets.mandatorySystemGestures
+        val gestureDensity = LocalDensity.current
         Box(
             Modifier
                 .fillMaxSize()
@@ -747,6 +750,7 @@ fun ViewerScreen(
                     motion = motion,
                     enabled = { !zoomed && !panelTouch },
                     dismissDistance = { height * DismissThreshold },
+                    systemGestureBottom = { systemGestures.getBottom(gestureDensity) },
                     onDismiss = close,
                 ),
         ) {
