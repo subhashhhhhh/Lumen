@@ -98,8 +98,8 @@ object MediaFiles {
                 if (item.relativePath == relativePath && item.volume == volume) continue
                 val ok = when {
                     Environment.isExternalStorageManager() -> moveViaFile(context, item, relativePath, volume, changed)
-                    mediaStoreCanWrite(item, relativePath) && item.volume != volume -> moveAcross(context, item, relativePath, volume)
-                    mediaStoreCanWrite(item, relativePath) -> runCatching {
+                    mediaStoreCanWrite(item, relativePath) && item.volume != volume && canReadWhole(context) -> moveAcross(context, item, relativePath, volume)
+                    mediaStoreCanWrite(item, relativePath) && item.volume == volume -> runCatching {
                         // MediaStore moves the file itself when its folder changes.
                         val values = ContentValues().apply { put(MediaStore.MediaColumns.RELATIVE_PATH, relativePath) }
                         context.contentResolver.update(item.uri, values, null, null) > 0
@@ -287,7 +287,7 @@ object MediaFiles {
     private fun moveAcross(context: Context, item: MediaItem, relativePath: String, volume: String): Boolean {
         val resolver = context.contentResolver
         val name = displayName(context, item) ?: return false
-        val copy = copyViaMediaStore(context, item, name, relativePath, volume) ?: return false
+        val copy = copyViaMediaStore(context, item, name, relativePath, volume, modified = item.modified * 1000) ?: return false
         if (runCatching { resolver.delete(item.uri, null, null) }.getOrDefault(0) <= 0) {
             resolver.delete(copy, null, null)
             return false
@@ -298,6 +298,10 @@ object MediaFiles {
         EditOriginals.movedTo(context, item.id, ContentUris.parseId(copy), relativePath, displayName(context, item.copy(uri = copy)) ?: name)
         return true
     }
+
+    /** Whether Android gives Lumen a photo's file with its location in it: a move without would lose it for good. */
+    private fun canReadWhole(context: Context): Boolean =
+        context.checkSelfPermission(android.Manifest.permission.ACCESS_MEDIA_LOCATION) == android.content.pm.PackageManager.PERMISSION_GRANTED
 
     /** Moves the file; the paths to index again go into [changed]. */
     private fun moveViaFile(context: Context, item: MediaItem, relativePath: String, volume: String, changed: MutableList<File>): Boolean {
@@ -337,7 +341,7 @@ object MediaFiles {
     }
 
     /** The copy's Uri, or null if it failed. */
-    private fun copyViaMediaStore(context: Context, item: MediaItem, name: String, relativePath: String, volume: String): Uri? {
+    private fun copyViaMediaStore(context: Context, item: MediaItem, name: String, relativePath: String, volume: String, modified: Long = item.takenAt): Uri? {
         val resolver = context.contentResolver
         val collection = when {
             relativePath.startsWith(Environment.DIRECTORY_DOWNLOADS) ->
@@ -356,12 +360,15 @@ object MediaFiles {
         // Throws when the card was taken out.
         val target: Uri = runCatching { resolver.insert(collection, values) }.getOrNull() ?: return null
         return try {
-            resolver.openInputStream(item.uri).use { input ->
+            // With the location in it, when Lumen may have that.
+            resolver.openInputStream(if (canReadWhole(context) && ExternalMedia.isMediaStore(item.uri)) MediaStore.setRequireOriginal(item.uri) else item.uri).use { input ->
                 resolver.openOutputStream(target).use { output ->
                     if (input == null || output == null) error("stream unavailable")
                     input.copyTo(output)
                 }
             }
+            // A photo without EXIF is dated by its file: the copy keeps its place in the timeline.
+            runCatching { filePath(context, item.copy(uri = target))?.let { File(it).setLastModified(modified) } }
             resolver.update(target, ContentValues().apply { put(MediaStore.MediaColumns.IS_PENDING, 0) }, null, null)
             target
         } catch (e: Exception) {
