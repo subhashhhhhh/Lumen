@@ -3,4 +3,64 @@
   Lumen's English text. Translations live in values-<language>/strings.xml and are edited on
   Weblate; keep placeholders (%1$s, %2$d) and plural forms as they are.
 --><resources>
-    </resources>
+    <string name="common_cancel">Mégse</string>
+    <string name="common_done">Kész</string>
+    <string name="common_delete">Törlés</string>
+    <string name="common_share">Megosztás</string>
+    <string name="common_copy">Másolás</string>
+    <string name="common_copied">Másolva</string>
+    <string name="common_rename">Átnevezés</string>
+    <string name="common_remove">Eltávolítás</string>
+    <string name="common_save">Mentés</string>
+    <string name="common_back">Vissza</string>
+    <string name="common_open">Megnyitás</string>
+    <string name="common_search">Keresés</string>
+    <string name="common_select_all">Összes kiválasztása</string>
+    <string name="common_settings">Beállítások</string>
+    <string name="common_details">Részletek</string>
+    <string name="common_hide">Elrejtés</string>
+    <string name="common_unhide">Megjelenítés</string>
+    <string name="common_restore">Visszaállítás</string>
+    <string name="common_favorite">Kedvenc</string>
+    <string name="common_unfavorite">Nem kedvenc</string>
+    <string name="common_continue">Folytatás</string>
+    <string name="common_next">Következő</string>
+    <string name="common_not_now">Most nem</string>
+    <string name="common_download">Letöltés</string>
+    <string name="common_install">Telepítés</string>
+    <string name="common_update">Frissítés</string>
+    <string name="common_retry">Újra próbál</string>
+    <string name="common_allow">Engedélyezés</string>
+    <string name="common_on">Be</string>
+    <string name="common_off">Ki</string>
+    <string name="main_people">Emberek</string>
+    <string name="main_albums">Albumok</string>
+    <string name="main_add_name">Név hozzáadása</string>
+    <string name="main_search_looking_inside">Keresés a fotókban…</string>
+    <plurals name="main_search_results">
+        <item quantity="one">Eredmény</item>
+        <item quantity="other">Eredmények</item>
+    </plurals>
+    <string name="main_search_show_less">Kevesebb mutatása</string>
+    <string name="main_search_see_all">Összes megtekintése</string>
+    <string name="main_search_order_best">Legjobb találat</string>
+    <string name="main_search_no_results_hint">Próbáld meg leírni, hogy mi van a fotón, például „macska a kanapén” (a Beállításokban található Intelligens funkciókkal), vagy adj meg egy fájlnevet, egy mappát, egy hónapot vagy egy évet.</string>
+    <string name="main_search_recent">Legutóbbi</string>
+    <string name="main_search_clear">Tisztítás</string>
+    <string name="main_search_from_your_photos">A fotóidból</string>
+    <string name="main_search_try">Próbál</string>
+    <string name="main_search_field_hint">Fájlok, mappák, hónapok, évek</string>
+    <string name="main_merge_with_name">Egybevon ezzel: %1$s?</string>
+    <string name="main_merge">Egybevonás</string>
+    <string name="main_keep_separate">Külön tartás</string>
+    <string name="main_cancel_selection">Kiválasztás visszavonása</string>
+    <string name="main_delete_permanently">Végleges törlés</string>
+    <string name="main_more">Több</string>
+    <string name="main_delete_forever">Törlés örökre</string>
+    <string name="main_selected">Kiválasztva</string>
+    <string name="main_new_album_ellipsis">Új album…</string>
+    <string name="main_album_name_hint">Album neve</string>
+    <string name="main_create">Létrehozás</string>
+    <string name="main_hidden_locked">Zárva</string>
+    <string name="main_album_empty">Üres</string>
+</resources>
