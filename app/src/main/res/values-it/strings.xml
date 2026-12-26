@@ -188,4 +188,15 @@
         <item quantity="many">%1$d elementi saranno nascosti da Lumen e da tutte le app che usano l\'indice multimediale di Android. Le app che usano l\'accesso diretto alla memoria potranno vederli. Puoi trovarli in Raccolte → Nascosti</item>
         <item quantity="other">%1$d elementi saranno nascosti da Lumen e da tutte le app che usano l\'indice multimediale di Android. Le app che usano l\'accesso diretto alla memoria potranno vederli. Puoi trovarli in Raccolte → Nascosti</item>
     </plurals>
+    <string name="main_reset_lock_message">Il tuo telefono non ha un blocco schermo, quindi chiunque lo possiede potrebbe farlo. Le tue foto nascoste rimangono nascoste; imposterai un nuovo blocco schermo ora.</string>
+    <string name="main_vault_wrong_lock">Questa cassaforte è stata creata con un blocco di Lumen diverso; entralo per aprirla</string>
+    <string name="main_vault_partial_encrypt">%1$d finito,%2$d non è stato criptato ed è rimasto com\'erano</string>
+    <string name="main_encrypt_hidden_on">Cripta Nascoste è abilitato</string>
+    <plurals name="main_encrypted_items">
+        <item quantity="one">Criptato %1$d oggetto nascosto</item>
+        <item quantity="many">Criptati %1$d oggetti nascosti</item>
+        <item quantity="other">Criptati %1$d oggetti nascosti</item>
+    </plurals>
+    <string name="main_deleted">Cancellato</string>
+    <string name="main_delete_failed">Non è stato possibile cancellare %1$d di %2$d</string>
 </resources>
