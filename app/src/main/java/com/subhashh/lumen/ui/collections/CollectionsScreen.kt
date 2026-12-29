@@ -90,6 +90,7 @@ fun CollectionsScreen(
     people: List<Pair<Person, MediaItem>>,
     /** Where photos were taken, the most photographed first; empty until found. */
     places: List<com.subhashh.lumen.data.Place>,
+    globe: com.subhashh.lumen.ui.places.GlobeState,
     gridState: LazyGridState,
     contentPadding: PaddingValues,
     onOpen: (key: String) -> Unit,
@@ -161,6 +162,7 @@ fun CollectionsScreen(
             fullWidth {
                 com.subhashh.lumen.ui.places.PlacesRow(
                     places,
+                    globe,
                     coverTransition,
                     onOpen = { if (selection == null) onOpen(it) },
                     modifier = Modifier.graphicsLayer { alpha = if (selection != null) 0.4f else 1f },

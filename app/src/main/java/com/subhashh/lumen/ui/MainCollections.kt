@@ -33,6 +33,8 @@ internal class CollectionPages(
     val documentsPage: @Composable (Modifier) -> Unit,
     /** Every place photos were taken. */
     val placesPage: @Composable (Modifier) -> Unit,
+    /** Those places on a globe, full screen. */
+    val globePage: @Composable (Modifier) -> Unit,
 )
 
 /**
@@ -173,6 +175,7 @@ internal fun MainState.collectionPages(
             folders = folders,
             people = people,
             places = places,
+            globe = globe,
             documents = documents,
             gridState = collectionsGrid,
             contentPadding = PaddingValues(top = statusTop + 64.dp, bottom = navBottom + 96.dp),
@@ -180,6 +183,7 @@ internal fun MainState.collectionPages(
             modifier = pageModifier,
             onOpen = { key ->
                 personFromPeople = false
+                globeFromPlaces = false
                 if (key == CollectionKeys.Hidden) openHidden() else openCollectionFromCard(key)
             },
         ) else CollectionsScreen(
@@ -193,12 +197,14 @@ internal fun MainState.collectionPages(
             folders = folders,
             people = people,
             places = places,
+            globe = globe,
             gridState = collectionsGrid,
             contentPadding = PaddingValues(top = statusTop + 16.dp, bottom = navBottom + 96.dp),
             coverTransition = coverTransition,
             modifier = pageModifier,
             onOpen = { key ->
                 personFromPeople = false
+                globeFromPlaces = false
                 if (key == CollectionKeys.Hidden) openHidden() else openCollectionFromCard(key)
             },
         )
@@ -216,16 +222,35 @@ internal fun MainState.collectionPages(
     val placesPage: @Composable (Modifier) -> Unit = { pageModifier ->
         com.subhashh.lumen.ui.places.PlacesScreen(
             places = places,
+            globe = globe,
             gridState = placesGrid,
             contentPadding = PaddingValues(top = statusTop + 72.dp, bottom = navBottom + 96.dp),
             coverTransition = coverTransition,
             onOpen = { key ->
                 // Back leads here, not to Collections.
                 personFromPeople = true
+                placeOverview = CollectionKeys.Places
+                globeFromPlaces = true
                 openCollectionFromCard(key)
             },
             modifier = pageModifier,
         )
     }
-    return CollectionPages(peoplePage, collectionsPage, documentsPage, placesPage)
+    val globePage: @Composable (Modifier) -> Unit = { pageModifier ->
+        com.subhashh.lumen.ui.places.GlobeScreen(
+            globe = globe,
+            places = places,
+            onTop = openCollection == CollectionKeys.Globe,
+            library = byId,
+            statusTop = statusTop,
+            navBottom = navBottom,
+            onOpen = { key ->
+                personFromPeople = true
+                placeOverview = CollectionKeys.Globe
+                openCollectionFromCard(key)
+            },
+            modifier = pageModifier,
+        )
+    }
+    return CollectionPages(peoplePage, collectionsPage, documentsPage, placesPage, globePage)
 }

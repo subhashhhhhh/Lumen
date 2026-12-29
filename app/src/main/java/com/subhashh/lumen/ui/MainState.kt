@@ -149,6 +149,12 @@ internal class MainState(
     /** The open person came from the People page, so Back returns there. */
     /** The open person or place was opened from the page listing them all: Back leads there. */
     var personFromPeople by personFromPeopleState
+    /** The page an open place was opened from, when [personFromPeople]: Places, or the globe. */
+    var placeOverview by mutableStateOf(com.subhashh.lumen.data.CollectionKeys.Places)
+    /** The globe was opened from Places, not Collections. */
+    var globeFromPlaces by mutableStateOf(false)
+    /** How the globe is turned: the same one in Collections, in Places and full screen. */
+    val globe = com.subhashh.lumen.ui.places.GlobeState()
     var collectionsMenuOpen by mutableStateOf(false)
     /** Photos waiting for Resize or Convert's choices. */
     var resizeRequest by mutableStateOf<List<MediaItem>?>(null)

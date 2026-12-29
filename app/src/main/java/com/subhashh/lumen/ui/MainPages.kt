@@ -150,6 +150,7 @@ internal fun BoxScope.MainPages(
     back: com.subhashh.lumen.ui.components.BackGesture,
     documentsPage: @Composable (Modifier) -> Unit,
     placesPage: @Composable (Modifier) -> Unit,
+    globePage: @Composable (Modifier) -> Unit,
 ) {
     with(s) {
         // Its own lambda, as it was inside MainScaffold: a page's own changes rebuild only the page.
@@ -422,7 +423,7 @@ internal fun BoxScope.MainPages(
                     // Material stacks pages: Collections or People under an album is the page
                     // beneath (a layer of its own, below), not drawn again here.
                     val key = nav.openCollection
-                    val overview = CollectionKeys.overview(key, personFromPeople)
+                    val overview = CollectionKeys.overview(key, personFromPeople, placeOverview)
                     val coverPage = !material && CollectionKeys.hasCover(key)
                     if (key == null || (coverPage && overview == null)) {
                         collectionsPage(if (key == null) Modifier else Modifier.coverUnderlay(coverTransition))
@@ -433,8 +434,11 @@ internal fun BoxScope.MainPages(
                     if (key == CollectionKeys.Places || (coverPage && overview == CollectionKeys.Places)) {
                         placesPage(if (key == CollectionKeys.Places) Modifier else Modifier.coverUnderlay(coverTransition))
                     }
+                    if (key == CollectionKeys.Globe || (coverPage && overview == CollectionKeys.Globe)) {
+                        globePage(if (key == CollectionKeys.Globe) Modifier else Modifier.coverUnderlay(coverTransition))
+                    }
                     if (key == CollectionKeys.Documents) documentsPage(Modifier)
-                    if (key != null && key != CollectionKeys.People && key != CollectionKeys.Places && key != CollectionKeys.Documents) {
+                    if (key != null && key != CollectionKeys.People && key != CollectionKeys.Places && key != CollectionKeys.Globe && key != CollectionKeys.Documents) {
                         val cover = heroWithLabel(key)
                         // Material: a kind of document has a page of its own design (a plain
                         // title, how many, and the other kinds a tap away), not an album's.
