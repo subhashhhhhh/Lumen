@@ -294,7 +294,7 @@ private fun MainState.Scaffold(
     // Nor can a place whose last photo is gone.
     LaunchedEffect(openCollection, places) {
         if (CollectionKeys.isPlace(openCollection) && places.isNotEmpty() && places.none { it.key == openCollection }) {
-            openCollection = CollectionKeys.overview(openCollection, personFromPeople)
+            openCollection = CollectionKeys.overview(openCollection, personFromPeople, placeOverview)
         }
     }
     // A new album stops being "created" once something is in it: it's a real folder then.
@@ -512,6 +512,8 @@ private fun MainState.Scaffold(
     val inCollection = tab == LumenTab.Collections && openCollection != null && !searching
     // Settings opens from either tab and covers it; Back returns to where it was opened.
     val inSettings = settingsPage != null && !searching
+    /** The globe has the whole screen: no tab bar, no side column. */
+    val globeOpen = inCollection && settingsPage == null && openCollection == CollectionKeys.Globe
     // Back goes up one level: a sub-page to its category, a category to Settings, Settings out.
     /** The Settings page one level up from [page]; null out of Settings. */
     val settingsParent = { page: String? ->
@@ -536,7 +538,8 @@ private fun MainState.Scaffold(
     val collectionParent = { key: String? ->
         when {
             CollectionKeys.hiddenFolderId(key.orEmpty()) != null -> CollectionKeys.Hidden
-            CollectionKeys.overview(key, personFromPeople) != null -> CollectionKeys.overview(key, personFromPeople)
+            CollectionKeys.overview(key, personFromPeople, placeOverview) != null -> CollectionKeys.overview(key, personFromPeople, placeOverview)
+            key == CollectionKeys.Globe && globeFromPlaces -> CollectionKeys.Places
             // Lumen style: a kind of document was opened from the Documents page.
             CollectionKeys.documentQuery(key) != null && !material -> CollectionKeys.Documents
             else -> null
@@ -784,7 +787,7 @@ private fun MainState.Scaffold(
             Box(
                 // Wide windows: the right edge is a column of its own (page buttons, side bar),
                 // so nothing on the page sits under them.
-                Modifier.fillMaxSize().padding(end = if (wideWindow) com.subhashh.lumen.ui.components.SideRail else 0.dp).graphicsLayer {
+                Modifier.fillMaxSize().padding(end = if (wideWindow && !globeOpen) com.subhashh.lumen.ui.components.SideRail else 0.dp).graphicsLayer {
                     val a = arrival.value
                     if (a != 1f) {
                         alpha = (a * 1.8f).coerceIn(0f, 1f)
@@ -793,7 +796,7 @@ private fun MainState.Scaffold(
                     }
                 },
             ) {
-            if (!alone) MainPages(this@Scaffold, pick, library, allItems, excluded, hidden, hiddenAll, hiddenFolderList, utilities, folders, stacked, librarySections, openItems, collectionSections, months, years, selectedItems, searchSections, searchAlbums, personMatches, unnamedSubject, smartPending, smartSuggestions, searchSuggestions, chronological, scrollLabel, statusTop, navBottom, gridPadding, heroHeight, libraryGrid, collectionGrid, hiddenGrid, searchGrid, monthsList, yearsList, zoomBarScroll, transition, coverTransition, activity, exportLauncher, favoritesLauncher, importLauncher, itemsOf, personOf, heroWithLabel, setPicked, onGridColumns, onAlbumColumns, rememberSearch, toast, needsAllFiles, openHidden, openViewer, collectionsPage, peoplePage, people, previousNav, navTrail, coverOpen && !searching && settingsPage == null, backGesture, documentsPage, collectionPages.placesPage)
+            if (!alone) MainPages(this@Scaffold, pick, library, allItems, excluded, hidden, hiddenAll, hiddenFolderList, utilities, folders, stacked, librarySections, openItems, collectionSections, months, years, selectedItems, searchSections, searchAlbums, personMatches, unnamedSubject, smartPending, smartSuggestions, searchSuggestions, chronological, scrollLabel, statusTop, navBottom, gridPadding, heroHeight, libraryGrid, collectionGrid, hiddenGrid, searchGrid, monthsList, yearsList, zoomBarScroll, transition, coverTransition, activity, exportLauncher, favoritesLauncher, importLauncher, itemsOf, personOf, heroWithLabel, setPicked, onGridColumns, onAlbumColumns, rememberSearch, toast, needsAllFiles, openHidden, openViewer, collectionsPage, peoplePage, people, previousNav, navTrail, coverOpen && !searching && settingsPage == null, backGesture, documentsPage, collectionPages.placesPage, collectionPages.globePage)
             }
             if (!coverTransition.overViewer) CoverTransitionOverlay(coverTransition)
         }
@@ -810,7 +813,7 @@ private fun MainState.Scaffold(
         // opening until one flies back home, where it fades in again.
         // Settings is a pushed page, like iOS: no tab bar under it.
         // Material's search is a screen of its own, the field at the bottom where the bar was.
-        val tabBarHidden = alone || viewerOpen || transition.opening || selecting || inSettings || (material && searching)
+        val tabBarHidden = alone || viewerOpen || transition.opening || selecting || inSettings || (material && searching) || globeOpen
         val tabBarAlpha by animateFloatAsState(
             targetValue = if (tabBarHidden) 0f else 1f,
             animationSpec = if (tabBarHidden) snap() else tween(durationMillis = 220),

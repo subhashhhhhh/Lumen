@@ -97,6 +97,7 @@ fun MaterialCollectionsScreen(
     people: List<Pair<Person, MediaItem>>,
     /** Where photos were taken, the most photographed first; empty until found. */
     places: List<com.subhashh.lumen.data.Place>,
+    globe: com.subhashh.lumen.ui.places.GlobeState,
     /** The kinds Smart Search found something for; empty without it. Each opens its own page. */
     documents: List<DocumentKind>,
     gridState: LazyGridState,
@@ -167,7 +168,7 @@ fun MaterialCollectionsScreen(
         }
         if (places.isNotEmpty()) {
             wide { RowHeader(stringResource(R.string.collections_places), stringResource(R.string.collections_view_all)) { open(CollectionKeys.Places) } }
-            wide { com.subhashh.lumen.ui.places.PlacesRow(places, coverTransition, open, dim) }
+            wide { com.subhashh.lumen.ui.places.PlacesRow(places, globe, coverTransition, open, dim) }
         }
         if (documents.isNotEmpty()) {
             wide { RowHeader(stringResource(R.string.collections_documents)) }

@@ -43,22 +43,23 @@ def cities(places):
     return city
 
 
-src, out = sys.argv[1], sys.argv[2]
-adm = {}
-for l in open('admin1CodesASCII.txt', encoding='utf-8'):
-    c = l.rstrip('\n').split('\t'); adm[c[0]] = c[1]
-regions, region_idx, rows, places = [], {}, [], []
-for l in open(src, encoding='utf-8'):
-    c = l.rstrip('\n').split('\t')
-    lat, lon, cc, a1 = float(c[4]), float(c[5]), c[8], c[10]
-    name = everyday(c[1], cc)
-    region = everyday(adm.get(f"{cc}.{a1}", ''), cc)
-    if region not in region_idx:
-        region_idx[region] = len(regions); regions.append(region)
-    rows.append(f"{lat:.4f}\t{lon:.4f}\t{name}\t{region_idx[region]}\t{cc}")
-    places.append((lat, lon, (cc, a1), int(c[14] or 0), c[7] == 'PPLX'))
-rows = [r if c is None else f"{r}\t{c}" for r, c in zip(rows, cities(places))]
-with open(out, 'w', encoding='utf-8') as f:
-    f.write(f"{len(regions)}\t{len(rows)}\n")
-    f.write('\n'.join(regions) + '\n')
-    f.write('\n'.join(rows) + '\n')
+if __name__ == '__main__':
+    src, out = sys.argv[1], sys.argv[2]
+    adm = {}
+    for l in open('admin1CodesASCII.txt', encoding='utf-8'):
+        c = l.rstrip('\n').split('\t'); adm[c[0]] = c[1]
+    regions, region_idx, rows, places = [], {}, [], []
+    for l in open(src, encoding='utf-8'):
+        c = l.rstrip('\n').split('\t')
+        lat, lon, cc, a1 = float(c[4]), float(c[5]), c[8], c[10]
+        name = everyday(c[1], cc)
+        region = everyday(adm.get(f"{cc}.{a1}", ''), cc)
+        if region not in region_idx:
+            region_idx[region] = len(regions); regions.append(region)
+        rows.append(f"{lat:.4f}\t{lon:.4f}\t{name}\t{region_idx[region]}\t{cc}")
+        places.append((lat, lon, (cc, a1), int(c[14] or 0), c[7] == 'PPLX'))
+    rows = [r if c is None else f"{r}\t{c}" for r, c in zip(rows, cities(places))]
+    with open(out, 'w', encoding='utf-8') as f:
+        f.write(f"{len(regions)}\t{len(rows)}\n")
+        f.write('\n'.join(regions) + '\n')
+        f.write('\n'.join(rows) + '\n')

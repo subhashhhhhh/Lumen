@@ -268,7 +268,7 @@ class StyleRenderTest {
             MediaCollection(CollectionKeys.folder(i.toLong()), name, null, 10 * (i + 1), relativePath = "DCIM/$name/", )
         }
         MaterialCollectionsScreen(
-            utilities = utilities, hiddenLockSet = true, folders = folders, people = emptyList(), places = emptyList(),
+            utilities = utilities, hiddenLockSet = true, folders = folders, people = emptyList(), places = emptyList(), globe = remember { com.subhashh.lumen.ui.places.GlobeState() },
             documents = listOf(DocumentKind(R.string.collections_doc_receipts, "receipt", null), DocumentKind(R.string.collections_doc_tickets, "ticket", null)),
             gridState = rememberLazyGridState(), contentPadding = PaddingValues(top = 24.dp, bottom = 24.dp), onOpen = {},
             columns = 2, onColumnsChange = {}, selection = null, onSelectionChange = {},
@@ -353,7 +353,7 @@ class StyleRenderTest {
             MediaCollection(CollectionKeys.folder(i.toLong()), name, null, 10 * (i + 1), relativePath = "DCIM/$name/")
         }
         CollectionsScreen(
-            title = "Collections", utilities = utilities, hiddenLockSet = false, folders = folders, people = emptyList(), places = emptyList(),
+            title = "Collections", utilities = utilities, hiddenLockSet = false, folders = folders, people = emptyList(), places = emptyList(), globe = remember { com.subhashh.lumen.ui.places.GlobeState() },
             gridState = rememberLazyGridState(), contentPadding = PaddingValues(top = 24.dp, bottom = 24.dp), onOpen = {},
             columns = 2, onColumnsChange = {}, selection = null, onSelectionChange = {},
             coverTransition = remember { CoverTransition() },

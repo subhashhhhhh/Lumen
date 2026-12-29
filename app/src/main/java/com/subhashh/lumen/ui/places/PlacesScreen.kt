@@ -1,6 +1,21 @@
 package com.subhashh.lumen.ui.places
 
 import androidx.compose.foundation.background
+import kotlinx.coroutines.launch
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.input.pointer.util.VelocityTracker
+import androidx.compose.ui.input.pointer.positionChange
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.foundation.gestures.drag
+import androidx.compose.foundation.gestures.awaitHorizontalTouchSlopOrCancellation
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -42,7 +57,6 @@ import com.subhashh.lumen.ui.collections.Carousel
 import com.subhashh.lumen.ui.collections.Cover
 import com.subhashh.lumen.ui.collections.CoverCard
 import com.subhashh.lumen.ui.collections.ScreenTitle
-import com.subhashh.lumen.ui.components.isWideWindow
 import com.subhashh.lumen.ui.components.pressable
 import com.subhashh.lumen.ui.components.scaledColumns
 import com.subhashh.lumen.ui.components.splitPages
@@ -53,41 +67,15 @@ import com.subhashh.lumen.ui.transition.coverCell
 
 /** Collections' Places: the globe, then the places with the most photos, scrolling sideways. */
 @Composable
-internal fun PlacesRow(places: List<Place>, coverTransition: CoverTransition, onOpen: (key: String) -> Unit, modifier: Modifier = Modifier) {
-    val wide = isWideWindow()
+internal fun PlacesRow(places: List<Place>, globe: GlobeState, coverTransition: CoverTransition, onOpen: (key: String) -> Unit, modifier: Modifier = Modifier) {
     val material = Lumen.material
     val content: LazyListScope.() -> Unit = {
         item(key = "globe") {
-            if (material) {
-                Box {
-                    GlobeCard(
-                        places, radius = if (wide) 150.dp else 76.dp, centerY = if (wide) 130.dp else 88.dp, pin = 30.dp, counts = false,
-                        onClick = { onOpen(CollectionKeys.Places) },
-                        modifier = Modifier.width(if (wide) 300.dp else 176.dp).height(176.dp),
-                    )
-                    Text(
-                        stringResource(R.string.places_globe),
-                        color = MaterialTheme.colorScheme.onSecondaryContainer,
-                        fontSize = 15.sp,
-                        lineHeight = 20.sp,
-                        fontWeight = FontWeight.Medium,
-                        modifier = Modifier
-                            .align(Alignment.BottomCenter)
-                            .padding(bottom = 12.dp)
-                            .clip(CircleShape)
-                            .background(MaterialTheme.colorScheme.secondaryContainer)
-                            .padding(horizontal = 12.dp, vertical = 3.dp),
-                    )
-                }
-            } else {
+            if (material) SmallGlobe(globe, places, 30.dp, counts = false, onOpen, Modifier.width(176.dp).height(176.dp))
+            else Column(Modifier.width(150.dp)) {
+                SmallGlobe(globe, places, 28.dp, counts = false, onOpen, Modifier.fillMaxWidth().height(150.dp))
                 // The name under it opens it too, as an album's does.
-                Column(Modifier.width(if (wide) 300.dp else 150.dp).pressable({ onOpen(CollectionKeys.Places) }, pressedScale = 0.96f, shape = CardTouchShape)) {
-                    GlobeCard(
-                        places, radius = if (wide) 140.dp else 66.dp, centerY = if (wide) 120.dp else 75.dp, pin = if (wide) 32.dp else 28.dp, counts = false,
-                        onClick = null,
-                        modifier = Modifier.fillMaxWidth().height(150.dp),
-                        corner = 12.dp,
-                    )
+                Column(Modifier.fillMaxWidth().pressable({ onOpen(CollectionKeys.Globe) }, pressedScale = 0.96f)) {
                     CardLabel(stringResource(R.string.places_globe), null)
                 }
             }
@@ -110,6 +98,7 @@ internal fun PlacesRow(places: List<Place>, coverTransition: CoverTransition, on
 @Composable
 internal fun PlacesScreen(
     places: List<Place>,
+    globe: GlobeState,
     gridState: LazyGridState,
     /** Where the page's buttons end, and what the bar at the bottom covers. */
     contentPadding: PaddingValues,
@@ -133,10 +122,7 @@ internal fun PlacesScreen(
             if (!split) {
                 item(key = "title", span = { GridItemSpan(maxLineSpan) }) { ScreenTitle(stringResource(R.string.collections_places)) }
                 item(key = "globe", span = { GridItemSpan(maxLineSpan) }) {
-                    GlobeCard(
-                        places, radius = 165.dp, centerY = 140.dp, pin = 42.dp, counts = true, onClick = null,
-                        modifier = Modifier.fillMaxWidth().height(210.dp).padding(bottom = if (material) 6.dp else 0.dp),
-                    )
+                    SmallGlobe(globe, places, 42.dp, counts = true, onOpen, Modifier.fillMaxWidth().height(260.dp).padding(bottom = 4.dp))
                 }
             }
             items(places, key = { it.key }) { place ->
@@ -157,10 +143,7 @@ internal fun PlacesScreen(
         // The title stands beside the Back button; the globe keeps its place while the grid scrolls.
         Box(modifier.fillMaxSize()) {
             Row(Modifier.fillMaxSize().padding(start = 16.dp, end = 16.dp)) {
-                GlobeCard(
-                    places, radius = 196.dp, centerY = null, pin = 52.dp, counts = true, onClick = null,
-                    modifier = Modifier.width(420.dp).fillMaxHeight().padding(top = top, bottom = 28.dp),
-                )
+                SmallGlobe(globe, places, 52.dp, counts = true, onOpen, Modifier.width(420.dp).fillMaxHeight().padding(top = top, bottom = 28.dp))
                 Spacer(Modifier.width(20.dp))
                 grid(Modifier.weight(1f).fillMaxHeight(), PaddingValues(top = top, bottom = bottom), scaledColumns(2, besides = 440.dp).coerceIn(3, 6))
             }
@@ -171,27 +154,46 @@ internal fun PlacesScreen(
     }
 }
 
-/** A card with the globe in it. [centerY] null: in the middle. */
+/**
+ * The globe straight on the page: a sideways drag spins it, a tap opens it full screen. Up and down
+ * stay the page's, or there'd be no scrolling past it.
+ */
 @Composable
-private fun GlobeCard(
-    places: List<Place>,
-    radius: Dp,
-    centerY: Dp?,
-    pin: Dp,
-    counts: Boolean,
-    onClick: (() -> Unit)?,
-    modifier: Modifier,
-    corner: Dp = if (Lumen.material) 28.dp else 16.dp,
-) {
-    val shape = RoundedCornerShape(corner)
-    androidx.compose.foundation.layout.BoxWithConstraints(
+private fun SmallGlobe(globe: GlobeState, places: List<Place>, pin: Dp, counts: Boolean, onOpen: (key: String) -> Unit, modifier: Modifier) {
+    val scope = rememberCoroutineScope()
+    val label = stringResource(R.string.places_globe)
+    LaunchedEffect(places) { globe.face(globeCenter(places)) }
+    // Room for a photo at the very edge.
+    val margin = pin / 4
+    Globe(
+        globe, places, pin, counts,
         modifier
-            .then(if (onClick != null) Modifier.pressable(onClick, pressedScale = 0.96f, shape = shape) else Modifier)
-            .clip(shape)
-            .background(groupColors().card),
-    ) {
-        Globe(places, radius, centerY ?: (maxHeight / 2), pin, counts)
-    }
+            .semantics { contentDescription = label }
+            .clickable(interactionSource = null, indication = null, role = Role.Button) { onOpen(CollectionKeys.Globe) }
+            .pointerInput(globe) {
+                val radius = minOf(size.width, size.height) / 2f - margin.toPx()
+                awaitEachGesture {
+                    val down = awaitFirstDown(requireUnconsumed = false)
+                    scope.launch { globe.hold() }
+                    val speed = VelocityTracker()
+                    speed.addPosition(down.uptimeMillis, down.position)
+                    val start = awaitHorizontalTouchSlopOrCancellation(down.id) { change, over ->
+                        change.consume()
+                        globe.turn(Offset(over, 0f), radius)
+                    } ?: return@awaitEachGesture
+                    val ended = drag(start.id) { change ->
+                        globe.turn(change.positionChange(), radius)
+                        speed.addPosition(change.uptimeMillis, change.position)
+                        change.consume()
+                    }
+                    if (ended) {
+                        val v = speed.calculateVelocity()
+                        scope.launch { globe.fling(Offset(v.x, v.y), radius) }
+                    }
+                }
+            },
+        place = { Offset(it.width / 2f, it.height / 2f) to (it.minDimension / 2f - margin.toPx()) },
+    )
 }
 
 /** Lumen style: a square cover with the name and [detail] under it, like an album. */
@@ -230,7 +232,7 @@ private fun CardLabel(name: String, detail: String?) {
     }
 }
 
-private fun Int.formatted(): String = java.text.NumberFormat.getIntegerInstance().format(this)
+internal fun Int.formatted(): String = java.text.NumberFormat.getIntegerInstance().format(this)
 
 /** The ripple follows the cover's corners at the top; square-ish below, where the name sits. */
 private val CardTouchShape = RoundedCornerShape(topStart = 20.dp, topEnd = 20.dp, bottomStart = 4.dp, bottomEnd = 4.dp)
