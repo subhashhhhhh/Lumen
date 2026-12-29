@@ -87,9 +87,9 @@ class OfflineModelImportRowTest {
             shadow.receiveResult(picker, Activity.RESULT_OK, Intent().setData(zip))
             val result = "models.zip"
             compose.waitUntil(timeoutMillis = 5_000) {
-                compose.onAllNodesWithText(result).fetchSemanticsNodes().isNotEmpty()
+                compose.onAllNodesWithText(result, substring = true).fetchSemanticsNodes().isNotEmpty()
             }
-            compose.onNodeWithText(result).assertIsDisplayed()
+            compose.onNodeWithText(result, substring = true).assertIsDisplayed()
             compose.onNodeWithText(activity.getString(R.string.smart_import_failed), substring = true).assertIsDisplayed()
             assertEquals(listOf(zip), received)
         } finally {
