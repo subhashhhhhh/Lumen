@@ -57,6 +57,7 @@ import com.subhashh.lumen.data.LibraryFilter
 import com.subhashh.lumen.data.LibrarySort
 import com.subhashh.lumen.data.MediaCollections
 import com.subhashh.lumen.data.MediaItem
+import com.subhashh.lumen.data.isScreenshot
 import com.subhashh.lumen.ui.collections.heroSubtitle
 import com.subhashh.lumen.ui.components.GlassMenu
 import com.subhashh.lumen.ui.components.GlassTabBar
@@ -250,12 +251,19 @@ private fun MainState.Scaffold(
     val people = remember(allPeople) { allPeople.filterNot { it.first.hidden } }
     // Where photos were taken, in the photos this visit shows; the items as they are now.
     val allPlaces by viewModel.places.collectAsState()
-    val places = remember(allPlaces, library) {
+    val places = remember(allPlaces, library, documentItems) {
         val byId = library.orEmpty().associateBy { it.id }
+        val papers = documentItems.values.flatMapTo(HashSet()) { kind -> kind.map { it.id } }
         allPlaces.mapNotNull { place ->
             val there = place.mediaIds.filterTo(HashSet()) { it in byId }
             if (there.isEmpty()) return@mapNotNull null
-            place.copy(cover = byId[place.cover.id] ?: byId.getValue(there.max()), mediaIds = there)
+            // The cover says what the place looked like: the newest favourite, else the newest
+            // photo that isn't of a document, else whatever there is.
+            val photos = there.map(byId::getValue).filterNot { it.isVideo }
+            val cover = photos.filter { it.isFavorite }.maxByOrNull { it.takenAt }
+                ?: photos.filterNot { it.id in papers || it.isScreenshot }.maxByOrNull { it.takenAt }
+                ?: byId[place.cover.id] ?: byId.getValue(there.max())
+            place.copy(cover = cover, mediaIds = there)
         }.sortedByDescending { it.count }
     }
     val placesGrid = rememberLazyGridState()

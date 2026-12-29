@@ -1,6 +1,17 @@
 """Trim GeoNames cities to: lat, lon, name, region index, country code, and for a suburb the row of
 the city it belongs to. Regions deduped into a header table."""
-import math, sys
+import math, sys, unicodedata
+
+
+# Where long vowels are part of the everyday spelling: Rīga, Taupō. Elsewhere they're a scholar's:
+# people write Patiala and Osaka, not Patiāla and Ōsaka.
+MACRONS = {'LV', 'LT', 'NZ'}
+
+
+def everyday(name, cc):
+    if cc in MACRONS: return name
+    plain = ''.join(c for c in unicodedata.normalize('NFD', name) if c not in '\u0304\u0331')
+    return unicodedata.normalize('NFC', plain)
 
 
 def cities(places):
@@ -39,8 +50,9 @@ for l in open('admin1CodesASCII.txt', encoding='utf-8'):
 regions, region_idx, rows, places = [], {}, [], []
 for l in open(src, encoding='utf-8'):
     c = l.rstrip('\n').split('\t')
-    name, lat, lon, cc, a1 = c[1], float(c[4]), float(c[5]), c[8], c[10]
-    region = adm.get(f"{cc}.{a1}", '')
+    lat, lon, cc, a1 = float(c[4]), float(c[5]), c[8], c[10]
+    name = everyday(c[1], cc)
+    region = everyday(adm.get(f"{cc}.{a1}", ''), cc)
     if region not in region_idx:
         region_idx[region] = len(regions); regions.append(region)
     rows.append(f"{lat:.4f}\t{lon:.4f}\t{name}\t{region_idx[region]}\t{cc}")

@@ -80,10 +80,11 @@ internal fun PlacesRow(places: List<Place>, coverTransition: CoverTransition, on
                     )
                 }
             } else {
-                Column(Modifier.width(if (wide) 300.dp else 150.dp)) {
+                // The name under it opens it too, as an album's does.
+                Column(Modifier.width(if (wide) 300.dp else 150.dp).pressable({ onOpen(CollectionKeys.Places) }, pressedScale = 0.96f, shape = CardTouchShape)) {
                     GlobeCard(
                         places, radius = if (wide) 140.dp else 66.dp, centerY = if (wide) 120.dp else 75.dp, pin = if (wide) 32.dp else 28.dp, counts = false,
-                        onClick = { onOpen(CollectionKeys.Places) },
+                        onClick = null,
                         modifier = Modifier.fillMaxWidth().height(150.dp),
                         corner = 12.dp,
                     )
@@ -196,8 +197,7 @@ private fun GlobeCard(
 /** Lumen style: a square cover with the name and [detail] under it, like an album. */
 @Composable
 private fun PlaceCard(place: Place, detail: String, coverTransition: CoverTransition, onOpen: (String) -> Unit, modifier: Modifier) {
-    val shape = RoundedCornerShape(topStart = 20.dp, topEnd = 20.dp, bottomStart = 4.dp, bottomEnd = 4.dp)
-    Column(modifier.pressable({ onOpen(place.key) }, pressedScale = 0.96f, shape = shape)) {
+    Column(modifier.pressable({ onOpen(place.key) }, pressedScale = 0.96f, shape = CardTouchShape)) {
         Box(Modifier.fillMaxWidth().aspectRatio(1f).coverCell(coverTransition, place.key).clip(Lumen.shapes.cover).background(groupColors().card)) {
             Cover(place.cover)
         }
@@ -231,5 +231,8 @@ private fun CardLabel(name: String, detail: String?) {
 }
 
 private fun Int.formatted(): String = java.text.NumberFormat.getIntegerInstance().format(this)
+
+/** The ripple follows the cover's corners at the top; square-ish below, where the name sits. */
+private val CardTouchShape = RoundedCornerShape(topStart = 20.dp, topEnd = 20.dp, bottomStart = 4.dp, bottomEnd = 4.dp)
 
 private const val PlacesInRow = 12

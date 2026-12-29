@@ -51,6 +51,12 @@ class PlacesTest {
     }
 
     @Test
+    fun namesAreSpelledAsPeopleWriteThem() {
+        assertEquals("Patiala", cityAt(30.34, 76.38)?.name)
+        assertEquals("Zürich", cityAt(47.37, 8.54)?.name)
+    }
+
+    @Test
     fun openSeaIsNoPlace() = assertNull(cityAt(30.0, -45.0))
 
     @Test
