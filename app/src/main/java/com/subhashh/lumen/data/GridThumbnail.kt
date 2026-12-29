@@ -164,8 +164,8 @@ class GridThumbnailFetcher(
          *
          * Decoded in software: phones run only a few hardware decoders at once, and a thumbnail
          * taking one makes Android take one back from Lumen, sometimes the playing video's (it
-         * stopped while swiping through reels). Videos the software decoder can't do go through
-         * MediaMetadataRetriever (hardware), one at a time.
+         * stopped while swiping through reels). Videos the software decoder can't do go through the
+         * hardware one, one at a time, and what that can't do through MediaMetadataRetriever.
          */
         @OptIn(com.subhashh.lumen.ai.LumenAiEngine::class)
         fun firstFrame(context: Context, item: MediaItem, sizePx: Int): Bitmap? {
@@ -181,7 +181,13 @@ class GridThumbnailFetcher(
                     }
                     .getOrNull()?.let { return it }
             }
-            return synchronized(HardwareFrames) { retrieverFrame(context, item, sizePx) }
+            return synchronized(HardwareFrames) {
+                // Asked for by name: MediaMetadataRetriever tries the same software decoder first and
+                // gives up with it (10-bit HDR from the camera had no thumbnail at all).
+                runCatching { com.subhashh.lumen.ai.KeyframeDecoder(context, item.uri, convertHdr = true).firstFrame(box) }
+                    .onFailure { android.util.Log.i("LumenThumbs", "Hardware first frame failed for ${item.name}: ${it.message}") }
+                    .getOrNull() ?: retrieverFrame(context, item, sizePx)
+            }
         }
 
         /** Videos the software decoder has failed on since Lumen started: not tried again at every size. */
