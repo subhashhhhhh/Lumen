@@ -15,6 +15,7 @@ Run in a folder with countries-110m.json, countries-50m.json, countryInfo.txt an
 Needs shapely 2.1 or later."""
 import json, math, struct, sys
 import shapely
+import shapely.affinity
 from shapely.geometry import Polygon, box
 from shapely.ops import unary_union
 from build_places import everyday
@@ -47,13 +48,33 @@ def outlines(path):
     rings = []
     for country in world['objects']['countries']['geometries']:
         parts = {'Polygon': [country.get('arcs')], 'MultiPolygon': country.get('arcs')}.get(country.get('type'), [])
-        rings += [(country.get('id'), ring(p[0])) for p in parts]
+        # The first ring is the outside; only Antarctica's coast may be another, the first its line at the pole.
+        rings += [(country.get('id'), ring(r)) for p in parts for r in (p if country.get('id') == '010' else p[:1])]
     return [(c, r) for c, r in rings if len(r) > 3], arcs
+
+
+def shape(ring):
+    """A ring as a flat shape between -180 and 180. One across the date line (Russia, Fiji) is followed
+    past it, then cut there; one around a pole (Antarctica) is closed along it."""
+    points, turn = [], 0
+    for x, y in ring:
+        x, y = x / 100, y / 100
+        # Along the pole itself is the flat map's bottom edge, not a step over the date line.
+        if points and not (abs(y) > 89.9 and abs(points[-1][1]) > 89.9):
+            if x + turn - points[-1][0] > 180: turn -= 360
+            elif x + turn - points[-1][0] < -180: turn += 360
+        points.append((x + turn, y))
+    if abs(points[-1][0] - points[0][0]) > 180:
+        pole = math.copysign(90, points[0][1])
+        points += [(points[-1][0], pole), (points[0][0], pole)]
+    whole = shapely.make_valid(Polygon(points))
+    parts = [shapely.affinity.translate(whole.intersection(box(-180 + t, -90, 180 + t, 90)), -t) for t in (-360, 0, 360)]
+    return unary_union([p for p in parts if not p.is_empty])
 
 
 def triangles(rings, square):
     """All land, borders gone, as [(points, indices)], one for each [square] degrees with land in it."""
-    land = unary_union([shapely.make_valid(Polygon([(x / 100, y / 100) for x, y in r])) for _, r in rings])
+    land = unary_union([shape(r) for _, r in rings])
     cells = []
     for lon in range(-180, 180, square):
         # A strip of the world first: cutting all of it for every square takes minutes.
