@@ -149,6 +149,7 @@ internal fun BoxScope.MainPages(
     keepBeneath: Boolean,
     back: com.subhashh.lumen.ui.components.BackGesture,
     documentsPage: @Composable (Modifier) -> Unit,
+    placesPage: @Composable (Modifier) -> Unit,
 ) {
     with(s) {
         // Its own lambda, as it was inside MainScaffold: a page's own changes rebuild only the page.
@@ -421,16 +422,19 @@ internal fun BoxScope.MainPages(
                     // Material stacks pages: Collections or People under an album is the page
                     // beneath (a layer of its own, below), not drawn again here.
                     val key = nav.openCollection
-                    val fromPeople = CollectionKeys.personId(key) != null && personFromPeople
-                    val coverPage = !material && key != null && (CollectionKeys.isFolder(key) || CollectionKeys.personId(key) != null)
-                    if (key == null || (coverPage && !fromPeople)) {
+                    val overview = CollectionKeys.overview(key, personFromPeople)
+                    val coverPage = !material && CollectionKeys.hasCover(key)
+                    if (key == null || (coverPage && overview == null)) {
                         collectionsPage(if (key == null) Modifier else Modifier.coverUnderlay(coverTransition))
                     }
-                    if (key == CollectionKeys.People || (coverPage && fromPeople)) {
+                    if (key == CollectionKeys.People || (coverPage && overview == CollectionKeys.People)) {
                         peoplePage(if (key == CollectionKeys.People) Modifier else Modifier.coverUnderlay(coverTransition))
                     }
+                    if (key == CollectionKeys.Places || (coverPage && overview == CollectionKeys.Places)) {
+                        placesPage(if (key == CollectionKeys.Places) Modifier else Modifier.coverUnderlay(coverTransition))
+                    }
                     if (key == CollectionKeys.Documents) documentsPage(Modifier)
-                    if (key != null && key != CollectionKeys.People && key != CollectionKeys.Documents) {
+                    if (key != null && key != CollectionKeys.People && key != CollectionKeys.Places && key != CollectionKeys.Documents) {
                         val cover = heroWithLabel(key)
                         // Material: a kind of document has a page of its own design (a plain
                         // title, how many, and the other kinds a tap away), not an album's.
@@ -447,6 +451,7 @@ internal fun BoxScope.MainPages(
                                 ?: CollectionKeys.documentQuery(key)?.let { query ->
                                     com.subhashh.lumen.ui.collections.DocumentKinds.firstOrNull { it.second == query }?.let { stringResource(it.first) }
                                 }
+                                ?: cover?.title?.takeIf { CollectionKeys.isPlace(key) }
                                 ?: (utilities + folders).firstOrNull { it.key == key }?.title
                                 ?: hiddenFolderList?.firstOrNull { it.collection.key == key }?.collection?.title.orEmpty(),
                             selection = if (pick?.multiple == true) picked.keys else selection,
@@ -532,7 +537,7 @@ internal fun BoxScope.MainPages(
             // page in place is [settled]; until the new one lands both are drawn. ([entry] rests
             // at 0, so the new page's first frame is already where its way in begins.)
             val coverPage = !current.searching && current.settingsPage == null &&
-                (CollectionKeys.isFolder(current.openCollection) || CollectionKeys.personId(current.openCollection) != null)
+                CollectionKeys.hasCover(current.openCollection)
             var settled by remember { mutableStateOf(current) }
             val entry = remember { androidx.compose.animation.core.Animatable(0f) }
             val still = com.subhashh.lumen.ui.theme.LocalMotion.current.reduce
@@ -613,7 +618,7 @@ internal fun BoxScope.MainPages(
                             // Opaque, so the page beneath shows only where this one has pulled away;
                             // an album or person arriving on its cover fades in over what's beneath.
                             .drawBehind {
-                                val cover = top && (CollectionKeys.isFolder(nav.openCollection) || CollectionKeys.personId(nav.openCollection) != null)
+                                val cover = top && CollectionKeys.hasCover(nav.openCollection)
                                 drawRect(backdropColor, alpha = if (cover && !nav.searching && nav.settingsPage == null) coverTransition.pageAlpha() else 1f)
                             }
                             .drawWithContent {

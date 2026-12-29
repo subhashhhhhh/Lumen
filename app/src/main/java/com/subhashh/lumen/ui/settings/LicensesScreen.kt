@@ -126,6 +126,7 @@ private val Credits = listOf(
     Credit("Permanent Marker", "Font Diner, via Google Fonts", "Apache 2.0", R.string.licenses_used_fonts, "https://github.com/google/fonts/tree/main/apache/permanentmarker"),
     Credit("Recognize Anything", "The Recognize Anything authors", "Apache 2.0", R.string.licenses_used_ram, "https://github.com/xinyu1205/recognize-anything"),
     Credit("MapLibre Native", "MapLibre contributors", "BSD 2-Clause", R.string.licenses_used_maplibre, "https://github.com/maplibre/maplibre-native"),
+    Credit("Natural Earth", "Natural Earth contributors", "Public domain", R.string.licenses_used_natural_earth, "https://www.naturalearthdata.com"),
     Credit("OpenFreeMap", "Zsolt Ero", "MIT (styles), free tile hosting", R.string.licenses_used_openfreemap, "https://openfreemap.org"),
     Credit("OpenMapTiles", "MapTiler and contributors", "BSD 3-Clause / CC-BY 4.0", R.string.licenses_used_openmaptiles, "https://openmaptiles.org"),
     Credit("OpenStreetMap", "OpenStreetMap contributors", "ODbL", R.string.licenses_used_osm, "https://www.openstreetmap.org/copyright"),

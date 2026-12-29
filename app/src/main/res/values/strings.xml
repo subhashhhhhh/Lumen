@@ -1326,6 +1326,7 @@
     <string name="licenses_used_litert">Runs models on the phone\'s GPU</string>
     <string name="licenses_used_ram">The words for \"Looks like\" and search suggestions</string>
     <string name="licenses_used_maplibre">Draws the maps in photo details</string>
+    <string name="licenses_used_natural_earth">The globe\'s outlines in Places</string>
     <string name="licenses_used_openfreemap">The map tiles and styles</string>
     <string name="licenses_used_openmaptiles">The map tiles\' schema and style design</string>
     <string name="licenses_used_osm">The map data</string>
@@ -1511,8 +1512,9 @@
     <string name="viewer_add_to">Add to</string>
     <string name="collections_view_all">View all</string>
     <string name="collections_places">Places</string>
-    <string name="collections_places_soon">Places are on the way</string>
-    <string name="collections_places_soon_detail">Your photos by where they were taken, and a map of them all, in a later version.</string>
+    <string name="places_globe">Globe</string>
+    <!-- Under a city in Places: its country and how many photos, e.g. "France · 148" -->
+    <string name="places_country_count">%1$s · %2$s</string>
     <string name="collections_documents">Documents</string>
     <string name="collections_other">Other collections</string>
     <string name="collections_doc_documents">Documents</string>

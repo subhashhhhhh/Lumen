@@ -125,7 +125,22 @@ object MediaDetailsLoader {
         load(context, item).location?.let { withContext(Dispatchers.Default) { PlaceLookup.describe(context, it) } }
     }
 
-    private fun canReadLocation(context: Context) =
+    /** Where [item] was taken, and nothing else about it: for going through the whole library. Null when it doesn't say. */
+    fun location(context: Context, item: MediaItem): GeoPoint? {
+        val uri = if (ExternalMedia.isMediaStore(item.uri)) MediaStore.setRequireOriginal(item.uri) else item.uri
+        val point = if (item.isVideo) {
+            MediaMetadataRetriever().use { r ->
+                r.setDataSource(context, uri)
+                r.extractMetadata(MediaMetadataRetriever.METADATA_KEY_LOCATION)?.let(::parseIso6709)
+            }
+        } else {
+            readExif(context, uri)?.latLong?.let { GeoPoint(it[0], it[1]) }
+        }
+        // 0, 0 is what cameras write when they had no fix, not the Gulf of Guinea.
+        return point?.takeIf { (it.latitude != 0.0 || it.longitude != 0.0) && it.latitude in -90.0..90.0 && it.longitude in -180.0..180.0 }
+    }
+
+    internal fun canReadLocation(context: Context) =
         ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_MEDIA_LOCATION) == PackageManager.PERMISSION_GRANTED
 
     private suspend fun read(context: Context, item: MediaItem): MediaDetails = withContext(Dispatchers.IO) {

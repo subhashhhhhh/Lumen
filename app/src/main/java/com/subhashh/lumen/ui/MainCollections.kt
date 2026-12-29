@@ -31,6 +31,8 @@ internal class CollectionPages(
     val collectionsPage: @Composable (Modifier) -> Unit,
     /** Lumen style: Utilities → Documents, the kinds of paper found. */
     val documentsPage: @Composable (Modifier) -> Unit,
+    /** Every place photos were taken. */
+    val placesPage: @Composable (Modifier) -> Unit,
 )
 
 /**
@@ -55,6 +57,8 @@ internal fun MainState.collectionPages(
     onAlbumColumns: (Int) -> Unit,
     openHidden: () -> Unit,
     openCollectionFromCard: (String) -> Unit,
+    places: List<com.subhashh.lumen.data.Place>,
+    placesGrid: LazyGridState,
 ): CollectionPages {
     // Collections and People: also drawn under an album or person while its cover flies.
     val peoplePage: @Composable (Modifier) -> Unit = { pageModifier ->
@@ -168,6 +172,7 @@ internal fun MainState.collectionPages(
             hiddenLockSet = lockSet,
             folders = folders,
             people = people,
+            places = places,
             documents = documents,
             gridState = collectionsGrid,
             contentPadding = PaddingValues(top = statusTop + 64.dp, bottom = navBottom + 96.dp),
@@ -187,6 +192,7 @@ internal fun MainState.collectionPages(
             hiddenLockSet = lockSet,
             folders = folders,
             people = people,
+            places = places,
             gridState = collectionsGrid,
             contentPadding = PaddingValues(top = statusTop + 16.dp, bottom = navBottom + 96.dp),
             coverTransition = coverTransition,
@@ -207,5 +213,19 @@ internal fun MainState.collectionPages(
             modifier = pageModifier,
         )
     }
-    return CollectionPages(peoplePage, collectionsPage, documentsPage)
+    val placesPage: @Composable (Modifier) -> Unit = { pageModifier ->
+        com.subhashh.lumen.ui.places.PlacesScreen(
+            places = places,
+            gridState = placesGrid,
+            contentPadding = PaddingValues(top = statusTop + 72.dp, bottom = navBottom + 96.dp),
+            coverTransition = coverTransition,
+            onOpen = { key ->
+                // Back leads here, not to Collections.
+                personFromPeople = true
+                openCollectionFromCard(key)
+            },
+            modifier = pageModifier,
+        )
+    }
+    return CollectionPages(peoplePage, collectionsPage, documentsPage, placesPage)
 }

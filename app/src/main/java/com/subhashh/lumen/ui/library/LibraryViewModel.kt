@@ -11,6 +11,8 @@ import com.subhashh.lumen.data.LumenPrefs
 import com.subhashh.lumen.data.MediaItem
 import com.subhashh.lumen.data.MediaRepository
 import com.subhashh.lumen.data.PhotoStacks
+import com.subhashh.lumen.data.Place
+import com.subhashh.lumen.data.Places
 import com.subhashh.lumen.data.edit.EditOriginals
 import android.database.ContentObserver
 import android.os.Handler
@@ -18,6 +20,7 @@ import android.os.Looper
 import android.provider.MediaStore
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
+import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -27,6 +30,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.conflate
 import kotlinx.coroutines.flow.filterNotNull
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.merge
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
@@ -50,6 +54,25 @@ class LibraryViewModel(application: Application) : AndroidViewModel(application)
     val items: StateFlow<List<MediaItem>?> = combine(_allItems, _excluded) { all, excluded ->
         all?.let { list -> if (excluded.isEmpty) list else list.filterNot { excluded.covers(it) } }
     }.stateIn(viewModelScope, SharingStarted.Eagerly, null)
+
+    /** Counts up as photos' locations are read, so [places] is worked out again. */
+    private val placesRead = MutableStateFlow(0)
+    /** Where the library's photos were taken, by city; fills in as [readPlaces] goes through them. */
+    val places: StateFlow<List<Place>> = combine(items.filterNotNull(), placesRead) { library, _ -> library }
+        .conflate()
+        .map { library -> runCatching { Places.of(getApplication(), library) }.onFailure { if (it is kotlinx.coroutines.CancellationException) throw it }.getOrDefault(emptyList()) }
+        .stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
+
+    private var placesReading: Job? = null
+
+    /** Reads where new and changed photos were taken; only their files' headers, so not worth waiting for a charger. */
+    private fun readPlaces(all: List<MediaItem>) {
+        val before = placesReading
+        placesReading = viewModelScope.launch {
+            before?.cancelAndJoin()
+            Places.read(getApplication(), all) { placesRead.value++ }
+        }
+    }
 
     private val photoStacks = PhotoStacks(application)
     private val _stacks = MutableStateFlow<List<List<Long>>>(emptyList())
@@ -140,6 +163,7 @@ class LibraryViewModel(application: Application) : AndroidViewModel(application)
             savedStacks.join()
             _allItems.value = loaded
             _trash.value = trash.await()
+            readPlaces(loaded)
             // Kept originals follow photos that got a new id (shown again after hiding, moved) and
             // let go of those that are gone (see EditOriginals.prune); only with the whole library
             // in view, never with "Select photos" access.
@@ -148,6 +172,7 @@ class LibraryViewModel(application: Application) : AndroidViewModel(application)
                 val trashed = _trash.value.mapTo(HashSet()) { it.id }
                 withContext(Dispatchers.IO) {
                     runCatching { EditOriginals.prune(getApplication(), all, trashed) }
+                    runCatching { Places.prune(getApplication(), all.mapTo(HashSet(trashed)) { it.id }) }
                     runCatching { com.subhashh.lumen.data.edit.EditRecipes.prune(getApplication(), all.mapTo(HashSet(trashed)) { it.id }) }
                 }
             }

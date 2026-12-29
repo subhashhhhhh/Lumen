@@ -1260,8 +1260,6 @@
     <string name="index_note_left">Lumen продолжает работу во время зарядки телефона или в установленные вами часы.</string>
     <string name="collections_view_all">Показать все</string>
     <string name="collections_places">Места</string>
-    <string name="collections_places_soon">Места скоро появятся</string>
-    <string name="collections_places_soon_detail">Ваши фотографии, сгруппированные по месту съёмки, и карта всех снимков — в будущей версии.</string>
     <string name="collections_documents">Документы</string>
     <string name="viewer_set_as">Установить роль: …</string>
     <string name="collections_other">Другие коллекции</string>

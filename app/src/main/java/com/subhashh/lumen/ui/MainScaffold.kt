@@ -57,6 +57,7 @@ import com.subhashh.lumen.data.LibraryFilter
 import com.subhashh.lumen.data.LibrarySort
 import com.subhashh.lumen.data.MediaCollections
 import com.subhashh.lumen.data.MediaItem
+import com.subhashh.lumen.data.isScreenshot
 import com.subhashh.lumen.ui.collections.heroSubtitle
 import com.subhashh.lumen.ui.components.GlassMenu
 import com.subhashh.lumen.ui.components.GlassTabBar
@@ -248,12 +249,31 @@ private fun MainState.Scaffold(
             .toList()
     }
     val people = remember(allPeople) { allPeople.filterNot { it.first.hidden } }
+    // Where photos were taken, in the photos this visit shows; the items as they are now.
+    val allPlaces by viewModel.places.collectAsState()
+    val places = remember(allPlaces, library, documentItems) {
+        val byId = library.orEmpty().associateBy { it.id }
+        val papers = documentItems.values.flatMapTo(HashSet()) { kind -> kind.map { it.id } }
+        allPlaces.mapNotNull { place ->
+            val there = place.mediaIds.filterTo(HashSet()) { it in byId }
+            if (there.isEmpty()) return@mapNotNull null
+            // The cover says what the place looked like: the newest favourite, else the newest
+            // photo that isn't of a document, else whatever there is.
+            val photos = there.map(byId::getValue).filterNot { it.isVideo }
+            val cover = photos.filter { it.isFavorite }.maxByOrNull { it.takenAt }
+                ?: photos.filterNot { it.id in papers || it.isScreenshot }.maxByOrNull { it.takenAt }
+                ?: byId[place.cover.id] ?: byId.getValue(there.max())
+            place.copy(cover = cover, mediaIds = there)
+        }.sortedByDescending { it.count }
+    }
+    val placesGrid = rememberLazyGridState()
     val personOf = { key: String? -> CollectionKeys.personId(key)?.let { id -> allPeople.firstOrNull { it.first.id == id }?.first } }
     /** The photo across the top of an album's or person's page; null for pages without one. */
     val heroOf = { key: String? ->
         when {
             key == null -> null
             CollectionKeys.isFolder(key) -> folders.firstOrNull { it.key == key }?.cover?.let { HeroCover(key, it) }
+            CollectionKeys.isPlace(key) -> places.firstOrNull { it.key == key }?.let { HeroCover(key, it.cover) }
             else -> CollectionKeys.personId(key)?.let { id -> allPeople.firstOrNull { it.first.id == id } }?.let { (person, cover) ->
                 if (person.coverInVideo) HeroCover(key, cover, crop = com.subhashh.lumen.ai.FaceStore.cropFile(context, person.coverFaceId))
                 else HeroCover(key, cover, face = person.coverBox)
@@ -269,6 +289,12 @@ private fun MainState.Scaffold(
         val id = CollectionKeys.personId(openCollection) ?: return@LaunchedEffect
         if (peopleRows.isNotEmpty() && peopleRows.none { it.id == id }) {
             openCollection = if (personFromPeople) CollectionKeys.People else null
+        }
+    }
+    // Nor can a place whose last photo is gone.
+    LaunchedEffect(openCollection, places) {
+        if (CollectionKeys.isPlace(openCollection) && places.isNotEmpty() && places.none { it.key == openCollection }) {
+            openCollection = CollectionKeys.overview(openCollection, personFromPeople)
         }
     }
     // A new album stops being "created" once something is in it: it's a real folder then.
@@ -322,6 +348,10 @@ private fun MainState.Scaffold(
             } ?: CollectionKeys.hiddenFolderId(key)?.let { id ->
                 if (hiddenUnlocked) hidden.orEmpty().filter { it.bucketId == id } else emptyList()
             } ?: CollectionKeys.documentQuery(key)?.let { documentItems[it].orEmpty() }
+            ?: places.takeIf { CollectionKeys.isPlace(key) }?.let { all ->
+                val there = all.firstOrNull { it.key == key }?.mediaIds.orEmpty()
+                sort.apply(library.orEmpty().filter { it.id in there }, coverPageDescending)
+            }
             ?: CollectionKeys.items(key, library.orEmpty(), trash).let {
                 // Recently Deleted stays in deletion order; albums follow the Library's sort,
                 // except that by date they read newest first, under their cover.
@@ -346,7 +376,7 @@ private fun MainState.Scaffold(
         GridSections.of(context, stacked.shown, gridSectionMode).let { if (libraryFlow > 0) it.flowed(libraryFlow) else it }
     }
     /** The open album's photos and their headers, shared by its grid and the viewer's close flight. */
-    val openItems = remember(documentItems, openCollection, library, trash, hidden, hiddenUnlocked, sort, sortDescending, allPeople, personFilter, personSort, personSortDescending) {
+    val openItems = remember(documentItems, places, openCollection, library, trash, hidden, hiddenUnlocked, sort, sortDescending, allPeople, personFilter, personSort, personSortDescending) {
         openCollection?.takeIf { it != CollectionKeys.Hidden }?.let(itemsOf)
     }
     val collectionBesides = if (com.subhashh.lumen.ui.components.splitPages() && heroOf(openCollection) != null) com.subhashh.lumen.ui.transition.SplitWidth else 0.dp
@@ -358,7 +388,7 @@ private fun MainState.Scaffold(
     /** [heroOf] with the name and count it shows. */
     val heroWithLabel = { key: String? ->
         heroOf(key)?.let { cover ->
-            val name = personOf(key)?.let { it.name ?: context.getString(R.string.main_add_name) } ?: folders.firstOrNull { it.key == key }?.title.orEmpty()
+            val name = personOf(key)?.let { it.name ?: context.getString(R.string.main_add_name) } ?: places.firstOrNull { it.key == key }?.city?.name ?: folders.firstOrNull { it.key == key }?.title.orEmpty()
             cover.copy(title = name, subtitle = heroSubtitle(context, if (key == openCollection) openItems.orEmpty() else itemsOf(key!!)))
         }
     }
@@ -501,12 +531,12 @@ private fun MainState.Scaffold(
     // (no Back button). What that page is follows the same rules Back itself does.
     val backGesture = remember { com.subhashh.lumen.ui.components.BackGesture() }
     val pageBack = backGesture.takeIf { material }
-    val coverOpen = CollectionKeys.isFolder(openCollection) || CollectionKeys.personId(openCollection) != null
+    val coverOpen = CollectionKeys.hasCover(openCollection)
     /** Where Back leads from an open collection: a folder inside Hidden steps back to Hidden's list, not out of it. */
     val collectionParent = { key: String? ->
         when {
             CollectionKeys.hiddenFolderId(key.orEmpty()) != null -> CollectionKeys.Hidden
-            CollectionKeys.personId(key) != null && personFromPeople -> CollectionKeys.People
+            CollectionKeys.overview(key, personFromPeople) != null -> CollectionKeys.overview(key, personFromPeople)
             // Lumen style: a kind of document was opened from the Documents page.
             CollectionKeys.documentQuery(key) != null && !material -> CollectionKeys.Documents
             else -> null
@@ -706,7 +736,7 @@ private fun MainState.Scaffold(
         index >= 0
     }
 
-    val collectionPages = collectionPages(pick, library, utilities, folders, people, allPeople, statusTop, navBottom, collectionsGrid, peopleGrid, coverTransition, personOf, onAlbumColumns, openHidden, openCollectionFromCard)
+    val collectionPages = collectionPages(pick, library, utilities, folders, people, allPeople, statusTop, navBottom, collectionsGrid, peopleGrid, coverTransition, personOf, onAlbumColumns, openHidden, openCollectionFromCard, places, placesGrid)
     val peoplePage = collectionPages.peoplePage
     val collectionsPage = collectionPages.collectionsPage
     val documentsPage = collectionPages.documentsPage
@@ -723,7 +753,7 @@ private fun MainState.Scaffold(
         ) {
             // Material: a page that's newly on screen springs up into place. Albums and people
             // arrive on their covers instead, so they (and the page under them) are left alone.
-            val coverKey = openCollection?.takeIf { CollectionKeys.isFolder(it) || CollectionKeys.personId(it) != null }
+            val coverKey = openCollection?.takeIf { CollectionKeys.hasCover(it) }
             val pageKey = when {
                 searching -> "search"
                 settingsPage != null -> settingsPage
@@ -763,7 +793,7 @@ private fun MainState.Scaffold(
                     }
                 },
             ) {
-            if (!alone) MainPages(this@Scaffold, pick, library, allItems, excluded, hidden, hiddenAll, hiddenFolderList, utilities, folders, stacked, librarySections, openItems, collectionSections, months, years, selectedItems, searchSections, searchAlbums, personMatches, unnamedSubject, smartPending, smartSuggestions, searchSuggestions, chronological, scrollLabel, statusTop, navBottom, gridPadding, heroHeight, libraryGrid, collectionGrid, hiddenGrid, searchGrid, monthsList, yearsList, zoomBarScroll, transition, coverTransition, activity, exportLauncher, favoritesLauncher, importLauncher, itemsOf, personOf, heroWithLabel, setPicked, onGridColumns, onAlbumColumns, rememberSearch, toast, needsAllFiles, openHidden, openViewer, collectionsPage, peoplePage, people, previousNav, navTrail, coverOpen && !searching && settingsPage == null, backGesture, documentsPage)
+            if (!alone) MainPages(this@Scaffold, pick, library, allItems, excluded, hidden, hiddenAll, hiddenFolderList, utilities, folders, stacked, librarySections, openItems, collectionSections, months, years, selectedItems, searchSections, searchAlbums, personMatches, unnamedSubject, smartPending, smartSuggestions, searchSuggestions, chronological, scrollLabel, statusTop, navBottom, gridPadding, heroHeight, libraryGrid, collectionGrid, hiddenGrid, searchGrid, monthsList, yearsList, zoomBarScroll, transition, coverTransition, activity, exportLauncher, favoritesLauncher, importLauncher, itemsOf, personOf, heroWithLabel, setPicked, onGridColumns, onAlbumColumns, rememberSearch, toast, needsAllFiles, openHidden, openViewer, collectionsPage, peoplePage, people, previousNav, navTrail, coverOpen && !searching && settingsPage == null, backGesture, documentsPage, collectionPages.placesPage)
             }
             if (!coverTransition.overViewer) CoverTransitionOverlay(coverTransition)
         }

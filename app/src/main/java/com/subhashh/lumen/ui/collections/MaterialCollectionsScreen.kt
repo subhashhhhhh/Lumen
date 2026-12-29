@@ -95,6 +95,8 @@ fun MaterialCollectionsScreen(
     hiddenLockSet: Boolean,
     folders: List<MediaCollection>,
     people: List<Pair<Person, MediaItem>>,
+    /** Where photos were taken, the most photographed first; empty until found. */
+    places: List<com.subhashh.lumen.data.Place>,
     /** The kinds Smart Search found something for; empty without it. Each opens its own page. */
     documents: List<DocumentKind>,
     gridState: LazyGridState,
@@ -107,10 +109,9 @@ fun MaterialCollectionsScreen(
     coverTransition: CoverTransition,
     modifier: Modifier = Modifier,
 ) {
-    // A wide window: Places joins the other collections as a compact tile, six across.
     val wideWindow = com.subhashh.lumen.ui.components.isWideWindow()
     // Everything above the albums, as grid cells in order: what the album gestures skip over.
-    val heads = (if (people.isEmpty()) 0 else 2) + (if (wideWindow) 0 else 2) + (if (documents.isEmpty()) 0 else 2) + 2 + 1
+    val heads = (if (people.isEmpty()) 0 else 2) + (if (places.isEmpty()) 0 else 2) + (if (documents.isEmpty()) 0 else 2) + 2 + 1
     val gestures = rememberAlbumGridGestures(
         gridState = gridState,
         keys = { List<String?>(heads) { null } + folders.map { it.key } },
@@ -164,9 +165,9 @@ fun MaterialCollectionsScreen(
                 }
             }
         }
-        if (!wideWindow) {
-            wide { RowHeader(stringResource(R.string.collections_places)) }
-            wide { PlacesSoon(dim) }
+        if (places.isNotEmpty()) {
+            wide { RowHeader(stringResource(R.string.collections_places), stringResource(R.string.collections_view_all)) { open(CollectionKeys.Places) } }
+            wide { com.subhashh.lumen.ui.places.PlacesRow(places, coverTransition, open, dim) }
         }
         if (documents.isNotEmpty()) {
             wide { RowHeader(stringResource(R.string.collections_documents)) }
@@ -237,7 +238,7 @@ private fun RowHeader(title: String, trailing: String? = null, onTrailing: (() -
 
 /** A row that scrolls sideways, running off the page's edges. */
 @Composable
-private fun Carousel(modifier: Modifier, content: androidx.compose.foundation.lazy.LazyListScope.() -> Unit) {
+internal fun Carousel(modifier: Modifier, spacing: androidx.compose.ui.unit.Dp = 8.dp, content: androidx.compose.foundation.lazy.LazyListScope.() -> Unit) {
     LazyRow(
         // Out to the screen's edges: the grid pads its sides by 16 dp.
         modifier = modifier.fillMaxWidth().layout { measurable, constraints ->
@@ -246,7 +247,7 @@ private fun Carousel(modifier: Modifier, content: androidx.compose.foundation.la
             layout(constraints.maxWidth, placeable.height) { placeable.place(-bleed, 0) }
         },
         contentPadding = PaddingValues(horizontal = 16.dp),
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        horizontalArrangement = Arrangement.spacedBy(spacing),
         content = content,
     )
 }
@@ -280,12 +281,14 @@ private fun TonalCard(label: String, onClick: () -> Unit, picture: @Composable (
 
 /** A card filled by its cover photo, the name across the bottom. */
 @Composable
-private fun CoverCard(
+internal fun CoverCard(
     title: String,
     cover: MediaItem?,
     modifier: Modifier = Modifier,
     coverModifier: Modifier = Modifier,
     pinned: Boolean = false,
+    /** A smaller line under the name. */
+    subtitle: String? = null,
     onClick: () -> Unit,
 ) {
     val scheme = MaterialTheme.colorScheme
@@ -308,11 +311,9 @@ private fun CoverCard(
                     .background(Brush.verticalGradient(listOf(Color.Transparent, Color.Black.copy(alpha = 0.62f)))),
             )
         }
-        Row(
-            Modifier.align(Alignment.BottomCenter).padding(horizontal = 12.dp, vertical = 14.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            val ink = if (cover != null) Color.White else scheme.onSurface
+        val ink = if (cover != null) Color.White else scheme.onSurface
+        Column(Modifier.align(Alignment.BottomCenter).padding(horizontal = 12.dp, vertical = 14.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
             if (pinned) {
                 Icon(LumenIcons.Pin, stringResource(R.string.main_pinned), tint = ink, modifier = Modifier.size(14.dp))
                 Spacer(Modifier.width(4.dp))
@@ -328,24 +329,7 @@ private fun CoverCard(
                 overflow = TextOverflow.Ellipsis,
             )
         }
-    }
-}
-
-/** Places isn't built yet: one card saying so, where the map and the places will go. */
-@Composable
-private fun PlacesSoon(modifier: Modifier) {
-    val scheme = MaterialTheme.colorScheme
-    Row(
-        modifier.fillMaxWidth().clip(CardShape).background(scheme.surfaceContainer).padding(20.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Box(Modifier.size(56.dp).clip(CircleShape).background(scheme.tertiaryContainer), contentAlignment = Alignment.Center) {
-            Icon(LumenIcons.Location, null, tint = scheme.onTertiaryContainer)
-        }
-        Spacer(Modifier.width(16.dp))
-        Column {
-            Text(stringResource(R.string.collections_places_soon), fontSize = 16.sp, fontWeight = FontWeight.Medium, color = scheme.onSurface)
-            Text(stringResource(R.string.collections_places_soon_detail), fontSize = 14.sp, lineHeight = 20.sp, color = scheme.onSurfaceVariant)
+        if (subtitle != null) Text(subtitle, color = ink, fontSize = 13.sp, lineHeight = 18.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
     }
 }
@@ -386,7 +370,7 @@ private fun UtilityTiles(utilities: List<MediaCollection>, hiddenLockSet: Boolea
 
 /**
  * A wide window's utilities: compact tiles six across, each an icon in a circle, its name and
- * how many; Places (not built yet) last, saying so.
+ * how many.
  */
 @Composable
 private fun WideUtilityTiles(utilities: List<MediaCollection>, hiddenLockSet: Boolean, onOpen: (String) -> Unit, modifier: Modifier) {
@@ -394,9 +378,9 @@ private fun WideUtilityTiles(utilities: List<MediaCollection>, hiddenLockSet: Bo
     val format = java.text.NumberFormat.getIntegerInstance()
     val locked = stringResource(R.string.main_hidden_locked)
     val setUp = stringResource(R.string.main_hidden_set_up)
-    val tiles: List<Triple<MediaCollection?, String, String>> = utilities.map { c ->
+    val tiles = utilities.map { c ->
         Triple(c, c.title, if (c.count == MediaCollections.LockedCount) (if (hiddenLockSet) locked else setUp) else format.format(c.count))
-    } + Triple(null, stringResource(R.string.collections_places), stringResource(R.string.collections_places_soon))
+    }
     Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         tiles.chunked(WideUtilitiesAcross).forEach { row ->
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -405,14 +389,14 @@ private fun WideUtilityTiles(utilities: List<MediaCollection>, hiddenLockSet: Bo
                         Modifier
                             .weight(1f)
                             .height(64.dp)
-                            .then(if (collection != null) Modifier.pressable({ onOpen(collection.key) }, pressedScale = 0.97f, shape = RoundedCornerShape(20.dp)) else Modifier)
+                            .pressable({ onOpen(collection.key) }, pressedScale = 0.97f, shape = RoundedCornerShape(20.dp))
                             .clip(RoundedCornerShape(20.dp))
                             .background(scheme.surfaceContainerHigh)
                             .padding(horizontal = 12.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         Box(Modifier.size(36.dp).clip(CircleShape).background(scheme.surfaceContainerHighest), contentAlignment = Alignment.Center) {
-                            Icon(if (collection != null) utilityIcon(collection.key) else LumenIcons.Location, null, tint = scheme.onSurfaceVariant, modifier = Modifier.size(20.dp))
+                            Icon(utilityIcon(collection.key), null, tint = scheme.onSurfaceVariant, modifier = Modifier.size(20.dp))
                         }
                         Spacer(Modifier.width(10.dp))
                         Column(Modifier.weight(1f)) {
