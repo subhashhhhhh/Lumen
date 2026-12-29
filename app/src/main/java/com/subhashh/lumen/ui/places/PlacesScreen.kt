@@ -164,7 +164,7 @@ internal fun PlacesScreen(
                 Spacer(Modifier.width(20.dp))
                 grid(Modifier.weight(1f).fillMaxHeight(), PaddingValues(top = top, bottom = bottom), scaledColumns(2, besides = 440.dp).coerceIn(3, 6))
             }
-            Box(Modifier.padding(start = 76.dp, top = top - 66.dp)) { ScreenTitle(stringResource(R.string.collections_places)) }
+            Box(Modifier.padding(start = 76.dp, top = top - 60.dp)) { ScreenTitle(stringResource(R.string.collections_places)) }
         }
     } else {
         grid(modifier.fillMaxSize().padding(horizontal = 16.dp), PaddingValues(top = top, bottom = bottom), scaledColumns(2))
