@@ -41,6 +41,24 @@ object CollectionKeys {
     private const val DocumentPrefix = "docs:"
     fun documents(query: String) = "$DocumentPrefix$query"
     fun documentQuery(key: String?) = key?.takeIf { it.startsWith(DocumentPrefix) }?.removePrefix(DocumentPrefix)
+    /** Every place photos were taken (Collections → Places → Open). */
+    const val Places = "places"
+    private const val PlacePrefix = "place:"
+
+    /** One city's photos (Collections → Places), by [PlaceLookup.City.key]. */
+    fun place(city: String) = "$PlacePrefix$city"
+    fun isPlace(key: String?) = key?.startsWith(PlacePrefix) == true
+
+    /** Pages with a cover photo across the top, which flies out of their card: albums, people and places. */
+    fun hasCover(key: String?) = isFolder(key) || personId(key) != null || isPlace(key)
+
+    /** The page listing every person or place that [key] is one of, when it was opened from there. */
+    fun overview(key: String?, openedFromIt: Boolean): String? = when {
+        !openedFromIt -> null
+        personId(key) != null -> People
+        isPlace(key) -> Places
+        else -> null
+    }
     private const val PersonPrefix = "person:"
 
     /** One person's photos (Collections → People). */

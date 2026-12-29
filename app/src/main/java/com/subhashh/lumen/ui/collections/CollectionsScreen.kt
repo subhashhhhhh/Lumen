@@ -88,6 +88,8 @@ fun CollectionsScreen(
     folders: List<MediaCollection>,
     /** People found in photos (Settings → Smart Search), each with the photo for their face. */
     people: List<Pair<Person, MediaItem>>,
+    /** Where photos were taken, the most photographed first; empty until found. */
+    places: List<com.subhashh.lumen.data.Place>,
     gridState: LazyGridState,
     contentPadding: PaddingValues,
     onOpen: (key: String) -> Unit,
@@ -107,8 +109,8 @@ fun CollectionsScreen(
     val wide = com.subhashh.lumen.ui.components.isWideWindow()
     val gestures = rememberAlbumGridGestures(
         gridState = gridState,
-        // Wide: title, the People + Utilities dashboard, Albums header.
-        keys = { List<String?>(if (wide) 3 else if (people.isEmpty()) 4 else 6) { null } + folders.map { it.key } },
+        // Wide: title, the People + Utilities dashboard, Albums header. Places adds a header and a row.
+        keys = { List<String?>((if (wide) 3 else if (people.isEmpty()) 4 else 6) + if (places.isEmpty()) 0 else 2) { null } + folders.map { it.key } },
         columns = columns,
         onColumnsChange = onColumnsChange,
         selection = selection,
@@ -148,6 +150,18 @@ fun CollectionsScreen(
                     people.take(peopleShown),
                     slots = peopleShown,
                     coverTransition = coverTransition,
+                    onOpen = { if (selection == null) onOpen(it) },
+                    modifier = Modifier.graphicsLayer { alpha = if (selection != null) 0.4f else 1f },
+                )
+            }
+        }
+
+        if (places.isNotEmpty()) {
+            fullWidth { SectionHeader(stringResource(R.string.collections_places), trailing = stringResource(R.string.common_open), onTrailingClick = { if (selection == null) onOpen(CollectionKeys.Places) }) }
+            fullWidth {
+                com.subhashh.lumen.ui.places.PlacesRow(
+                    places,
+                    coverTransition,
                     onOpen = { if (selection == null) onOpen(it) },
                     modifier = Modifier.graphicsLayer { alpha = if (selection != null) 0.4f else 1f },
                 )

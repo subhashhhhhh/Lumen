@@ -147,6 +147,7 @@ internal class MainState(
     var peopleMenuOpen by mutableStateOf(false)
     var peopleSquare by mutableStateOf(prefs.peopleSquare)
     /** The open person came from the People page, so Back returns there. */
+    /** The open person or place was opened from the page listing them all: Back leads there. */
     var personFromPeople by personFromPeopleState
     var collectionsMenuOpen by mutableStateOf(false)
     /** Photos waiting for Resize or Convert's choices. */

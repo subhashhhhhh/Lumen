@@ -229,7 +229,7 @@ internal fun BoxScope.MainTopControls(
         }
 
         // While an album's or person's cover flies, Collections' buttons go with the page under it.
-        val coverFromPeople = CollectionKeys.personId(openCollection) != null && personFromPeople
+        val coverFromPeople = CollectionKeys.overview(openCollection, personFromPeople) != null
         val coverOverCollections = coverTransition.flying && !coverFromPeople && !coverTransition.overViewer
         if (tab == LumenTab.Collections && (openCollection == null || coverOverCollections) && settingsPage == null && !searching && !viewerOpen && !selecting && pick == null) {
             val leaving = Modifier.graphicsLayer {
@@ -456,7 +456,7 @@ internal fun BoxScope.MainTopControls(
                             mergeFrom = null
                         }
                         CollectionKeys.hiddenFolderId(openCollection.orEmpty()) != null -> openCollection = CollectionKeys.Hidden
-                        CollectionKeys.personId(openCollection) != null && personFromPeople -> closeCollection(CollectionKeys.People)
+                        CollectionKeys.overview(openCollection, personFromPeople) != null -> closeCollection(CollectionKeys.overview(openCollection, personFromPeople))
                         else -> closeCollection(null)
                     }
                 },
