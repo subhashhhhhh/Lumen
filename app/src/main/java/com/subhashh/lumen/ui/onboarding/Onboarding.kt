@@ -23,14 +23,12 @@ import androidx.compose.foundation.layout.BoxWithConstraints
 import android.app.ActivityManager
 import android.content.Context
 import android.content.Intent
-import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
 import android.os.Environment
 import android.provider.MediaStore
 import android.provider.Settings
 import androidx.activity.compose.BackHandler
-import androidx.activity.compose.LocalActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedContent
@@ -94,7 +92,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import com.kyant.backdrop.Backdrop
 import com.kyant.backdrop.backdrops.layerBackdrop
@@ -337,21 +334,10 @@ private fun ColumnScope.Photos(backdrop: Backdrop, hasAccess: Boolean, onRequest
         refresh++
         onPauseOrDispose { }
     }
-    val location = remember(refresh) {
-        ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_MEDIA_LOCATION) == PackageManager.PERMISSION_GRANTED
-    }
     val allFiles = remember(refresh) { Environment.isExternalStorageManager() }
     val manage = remember(refresh) { Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && MediaStore.canManageMedia(context) }
     val unrestricted = remember(refresh) {
         context.getSystemService(android.os.PowerManager::class.java).isIgnoringBatteryOptimizations(context.packageName)
-    }
-    val activity = LocalActivity.current
-    // Denied twice, Android answers at once without asking, and App Info has no switch for it
-    // (it's the locations saved in photos, not the phone's): say so instead of doing nothing.
-    var locationBlocked by rememberSaveable { mutableStateOf(false) }
-    val askLocation = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
-        refresh++
-        locationBlocked = !granted && activity?.shouldShowRequestPermissionRationale(Manifest.permission.ACCESS_MEDIA_LOCATION) == false
     }
 
     // Scrolls, with Continue fixed below: on small screens or with large text the list is taller
@@ -367,13 +353,6 @@ private fun ColumnScope.Photos(backdrop: Backdrop, hasAccess: Boolean, onRequest
             Spacer(Modifier.height(16.dp))
             Text(stringResource(R.string.onboarding_optional), color = ink.copy(alpha = 0.6f), fontSize = 13.sp, modifier = Modifier.padding(start = 8.dp, bottom = 8.dp))
             Card(backdrop) {
-                Item(
-                    LumenIcons.Location,
-                    stringResource(R.string.onboarding_location),
-                    stringResource(if (locationBlocked && !location) R.string.onboarding_location_blocked else R.string.onboarding_location_detail),
-                ) {
-                    Toggle(location) { if (!location) askLocation.launch(Manifest.permission.ACCESS_MEDIA_LOCATION) }
-                }
                 Item(LumenIcons.Folder, stringResource(R.string.onboarding_all_files), stringResource(R.string.onboarding_all_files_detail)) {
                     // On or off, it's the same system page (an app can't turn these off itself).
                     Toggle(allFiles, onTurnOff = { context.openSpecial(Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION) }) {

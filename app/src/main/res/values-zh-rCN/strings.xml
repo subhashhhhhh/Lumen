@@ -419,7 +419,6 @@
     <string name="settings_kw_hf_token">Hugging Face 令牌 Token 下载 速度</string>
     <string name="settings_kw_media_management">删除 收藏 回收站 权限 确认</string>
     <string name="settings_kw_all_files">存储 隐藏 文件夹 权限 重命名</string>
-    <string name="settings_kw_location">GPS 地图 地点 权限</string>
     <string name="settings_kw_export">备份 保存</string>
     <string name="settings_kw_import">恢复 备份</string>
     <string name="settings_kw_import_favorites">Fossify Aves 收藏 爱心</string>
@@ -500,8 +499,6 @@
     <string name="settings_media_management_subtitle">删除和收藏时无需每次确认</string>
     <string name="settings_all_files">所有文件访问权限</string>
     <string name="settings_all_files_subtitle">用于隐藏文件夹、重命名相册和修改视频日期</string>
-    <string name="settings_location_in_photos">照片位置信息</string>
-    <string name="settings_location_in_photos_subtitle">显示照片的拍摄地点</string>
     <string name="settings_group_lumen_backup">Lumen 备份</string>
     <string name="settings_backup_footer">备份不包含「已隐藏」的解锁凭据，因此无法通过备份解锁隐藏内容。</string>
     <string name="settings_export_row">导出设置…</string>
@@ -837,9 +834,6 @@
     <string name="onboarding_photos_videos">照片和视频</string>
     <string name="onboarding_photos_videos_detail">用于显示图库</string>
     <string name="onboarding_optional">可选</string>
-    <string name="onboarding_location">照片拍摄地点</string>
-    <string name="onboarding_location_detail">用于显示地图和地名</string>
-    <string name="onboarding_location_blocked">已关闭：Android 不会再次询问</string>
     <string name="onboarding_all_files">所有文件</string>
     <string name="onboarding_all_files_detail">像 Fossify 一样管理文件夹和隐藏文件</string>
     <string name="onboarding_media_management">媒体管理</string>

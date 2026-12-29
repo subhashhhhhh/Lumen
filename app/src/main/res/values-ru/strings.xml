@@ -730,7 +730,6 @@
     <string name="settings_kw_hf_token">Токен Hugging Face и скорость скачивания</string>
     <string name="settings_kw_media_management">Удаление избранного: корзина, разрешение, подтверждение</string>
     <string name="settings_kw_all_files">Хранилище: скрытые папки, разрешения, переименование</string>
-    <string name="settings_kw_location">GPS, карты, места и разрешения</string>
     <string name="settings_kw_export">Резервное копирование и сохранение</string>
     <string name="settings_kw_import">Восстановить резервную копию</string>
     <string name="settings_kw_import_favorites">Избранное (отметки сердечком) в Fossify и Aves</string>
@@ -884,8 +883,6 @@
     <string name="settings_media_management_subtitle">Удаление и добавление в избранное без подтверждения</string>
     <string name="settings_all_files">Доступ ко всем файлам</string>
     <string name="settings_all_files_subtitle">Скрытые папки, переименование альбомов и даты на видео</string>
-    <string name="settings_location_in_photos">Местоположение на фотографиях</string>
-    <string name="settings_location_in_photos_subtitle">Показывать места съёмки фотографий</string>
     <string name="settings_group_lumen_backup">Файл настроек</string>
     <string name="settings_backup_footer">Блокировка скрытых файлов никогда не включается в резервную копию, поэтому её нельзя использовать для разблокировки скрытых файлов после восстановления.</string>
     <string name="settings_export_row">Экспортировать настройки…</string>
@@ -1299,14 +1296,11 @@
     <string name="onboarding_photos_videos">Фото и видео</string>
     <string name="onboarding_photos_videos_detail">Требуется для отображения вашей медиатеки</string>
     <string name="onboarding_optional">Необязательно</string>
-    <string name="onboarding_location">Местоположение на фотографиях</string>
-    <string name="onboarding_location_detail">Определяет, где была сделана каждая фотография, чтобы отображать её на карте. Не отслеживает местоположение вашего телефона.</string>
     <string name="onboarding_reduce_blur_detail">Более прозрачное стекло, меньше размытия, легче для GPU</string>
     <string name="onboarding_smart_title">Умные функции</string>
     <string name="app_style_lumen">Lumen</string>
     <string name="app_style_material">Material 3 Expressive</string>
     <string name="onboarding_tagline">Ваши фотографии. Больше возможностей.\nИ они никогда не покидают ваш телефон.</string>
-    <string name="onboarding_location_blocked">Выключено: Android больше не будет запрашивать разрешение</string>
     <string name="onboarding_all_files">Все файлы</string>
     <string name="onboarding_all_files_detail">Управление папками и скрытыми файлами, как в Fossify</string>
     <string name="onboarding_media_management">Управление медиафайлами</string>

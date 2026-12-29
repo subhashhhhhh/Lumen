@@ -743,7 +743,6 @@
     <string name="settings_kw_hf_token">huggingface token download speed</string>
     <string name="settings_kw_media_management">delete favorite trash permission confirm</string>
     <string name="settings_kw_all_files">storage hidden folders permission rename</string>
-    <string name="settings_kw_location">gps map places permission</string>
     <string name="settings_kw_export">backup save</string>
     <string name="settings_kw_import">restore backup</string>
     <string name="settings_kw_import_favorites">fossify aves favourites hearts</string>
@@ -872,8 +871,6 @@
     <string name="settings_media_management_subtitle">Delete and favorite without asking each time</string>
     <string name="settings_all_files">All Files Access</string>
     <string name="settings_all_files_subtitle">Hidden folders, renaming albums, dates on videos</string>
-    <string name="settings_location_in_photos">Location in Photos</string>
-    <string name="settings_location_in_photos_subtitle">Show where photos were taken</string>
 
     <!-- Settings: Backup & Import -->
     <string name="settings_group_lumen_backup">Settings File</string>
@@ -1382,7 +1379,7 @@
 
     <!-- Details sheet -->
     <string name="viewer_unnamed">Unnamed</string>
-    <string name="viewer_allow_location">Allow location access to see where photos were taken</string>
+    <string name="viewer_allow_location">See where photos were taken</string>
     <string name="viewer_add_caption">Add a Caption</string>
     <string name="viewer_edit_caption">Edit caption</string>
     <string name="viewer_looks_like">Looks like</string>
@@ -1553,9 +1550,6 @@
     <string name="onboarding_photos_videos">Photos and Videos</string>
     <string name="onboarding_photos_videos_detail">Needed to show your library</string>
     <string name="onboarding_optional">Optional</string>
-    <string name="onboarding_location">Location in Photos</string>
-    <string name="onboarding_location_detail">Reads where each photo was taken, for maps. Not your phone’s location</string>
-    <string name="onboarding_location_blocked">Off: Android won’t ask again</string>
     <string name="onboarding_all_files">All Files</string>
     <string name="onboarding_all_files_detail">Manage folders and hidden files, like Fossify</string>
     <string name="onboarding_media_management">Media Management</string>
