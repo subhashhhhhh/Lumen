@@ -240,6 +240,7 @@ internal fun MainState.collectionPages(
         com.subhashh.lumen.ui.places.GlobeScreen(
             globe = globe,
             places = places,
+            onTop = openCollection == CollectionKeys.Globe,
             library = byId,
             statusTop = statusTop,
             navBottom = navBottom,

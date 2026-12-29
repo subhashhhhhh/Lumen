@@ -80,6 +80,8 @@ import kotlin.math.hypot
 internal fun GlobeScreen(
     globe: GlobeState,
     places: List<Place>,
+    /** Not under the page of a place opened from it: Back is that page's then. */
+    onTop: Boolean,
     /** The library's items by id, for the photos of the chosen place. */
     library: Map<Long, MediaItem>,
     statusTop: Dp,
@@ -94,7 +96,7 @@ internal fun GlobeScreen(
     val place = places.firstOrNull { it.key == chosen }
     val hits = remember { GlobeHits() }
     LaunchedEffect(places) { globe.face(globeCenter(places)) }
-    BackHandler(enabled = place != null) {
+    BackHandler(enabled = onTop && place != null) {
         chosen = null
         scope.launch { globe.fly(GeoPoint(globe.latitude, globe.longitude), 1f, still) }
     }
