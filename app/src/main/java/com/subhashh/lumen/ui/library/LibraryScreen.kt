@@ -1,5 +1,6 @@
 package com.subhashh.lumen.ui.library
 
+import androidx.compose.material3.toShape
 import androidx.compose.foundation.interaction.collectIsHoveredAsState
 import androidx.compose.ui.input.pointer.PointerIcon
 import androidx.compose.ui.input.pointer.pointerHoverIcon
@@ -586,22 +587,24 @@ internal fun Thumbnail(
 }
 
 /** iOS-style marker: an empty ring when selectable, a filled check when selected. */
+@OptIn(androidx.compose.material3.ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 internal fun SelectionMark(selected: Boolean, modifier: Modifier = Modifier) {
     if (selected && Lumen.material) {
         // Material: a tick on the primary colour that grows into place.
         val still = com.subhashh.lumen.ui.theme.LocalMotion.current.reduce
-        val pop = remember { androidx.compose.animation.core.Animatable(if (still) 1f else 0.6f) }
-        androidx.compose.runtime.LaunchedEffect(Unit) { pop.animateTo(1f, spring(dampingRatio = 0.7f, stiffness = 600f)) }
+        val pop = remember { androidx.compose.animation.core.Animatable(if (still) 1f else 0.2f) }
+        androidx.compose.runtime.LaunchedEffect(Unit) { pop.animateTo(1f, spring(dampingRatio = 0.45f, stiffness = 520f)) }
         Box(
             modifier
-                .size(24.dp)
+                .size(28.dp)
                 .graphicsLayer {
                     scaleX = pop.value
                     scaleY = pop.value
+                    // Turns into place as it grows.
+                    rotationZ = -60f * (1f - pop.value)
                 }
-                .clip(CircleShape)
-                .background(MaterialTheme.colorScheme.primary),
+                .background(MaterialTheme.colorScheme.primary, androidx.compose.material3.MaterialShapes.Cookie9Sided.toShape()),
             contentAlignment = Alignment.Center,
         ) {
             Icon(

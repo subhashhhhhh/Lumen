@@ -35,11 +35,11 @@ import kotlin.math.roundToInt
  * the face with some hair and chin.
  */
 @Composable
-fun FaceAvatar(person: Person, cover: MediaItem, modifier: Modifier = Modifier, square: Boolean = false) {
+fun FaceAvatar(person: Person, cover: MediaItem, modifier: Modifier = Modifier, square: Boolean = false, pressed: Boolean = false) {
     if (person.coverInVideo) {
         // A video's thumbnail is its first frame, maybe without them: the crop saved while indexing.
         val context = LocalContext.current
-        Box(modifier.aspectRatio(1f).clip(if (square) Lumen.shapes.cover else CircleShape)) {
+        Box(modifier.aspectRatio(1f).clip(faceShape(square, pressed))) {
             AsyncImage(
                 model = remember(person.coverFaceId) { FaceStore.cropFile(context, person.coverFaceId) },
                 contentDescription = null,
@@ -48,18 +48,18 @@ fun FaceAvatar(person: Person, cover: MediaItem, modifier: Modifier = Modifier, 
             )
         }
     } else {
-        FaceAvatar(cover, person.coverBox, modifier, square)
+        FaceAvatar(cover, person.coverBox, modifier, square, pressed)
     }
 }
 
 @Composable
-fun FaceAvatar(item: MediaItem, box: List<Float>, modifier: Modifier = Modifier, square: Boolean = false) {
+fun FaceAvatar(item: MediaItem, box: List<Float>, modifier: Modifier = Modifier, square: Boolean = false, pressed: Boolean = false) {
     val context = LocalContext.current
     val photoPx = remember(box) { photoSizeFor(box) }
     Box(
         modifier
             .aspectRatio(1f)
-            .clip(if (square) Lumen.shapes.cover else CircleShape)
+            .clip(faceShape(square, pressed))
             .background(MaterialTheme.colorScheme.onBackground.copy(alpha = 0.08f)),
     ) {
         AsyncImage(
@@ -76,6 +76,17 @@ fun FaceAvatar(item: MediaItem, box: List<Float>, modifier: Modifier = Modifier,
             modifier = Modifier.fillMaxSize(),
         )
     }
+}
+
+/** Round; in Material a soft-edged cookie that rounds off while [pressed]. */
+@OptIn(androidx.compose.material3.ExperimentalMaterial3ExpressiveApi::class)
+@Composable
+private fun faceShape(square: Boolean, pressed: Boolean): androidx.compose.ui.graphics.Shape = when {
+    square -> Lumen.shapes.cover
+    Lumen.material -> com.subhashh.lumen.ui.components.rememberMorphShape(
+        androidx.compose.material3.MaterialShapes.Cookie9Sided, androidx.compose.material3.MaterialShapes.Circle, pressed,
+    )
+    else -> CircleShape
 }
 
 /** Long side to load a photo at so its face crop is about [FacePx] across; a few sizes, for cache hits. */

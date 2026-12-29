@@ -1,5 +1,7 @@
 package com.subhashh.lumen.ui.settings
 
+import androidx.compose.ui.draw.drawBehind
+import com.subhashh.lumen.ui.components.arrive
 import android.os.Build
 import androidx.compose.ui.graphics.toArgb
 import androidx.activity.compose.BackHandler
@@ -138,7 +140,9 @@ internal fun SettingsPage(
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             // A readable width in a wide window (tablet, desktop mode), centred.
-            Column(Modifier.widthIn(max = com.subhashh.lumen.ui.components.ReadableWidth).fillMaxWidth(), content = content)
+            CompositionLocalProvider(com.subhashh.lumen.ui.components.LocalArrivalOrder provides remember { com.subhashh.lumen.ui.components.ArrivalOrder() }) {
+                Column(Modifier.widthIn(max = com.subhashh.lumen.ui.components.ReadableWidth).fillMaxWidth(), content = content)
+            }
         }
     }
 }
@@ -179,12 +183,14 @@ internal fun Group(title: String, footer: String? = null, note: String? = null, 
     val colors = groupColors()
     val material = Lumen.material
     var info by rememberSaveable(title) { mutableStateOf(false) }
+    val order = com.subhashh.lumen.ui.components.LocalArrivalOrder.current
+    val arrival = Modifier.arrive(remember { order?.take() ?: 0 })
     if (title.isBlank()) {
         // Untitled groups (Settings' main list) are just separated, like iOS: no header line.
         Spacer(Modifier.height(18.dp))
     } else {
         Row(
-            Modifier.fillMaxWidth().padding(start = 16.dp, top = 12.dp),
+            arrival.fillMaxWidth().padding(start = 16.dp, top = 12.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             // Material: the section's name as a label in the accent colour, in its own case.
@@ -224,7 +230,7 @@ internal fun Group(title: String, footer: String? = null, note: String? = null, 
         }
     }
     Column(
-        Modifier
+        arrival
             .fillMaxWidth()
             .clip(Lumen.shapes.card)
             .background(cardColor()),
@@ -243,15 +249,15 @@ internal fun Group(title: String, footer: String? = null, note: String? = null, 
 
 /** A coloured rounded square with a white glyph, as in iOS Settings and Collections' utilities. */
 @Composable
-internal fun IconBadge(icon: ImageVector, color: Color) {
+internal fun IconBadge(icon: ImageVector, color: Color, pressed: Boolean = false) {
     if (Lumen.material) {
-        // A tonal circle: the badge's colour picks which of the scheme's containers it takes.
+        // One of Material's shapes, rounding off under the finger: the badge's colour picks which
+        // of the scheme's containers it takes.
         val (container, content) = badgeTones(color)
         Box(
             Modifier
-                .size(40.dp)
-                .clip(Lumen.shapes.badge)
-                .background(container),
+                .size(44.dp)
+                .background(container, com.subhashh.lumen.ui.components.badgeShape(icon.name, pressed)),
             contentAlignment = Alignment.Center,
         ) {
             Icon(icon, contentDescription = null, tint = content, modifier = Modifier.size(20.dp))
@@ -314,14 +320,30 @@ private fun RowShell(
 ) {
     val colors = groupColors()
     val material = Lumen.material
+    val touch = interactionSource ?: remember { MutableInteractionSource() }
+    val pressed = material && onClick != null && touch.collectIsPressedAsState().value
+    // Material: a row of its own among the group's, its corners rounding off under the finger.
+    val corner by androidx.compose.animation.core.animateDpAsState(if (pressed) 24.dp else 6.dp, com.subhashh.lumen.ui.components.expressiveSpatial(), label = "rowCorner")
+    val gap = Lumen.colors.groupedPage
+    val card = cardColor()
     Row(
         modifier
             .fillMaxWidth()
+            .then(
+                if (!material) Modifier else Modifier
+                    .drawBehind {
+                        if (corner > 6.5.dp) {
+                            drawRect(gap)
+                            drawRoundRect(card, cornerRadius = androidx.compose.ui.geometry.CornerRadius(corner.toPx().coerceAtLeast(0f)))
+                        }
+                    }
+                    .clip(RoundedCornerShape(corner.coerceAtLeast(0.dp))),
+            )
             .heightIn(min = if (material) 64.dp else 54.dp)
             .then(
                 if (onClick != null) {
                     Modifier.clickable(
-                        interactionSource = interactionSource ?: remember { MutableInteractionSource() },
+                        interactionSource = touch,
                         indication = androidx.compose.material3.ripple(),
                         onClick = onClick,
                     )
@@ -340,7 +362,7 @@ private fun RowShell(
             Icon(icon, contentDescription = null, tint = colors.secondary, modifier = Modifier.padding(horizontal = 4.dp).size(24.dp))
             Spacer(Modifier.width(20.dp))
         } else if (icon != null) {
-            IconBadge(icon, iconColor)
+            IconBadge(icon, iconColor, pressed)
             Spacer(Modifier.width(if (material) 16.dp else 14.dp))
         }
         Column(Modifier.weight(1f)) {

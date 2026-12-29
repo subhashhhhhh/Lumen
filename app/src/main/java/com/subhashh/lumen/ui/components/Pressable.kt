@@ -1,5 +1,7 @@
 package com.subhashh.lumen.ui.components
 
+import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import com.subhashh.lumen.ui.theme.LocalMotion
 import androidx.compose.material3.ripple
 import androidx.compose.animation.core.animateFloatAsState
@@ -34,14 +36,17 @@ fun Modifier.pressable(
     pressedScale: Float = 0.88f,
     /** Material's ripple is clipped to this; a softly rounded rectangle when null. */
     shape: Shape? = null,
+    /** For what else follows the finger (a shape that morphs); its own when null. */
+    interactionSource: MutableInteractionSource? = null,
 ): Modifier = composed {
     // Material 3 Expressive: a ripple where the finger is, and a small squeeze.
     if (LocalStyle.current.material) {
         val still = LocalMotion.current.reduce
-        val source = remember { MutableInteractionSource() }
+        val source = interactionSource ?: remember { MutableInteractionSource() }
+        val haptics = LocalHapticFeedback.current
         val down by source.collectIsPressedAsState()
         val squeeze by animateFloatAsState(
-            targetValue = if (down && enabled && !still) 1f - (1f - pressedScale) * 0.4f else 1f,
+            targetValue = if (down && enabled && !still) 1f - (1f - pressedScale) * 0.7f else 1f,
             animationSpec = if (down) PressIn else Wobble,
             label = "pressSqueeze",
         )
@@ -53,11 +58,14 @@ fun Modifier.pressable(
             .clip(shape ?: RippleShape)
             // The ripple shows Material's hover layer itself; the pointer turns into a hand.
             .pointerHoverIcon(if (enabled) PointerIcon.Hand else PointerIcon.Default)
-            .clickable(interactionSource = source, indication = ripple(), enabled = enabled, onClick = onClick)
+            .clickable(interactionSource = source, indication = ripple(), enabled = enabled) {
+                haptics.performHapticFeedback(HapticFeedbackType.SegmentTick)
+                onClick()
+            }
     }
     // Reduce Motion: still a button, just no squish.
     val reduce = LocalMotion.current.reduce
-    val interaction = remember { MutableInteractionSource() }
+    val interaction = interactionSource ?: remember { MutableInteractionSource() }
     val pressed by interaction.collectIsPressedAsState()
     // A mouse over it: a soft wash in its own shape, and the pointer as a hand.
     val hovered by interaction.collectIsHoveredAsState()
@@ -86,8 +94,8 @@ fun Modifier.pressable(
 
 private val RippleShape = RoundedCornerShape(12.dp)
 
-/** Material's release: back with the slightest overshoot. */
-private val Wobble = spring<Float>(dampingRatio = 0.75f, stiffness = 500f)
+/** Material's release: springs back past its size and settles. */
+private val Wobble = spring<Float>(dampingRatio = 0.42f, stiffness = 520f)
 
 /** Quick and firm going down… */
 private val PressIn = spring<Float>(dampingRatio = 1f, stiffness = 1400f)

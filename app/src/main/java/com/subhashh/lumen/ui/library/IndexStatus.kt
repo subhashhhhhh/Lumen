@@ -166,6 +166,7 @@ fun IndexStatus(open: Boolean, onToggle: () -> Unit, modifier: Modifier = Modifi
     val left = passes.maxOf { it.left }
     val done = left == 0
     val paused = pausedUntil() != 0L && !done
+    val cooling = SmartIndex.cooling.collectAsState().value && !done && !paused
     Box(modifier.statusBarsPadding().padding(horizontal = 16.dp, vertical = 8.dp)) {
         if (open) {
             Box(
@@ -202,6 +203,7 @@ fun IndexStatus(open: Boolean, onToggle: () -> Unit, modifier: Modifier = Modifi
                     when {
                         done -> stringResource(R.string.index_chip_done)
                         paused -> stringResource(R.string.index_chip_paused, left)
+                        cooling -> stringResource(R.string.index_chip_cooling, left)
                         else -> pluralStringResource(R.plurals.index_chip_left, left, left)
                     },
                     color = scheme.onSurface,
@@ -273,6 +275,7 @@ fun IndexShelf(open: Boolean, top: Dp, onClose: () -> Unit, onOpenSettings: () -
             val done = left == 0
             val until = pausedUntil()
             val paused = until != 0L && !done
+            val cooling = SmartIndex.cooling.collectAsState().value && !done && !paused
             val context = androidx.compose.ui.platform.LocalContext.current
             Column(
                 Modifier
@@ -285,6 +288,7 @@ fun IndexShelf(open: Boolean, top: Dp, onClose: () -> Unit, onOpenSettings: () -
                     when {
                         done -> stringResource(R.string.index_title_done)
                         paused -> stringResource(R.string.index_title_paused)
+                        cooling -> stringResource(R.string.index_title_cooling)
                         else -> pluralStringResource(R.plurals.index_title_left, left, left)
                     },
                     color = scheme.onSurface,
@@ -318,6 +322,7 @@ fun IndexShelf(open: Boolean, top: Dp, onClose: () -> Unit, onOpenSettings: () -
                         Text(
                             when {
                                 done -> stringResource(R.string.index_note_done)
+                                cooling -> stringResource(R.string.index_note_cooling)
                                 !paused -> stringResource(R.string.index_note_left)
                                 until == Long.MAX_VALUE -> stringResource(R.string.smart_pause_until_resumed)
                                 else -> stringResource(R.string.smart_pause_until, com.subhashh.lumen.ui.settings.pauseTime(context, until))

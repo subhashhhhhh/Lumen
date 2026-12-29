@@ -1,5 +1,6 @@
 package com.subhashh.lumen.ui
 
+import androidx.compose.runtime.mutableStateOf
 import android.app.Activity
 import android.provider.Settings
 import androidx.compose.animation.AnimatedContent
@@ -189,8 +190,8 @@ internal fun BoxScope.MainPages(
                         recentSearches = emptyList()
                     },
                     gridState = searchGrid,
-                    // Material's field is at the bottom: the page starts right under the status bar.
-                    contentPadding = PaddingValues(top = statusTop + (if (material && !com.subhashh.lumen.ui.components.isWideWindow()) 8.dp else 72.dp), bottom = navBottom + 96.dp),
+                    // Material's field is at the bottom: the page starts just under its Back button.
+                    contentPadding = PaddingValues(top = statusTop + (if (material && !com.subhashh.lumen.ui.components.isWideWindow()) 56.dp else 72.dp), bottom = navBottom + 96.dp),
                     topPeople = people,
                     selection = selection.takeIf { pick == null },
                     onSelectionChange = { section, chosen ->
@@ -434,7 +435,6 @@ internal fun BoxScope.MainPages(
                         // Material: a kind of document has a page of its own design (a plain
                         // title, how many, and the other kinds a tap away), not an album's.
                         val docQuery = if (material && pick == null) CollectionKeys.documentQuery(key) else null
-                        val docTop = statusTop + 152.dp
                         // What's worked out for the open collection is this page's when it's the one open.
                         val isOpen = key == openCollection
                         val items = if (isOpen) openItems ?: itemsOf(key) else itemsOf(key)
@@ -466,7 +466,7 @@ internal fun BoxScope.MainPages(
                             showMonth = sort == LibrarySort.Date || key == CollectionKeys.RecentlyDeleted,
                             scrollLabel = if (key == CollectionKeys.RecentlyDeleted) { item -> ScrollMonth.format(java.util.Date(item.takenAt)) } else scrollLabel,
                             gridState = collectionGrid,
-                            contentPadding = PaddingValues(top = if (split) statusTop + 72.dp else if (cover != null) heroHeight + 2.dp else statusTop + 152.dp, bottom = navBottom + 96.dp),
+                            contentPadding = PaddingValues(top = if (split) statusTop + 72.dp else if (cover != null) heroHeight + 2.dp else if (docQuery != null) statusTop + 196.dp else statusTop + 152.dp, bottom = navBottom + 96.dp),
                             titleTopPadding = if (split) 8.dp else 64.dp,
                             // Beside the cover's column, the title is there already: over the grid only for a selection's count.
                             showHeader = docQuery == null && (!split || selection != null),
@@ -528,7 +528,23 @@ internal fun BoxScope.MainPages(
             // the page beneath it. Keyed by where each is, so the one beneath simply stays when
             // the top one goes; each keeps what it remembers (scroll, a search typed) while under.
             val holder = rememberSaveableStateHolder()
-            val beneath = previous?.takeIf { back.active || coverTransition.flying || keepBeneath }
+            // Going a page deeper: it slides in over the one it came from, which steps back. The
+            // page in place is [settled]; until the new one lands both are drawn. ([entry] rests
+            // at 0, so the new page's first frame is already where its way in begins.)
+            val coverPage = !current.searching && current.settingsPage == null &&
+                (CollectionKeys.isFolder(current.openCollection) || CollectionKeys.personId(current.openCollection) != null)
+            var settled by remember { mutableStateOf(current) }
+            val entry = remember { androidx.compose.animation.core.Animatable(0f) }
+            val still = com.subhashh.lumen.ui.theme.LocalMotion.current.reduce
+            val entering = !still && !coverPage && current != settled && settled == previous
+            val entrySpec = com.subhashh.lumen.ui.components.expressiveSpatialDefault<Float>()
+            LaunchedEffect(current) {
+                entry.snapTo(0f)
+                if (entering) entry.animateTo(1f, entrySpec)
+                settled = current
+                entry.snapTo(0f)
+            }
+            val beneath = previous?.takeIf { back.active || coverTransition.flying || keepBeneath || entering }
             val known = remember { HashSet<String>() }
             LaunchedEffect(current, previous) {
                 // Pages no longer on the way back are forgotten: next time they open fresh.
@@ -551,7 +567,23 @@ internal fun BoxScope.MainPages(
                             .graphicsLayer {
                                 val pull = back.eased
                                 val out = back.commit
-                                if (top) {
+                                if (entering && !back.active) {
+                                    val e = entry.value
+                                    if (top) {
+                                        val scale = (0.9f + 0.1f * e).coerceAtMost(1f)
+                                        scaleX = scale
+                                        scaleY = scale
+                                        translationX = side * size.width * 0.42f * (1f - e)
+                                        alpha = (e * 2.5f).coerceIn(0f, 1f)
+                                        shape = RoundedCornerShape((40.dp.toPx() * (1f - e)).coerceAtLeast(0f))
+                                        clip = true
+                                    } else {
+                                        val scale = 1f - 0.07f * e.coerceIn(0f, 1f)
+                                        scaleX = scale
+                                        scaleY = scale
+                                        translationX = -side * size.width * 0.08f * e
+                                    }
+                                } else if (top) {
                                     // Pulls away: smaller, rounder and aside; then off that way.
                                     if (pull > 0f || out > 0f) {
                                         val scale = 1f - 0.1f * pull
@@ -587,7 +619,8 @@ internal fun BoxScope.MainPages(
                             .drawWithContent {
                                 drawContent()
                                 // Dimmed while it's the page beneath, lifting as it comes forward.
-                                if (!top && back.active) drawRect(scrim, alpha = 0.36f * (1f - back.commit) * (1f - back.eased * 0.4f))
+                                if (!top && entering && !back.active) drawRect(scrim, alpha = 0.4f * entry.value.coerceIn(0f, 1f))
+                                else if (!top && back.active) drawRect(scrim, alpha = 0.36f * (1f - back.commit) * (1f - back.eased * 0.4f))
                             }
                             // Touches belong to the page on top.
                             .pointerInput(Unit) {},
