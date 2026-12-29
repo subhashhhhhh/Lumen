@@ -172,11 +172,20 @@ class GridThumbnailFetcher(
             val w = item.width
             val h = item.height
             val box = if (w > 0 && h > 0) (sizePx.toLong() * maxOf(w, h) / minOf(w, h)).toInt() else sizePx
-            runCatching { com.subhashh.lumen.ai.KeyframeDecoder(context, item.uri, software = true).firstFrame(box) }
-                .onFailure { android.util.Log.i("LumenThumbs", "Software first frame failed for ${item.name}: ${it.message}") }
-                .getOrNull()?.let { return it }
+            val file = "${item.uri}@${item.modified}"
+            if (file !in NotInSoftware) {
+                runCatching { com.subhashh.lumen.ai.KeyframeDecoder(context, item.uri, software = true).firstFrame(box) }
+                    .onFailure {
+                        android.util.Log.i("LumenThumbs", "Software first frame failed for ${item.name}: ${it.message}")
+                        NotInSoftware += file
+                    }
+                    .getOrNull()?.let { return it }
+            }
             return synchronized(HardwareFrames) { retrieverFrame(context, item, sizePx) }
         }
+
+        /** Videos the software decoder has failed on since Lumen started: not tried again at every size. */
+        private val NotInSoftware: MutableSet<String> = java.util.concurrent.ConcurrentHashMap.newKeySet()
 
         /** Hardware first frames, one at a time, so they never hold more than one decoder. */
         private val HardwareFrames = Any()
