@@ -18,10 +18,8 @@ import com.subhashh.lumen.data.HdrMode
 import com.subhashh.lumen.data.FilmStripSize
 import androidx.compose.runtime.mutableStateOf
 import com.subhashh.lumen.data.LumenPrefs
-import android.Manifest
 import android.content.Context
 import android.content.Intent
-import android.content.pm.PackageManager
 import android.os.Build
 import android.os.Environment
 import android.provider.MediaStore
@@ -73,7 +71,6 @@ import androidx.compose.ui.unit.sp
 import androidx.annotation.StringRes
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
-import androidx.core.content.ContextCompat
 import androidx.core.net.toUri
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import com.subhashh.lumen.data.PhotoReminders
@@ -162,7 +159,6 @@ private val Entries = listOf(
     SettingEntry("hf-token", R.string.settings_entry_hf_token, SettingsCategory.SmartSearch, R.string.settings_kw_hf_token),
     SettingEntry("media-management", R.string.settings_media_management, SettingsCategory.Permissions, R.string.settings_kw_media_management),
     SettingEntry("all-files", R.string.settings_all_files, SettingsCategory.Permissions, R.string.settings_kw_all_files),
-    SettingEntry("location", R.string.settings_location_in_photos, SettingsCategory.Permissions, R.string.settings_kw_location),
     SettingEntry("export", R.string.settings_entry_export, SettingsCategory.Backup, R.string.settings_kw_export),
     SettingEntry("import", R.string.settings_entry_import, SettingsCategory.Backup, R.string.settings_kw_import),
     SettingEntry("import-favorites", R.string.settings_entry_import_favorites, SettingsCategory.Backup, R.string.settings_kw_import_favorites),
@@ -268,7 +264,7 @@ fun SettingsScreen(
                     val smartSearchOn = remember(refresh) {
                         com.subhashh.lumen.ai.ModelPack.entries.any { com.subhashh.lumen.ai.ModelDownloads.usable(context, it) }
                     }
-                    val granted = listOf(status.manageMedia || Build.VERSION.SDK_INT < Build.VERSION_CODES.S, status.allFiles, status.mediaLocation)
+                    val granted = listOf(status.manageMedia || Build.VERSION.SDK_INT < Build.VERSION_CODES.S, status.allFiles)
                     val open = { c: SettingsCategory -> onOpenCategory(c, null) }
                     // A newer Lumen found by Software Update, on top like iOS's.
                     val update = (UpdateSession.state as? UpdateSession.State.Result)?.check
@@ -980,17 +976,6 @@ private fun ColumnScope.PermissionsPage(status: PermissionStatus, highlight: Str
                 iconColor = Blue,
             )
         }
-        Divider()
-        Anchor("location", highlight) {
-            SettingsRow(
-                title = stringResource(R.string.settings_location_in_photos),
-                subtitle = stringResource(R.string.settings_location_in_photos_subtitle),
-                value = stringResource(if (status.mediaLocation) R.string.common_on else R.string.common_off),
-                onClick = { context.openSettings(Settings.ACTION_APPLICATION_DETAILS_SETTINGS) },
-                icon = LumenIcons.Location,
-                iconColor = Green,
-            )
-        }
     }
 }
 
@@ -1337,13 +1322,11 @@ private val LockMinutes = listOf(0, 1, 5, 15)
 /** Slideshow intervals the row cycles through, in seconds. */
 private val SlideSeconds = listOf(2, 3, 5, 10)
 
-private data class PermissionStatus(val manageMedia: Boolean, val allFiles: Boolean, val mediaLocation: Boolean) {
+private data class PermissionStatus(val manageMedia: Boolean, val allFiles: Boolean) {
     companion object {
         fun read(context: Context) = PermissionStatus(
             manageMedia = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && MediaStore.canManageMedia(context),
             allFiles = Environment.isExternalStorageManager(),
-            mediaLocation = ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_MEDIA_LOCATION) ==
-                PackageManager.PERMISSION_GRANTED,
         )
     }
 }

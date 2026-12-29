@@ -331,7 +331,6 @@
     <string name="settings_kw_hf_token">Vitesse de téléchargement des jetons HuggingFace</string>
     <string name="settings_kw_media_management">Supprimer les favoris de la corbeille - Demande de confirmation</string>
     <string name="settings_kw_all_files">stockage dossiers cachés autorisation renommer</string>
-    <string name="settings_kw_location">autorisation d\'accès aux lieux sur la carte GPS</string>
     <string name="settings_kw_export">sauvegarde</string>
     <string name="settings_kw_import">restaurer une sauvegarde</string>
     <string name="settings_kw_import_favorites">fossifier les oiseaux, les favoris, les cœurs</string>
@@ -395,8 +394,6 @@
     <string name="settings_media_management_subtitle">Supprimer et ajouter aux favoris sans avoir à demander à chaque fois</string>
     <string name="settings_all_files">Accès à tous les fichiers</string>
     <string name="settings_all_files_subtitle">Dossiers masqués, renommer des albums, dates sur les vidéos</string>
-    <string name="settings_location_in_photos">Lieu en images</string>
-    <string name="settings_location_in_photos_subtitle">Afficher le lieu où les photos ont été prises</string>
     <string name="settings_group_lumen_backup">Sauvegarde Lumen</string>
     <string name="settings_backup_footer">La clé « Hidden » n\'est jamais fournie ; il est donc impossible de déverrouiller « Hidden » à l\'aide d\'une clé de secours.</string>
     <string name="settings_export_row">Paramètres d\'exportation…</string>
@@ -632,8 +629,6 @@
     <string name="onboarding_photos_videos">Photos et vidéos</string>
     <string name="onboarding_photos_videos_detail">Éléments nécessaires pour afficher votre bibliothèque</string>
     <string name="onboarding_optional">Facultatif</string>
-    <string name="onboarding_location">Lieux où les photos ont été prises</string>
-    <string name="onboarding_location_detail">Pour les cartes et les noms de lieux</string>
     <string name="onboarding_all_files">Tous les fichiers</string>
     <string name="onboarding_all_files_detail">Gérer les dossiers et les fichiers cachés, comme Fossify</string>
     <string name="onboarding_media_management">Gestion des médias</string>

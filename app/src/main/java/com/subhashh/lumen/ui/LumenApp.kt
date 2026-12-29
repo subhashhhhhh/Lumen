@@ -58,6 +58,13 @@ private val MediaPermissions = when {
     else -> arrayOf(Manifest.permission.READ_EXTERNAL_STORAGE)
 }
 
+/**
+ * What's asked for: photo access, plus the locations saved in photos. Android keeps the two in one
+ * group, so it's a single question about photos. On its own the second one reads as the phone's
+ * location, and App Info has no switch for it. Not needed for access, so [hasMediaAccess] ignores it.
+ */
+private val RequestedPermissions = MediaPermissions + Manifest.permission.ACCESS_MEDIA_LOCATION
+
 /** Full or partial ("Select photos") access both count — partial users just see fewer items. */
 internal fun Context.hasMediaAccess(): Boolean = MediaPermissions.any {
     ContextCompat.checkSelfPermission(this, it) == PackageManager.PERMISSION_GRANTED
@@ -122,14 +129,14 @@ fun LumenApp(
         if (hasAccess) {
             MainScaffold(viewModel, pick, onPicked, onCancelPick, entrance, onEntranceDone = { entrance = null })
         } else if (!showOnboarding) {
-            PermissionScreen(onGrant = { launcher.launch(MediaPermissions) })
+            PermissionScreen(onGrant = { launcher.launch(RequestedPermissions) })
         }
         // Another app asking for a photo goes straight to the picker (or the access prompt).
         if (showOnboarding) {
             val items by viewModel.items.collectAsState()
             com.subhashh.lumen.ui.onboarding.Onboarding(
                 hasAccess = hasAccess,
-                onRequestAccess = { launcher.launch(MediaPermissions) },
+                onRequestAccess = { launcher.launch(RequestedPermissions) },
                 // Oldest to newest, as the grid runs: the newest lands bottom right.
                 photos = remember(items) { items.orEmpty().sortedBy { it.takenAt }.takeLast(40) },
                 onFinish = { exit ->
