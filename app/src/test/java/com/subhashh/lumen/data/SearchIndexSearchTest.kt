@@ -203,4 +203,15 @@ class SearchIndexSearchTest {
         assertEquals(emptyList<MediaItem>(), placed.withPlaces(emptyMap()).search("agra"))
         assertEquals(listOf(gif), placed.withPlaces(mapOf(gif.id to inAgra)).search("agra"))
     }
+
+    @Test
+    fun aPlaceByItsNameIsNotPartOfAnotherWord() {
+        val saved = media(7, at(2025, 1, 1), "saved.jpg", "Pictures/Instagram/")
+        val index = SearchIndex.build(all + saved)
+        // Nobody has been to Agra: letters inside a word, as before.
+        assertEquals(listOf(saved), index.search("agra"))
+        val placed = index.withPlaces(mapOf(cameraPhoto.id to inAgra))
+        assertEquals(listOf(cameraPhoto), placed.search("agra"))
+        assertEquals(listOf(saved), placed.search("insta"))
+    }
 }

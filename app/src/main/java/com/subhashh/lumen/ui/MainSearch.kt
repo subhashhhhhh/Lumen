@@ -171,12 +171,14 @@ internal fun MainState.searchResults(
         val id = smart?.second?.unnamedSubject?.id ?: return@remember null
         allPeople.firstOrNull { it.first.id == id && !it.first.hidden && it.first.name == null }
     }
-    val searchAlbums = remember(folders, searchQuery) {
+    val searchAlbums = remember(folders, searchQuery, places) {
         val terms = SearchIndex.terms(searchQuery)
+        // As in SearchIndex: a place by its name isn't part of another word ("agra", Instagram).
+        val named = terms.filterTo(HashSet()) { t -> places.any { t in it.city.words } }
         if (terms.isEmpty()) emptyList()
         else folders.filter { album ->
             val words = SearchIndex.terms(album.title)
-            terms.all { term -> words.any { SearchIndex.matchScore(term, it) > 0 } }
+            terms.all { term -> words.any { SearchIndex.matchScore(term, it) >= if (term in named) 3 else 1 } }
         }
     }
     val searchPlaces = remember(places, searchQuery) {

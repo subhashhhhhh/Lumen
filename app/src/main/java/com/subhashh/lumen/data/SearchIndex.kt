@@ -39,9 +39,11 @@ class SearchIndex private constructor(
         for (term in terms) {
             // Best score per item for this term.
             val best = HashMap<Int, Int>()
+            // A place by its name isn't also a few letters of another word: "agra" is not Instagram.
+            val least = if (term in placeWords) 3 else 1
             for (w in words.indices) {
                 val score = matchScore(term, words[w])
-                if (score == 0) continue
+                if (score < least) continue
                 for (item in postings[w]) {
                     if ((best[item] ?: 0) < score) best[item] = score
                 }
