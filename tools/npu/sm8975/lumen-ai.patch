@@ -1,0 +1,70 @@
+diff --git a/ai/src/main/java/com/subhashh/lumen/ai/ModelCatalog.kt b/ai/src/main/java/com/subhashh/lumen/ai/ModelCatalog.kt
+index 016f3a2..1c80efa 100644
+--- a/ai/src/main/java/com/subhashh/lumen/ai/ModelCatalog.kt
++++ b/ai/src/main/java/com/subhashh/lumen/ai/ModelCatalog.kt
+@@ -225,3 +225,9 @@ object NpuModels {
+     private fun file(chip: String, name: String): ModelFile? =
+-        table[chip]?.get(name)?.let { (bytes, sha) -> ModelFile("$chip/$name.tflite", bytes, sha) }
++        (if (chip == "SM8975") sm8975 else table[chip])?.get(name)?.let { (bytes, sha) -> ModelFile("$chip/$name.tflite", bytes, sha) }
++
++    private val sm8975 = mapOf(
++        "siglip_visual" to (187_151_920L to "9c38a18e003e1103a0e6ada6d44e597ada7e2f5752706a436518a496d9e06d57"),
++        "ocr_det" to (6_661_552L to "d922108ef963b5299fa78fdd1b28616343bfc6711a2e72042fcdceec905f1541"),
++        "adaface_ir101" to (193_324_528L to "bf95b67a80e65a24e9b750c1568c27c675dcd461c31a08d879a7cf68a1b1e889"),
++    )
+ 
+diff --git a/ai/src/main/java/com/subhashh/lumen/ai/ModelDownloader.kt b/ai/src/main/java/com/subhashh/lumen/ai/ModelDownloader.kt
+index b02d595..1beef6a 100644
+--- a/ai/src/main/java/com/subhashh/lumen/ai/ModelDownloader.kt
++++ b/ai/src/main/java/com/subhashh/lumen/ai/ModelDownloader.kt
+@@ -2,2 +2,3 @@ package com.subhashh.lumen.ai
+ 
++import android.content.res.AssetManager
+ import kotlinx.coroutines.Dispatchers
+@@ -6,2 +7,3 @@ import kotlinx.coroutines.withContext
+ import java.io.File
++import java.io.FileNotFoundException
+ import java.io.FileOutputStream
+@@ -27,2 +29,3 @@ class ModelDownloader(
+     private val token: String?,
++    private val assets: AssetManager? = null,
+     private val publish: (File, File) -> Boolean = { from, to -> from.renameTo(to) },
+@@ -40,3 +43,18 @@ class ModelDownloader(
+                 val base = finished
+-                fetch(url(file), part, file.bytes) { got -> onProgress(base + got, total) }
++                val bundled = try {
++                    assets?.open("lumen-npu/${file.name}")
++                } catch (_: FileNotFoundException) {
++                    null
++                }
++                if (bundled == null) {
++                    fetch(url(file), part, file.bytes) { got -> onProgress(base + got, total) }
++                } else {
++                    try {
++                        bundled.use { input -> part.outputStream().use { output -> input.copyTo(output) } }
++                    } catch (_: IOException) {
++                        part.delete()
++                        throw DownloadException("Couldn't copy ${file.name} from the APK", retry = false)
++                    }
++                    coroutineContext.ensureActive()
++                }
+                 if (sha256(part) != file.sha256) {
+diff --git a/ai/src/main/java/com/subhashh/lumen/ai/ModelDownloads.kt b/ai/src/main/java/com/subhashh/lumen/ai/ModelDownloads.kt
+index 6bccc3e..5b3cde6 100644
+--- a/ai/src/main/java/com/subhashh/lumen/ai/ModelDownloads.kt
++++ b/ai/src/main/java/com/subhashh/lumen/ai/ModelDownloads.kt
+@@ -345,3 +345,3 @@ object ModelDownloads {
+             try {
+-                ModelDownloader(part.files, { file -> mirrored(part.url(file), mirror) }, part.dir, token) { source, dest ->
++                ModelDownloader(part.files, { file -> mirrored(part.url(file), mirror) }, part.dir, token, context.assets) { source, dest ->
+                     withPackLock(pack) {
+diff --git a/ai/src/main/java/com/subhashh/lumen/ai/Npu.kt b/ai/src/main/java/com/subhashh/lumen/ai/Npu.kt
+index 3c2aaa6..acabb14 100644
+--- a/ai/src/main/java/com/subhashh/lumen/ai/Npu.kt
++++ b/ai/src/main/java/com/subhashh/lumen/ai/Npu.kt
+@@ -21,3 +21,4 @@ object Npu {
+         if (!Build.SOC_MANUFACTURER.equals("QTI", true) && !Build.SOC_MANUFACTURER.equals("Qualcomm", true)) return null
+-        val chip = socModel(Build.SOC_MODEL).takeIf { it in NpuModels.chips } ?: return null
++        val chip = socModel(Build.SOC_MODEL).takeIf { NpuModels.siglip(it) != null } ?: return null
++        if (chip == "SM8975" && context.assets.list("lumen-npu/SM8975").isNullOrEmpty()) return null
+         return chip.takeIf { File(context.applicationInfo.nativeLibraryDir, DispatchLibrary).isFile }

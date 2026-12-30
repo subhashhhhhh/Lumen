@@ -255,6 +255,8 @@ the NPU for this model. It needs about 0.2 seconds on a Snapdragon 7 Gen 1.
 
 ## Build Lumen from the source code
 
+The [SM8975 NPU debug build](tools/npu/sm8975/README.md) can bundle models for that chipset for local testing.
+
 You need these tools:
 
 - The Java Development Kit (JDK) 17 or later.
