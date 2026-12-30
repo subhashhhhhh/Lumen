@@ -56,7 +56,7 @@
     <string name="main_search_clear">Clear</string>
     <string name="main_search_from_your_photos">From your photos</string>
     <string name="main_search_try">Try</string>
-    <string name="main_search_field_hint">Files, folders, months, years…</string>
+    <string name="main_search_field_hint">Places, folders, months, years…</string>
 
     <!-- People -->
     <string name="main_merge_with_name">Merge with %1$s?</string>

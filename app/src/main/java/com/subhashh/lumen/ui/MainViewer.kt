@@ -49,6 +49,7 @@ internal fun BoxScope.MainViewer(
     allPeople: List<Pair<com.subhashh.lumen.ai.Person, MediaItem>>,
     searchSections: List<SearchSection>?,
     searchAlbums: List<MediaCollection>,
+    searchPlaces: List<MediaCollection>,
     personMatches: List<Pair<com.subhashh.lumen.ai.Person, MediaItem>>,
     unnamedSubject: Pair<com.subhashh.lumen.ai.Person, MediaItem>?,
     smartPending: Boolean,
@@ -169,7 +170,7 @@ internal fun BoxScope.MainViewer(
                                         withFrameNanos { } // lay the opened section out first
                                     }
                                     searchGridIndex(
-                                        searchAlbums.isNotEmpty(), personMatches.isNotEmpty() || unnamedSubject != null,
+                                        searchPlaces.isNotEmpty(), searchAlbums.isNotEmpty(), personMatches.isNotEmpty() || unnamedSubject != null,
                                         searchSections.orEmpty(), smartPending,
                                         searchExpanded, searchColumns, section.orEmpty(), exit.index,
                                     )

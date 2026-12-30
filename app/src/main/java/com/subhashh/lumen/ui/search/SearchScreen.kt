@@ -140,6 +140,7 @@ fun shownCount(section: SearchSection, expanded: Set<String>, columns: Int) =
 
 /** Where [section]'s item [index] sits in [SearchScreen]'s grid, to scroll back to it. */
 fun searchGridIndex(
+    places: Boolean,
     albums: Boolean,
     people: Boolean,
     sections: List<SearchSection>,
@@ -149,7 +150,7 @@ fun searchGridIndex(
     section: String,
     index: Int,
 ): Int {
-    var at = (if (albums) 2 else 0) + (if (people) 2 else 0)
+    var at = (if (places) 2 else 0) + (if (albums) 2 else 0) + (if (people) 2 else 0)
     for (s in visibleSections(sections, lookingInside)) {
         at++ // header
         if (s.id == section) return at + index
@@ -160,7 +161,7 @@ fun searchGridIndex(
 
 /**
  * Search results under the glass search field (which lives outside the page layer, see
- * LumenApp): matching albums and people in rows, then every matching photo and video in one
+ * LumenApp): matching people, places and albums in rows, then every matching photo and video in one
  * list. With Search Details (Developer Options), a section per way of matching instead (names
  * and dates, people, text in photos, Smart Search), each one row until See All opens it.
  * With nothing typed it offers a few starting points.
@@ -178,6 +179,8 @@ fun SearchScreen(
     /** The section the viewer pages through: only its cells take part in the zoom transition. */
     activeSection: String?,
     albums: List<MediaCollection>,
+    /** Places the search names: a city, or those of a region or country. */
+    places: List<MediaCollection>,
     /** People whose names match, each with their cover photo. */
     people: List<Pair<Person, MediaItem>>,
     /** A person, not yet named, Smart Search's matches are about: offered to be named. */
@@ -242,11 +245,11 @@ fun SearchScreen(
     // Long-press selects in the one list of results (with Search Details, in the first section).
     val selectIn = (shown.firstOrNull { it.id == SearchSection.All } ?: shown.firstOrNull())?.id
     val peopleRow = people.isNotEmpty() || unnamed != null
-    val albumsRow = albums.isNotEmpty()
+    val rowsAbove = listOf(peopleRow, places.isNotEmpty(), albums.isNotEmpty()).count { it }
     // Ids in grid order, for a drag across cells: null for titles, rows and other sections.
-    val gridIds = remember(shown, expanded, columns, peopleRow, albumsRow, selectIn) {
+    val gridIds = remember(shown, expanded, columns, rowsAbove, selectIn) {
         buildList<Long?> {
-            repeat((if (peopleRow) 2 else 0) + (if (albumsRow) 2 else 0)) { add(null) }
+            repeat(rowsAbove * 2) { add(null) }
             for (section in shown) {
                 add(null)
                 repeat(shownCount(section, expanded, columns)) { add(if (section.id == selectIn) section.items[it].id else null) }
@@ -307,16 +310,17 @@ fun SearchScreen(
                 }
             }
         }
-        if (albums.isNotEmpty()) {
-            item(span = { GridItemSpan(maxLineSpan) }) { SectionTitle(stringResource(R.string.main_albums)) }
+        for ((title, cards) in listOf(R.string.collections_places to places, R.string.main_albums to albums)) {
+            if (cards.isEmpty()) continue
+            item(span = { GridItemSpan(maxLineSpan) }) { SectionTitle(stringResource(title)) }
             item(span = { GridItemSpan(maxLineSpan) }) {
                 LazyRow(
                     horizontalArrangement = Arrangement.spacedBy(12.dp),
                     contentPadding = PaddingValues(horizontal = 16.dp),
                     modifier = Modifier.padding(bottom = 8.dp),
                 ) {
-                    items(albums, key = { it.key }) { album ->
-                        Box(Modifier.width(120.dp)) { AlbumCard(album, onClick = { onOpenAlbum(album.key) }) }
+                    items(cards, key = { it.key }) { card ->
+                        Box(Modifier.width(120.dp)) { AlbumCard(card, onClick = { onOpenAlbum(card.key) }) }
                     }
                 }
             }
@@ -396,7 +400,7 @@ fun SearchScreen(
                 }
             }
         }
-        if (sections != null && shown.isEmpty() && albums.isEmpty() && people.isEmpty() && unnamed == null) {
+        if (sections != null && shown.isEmpty() && places.isEmpty() && albums.isEmpty() && people.isEmpty() && unnamed == null) {
             item(span = { GridItemSpan(maxLineSpan) }) {
                 Text(
                     stringResource(R.string.main_search_no_results_hint),

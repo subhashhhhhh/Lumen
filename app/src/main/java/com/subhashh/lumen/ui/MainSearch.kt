@@ -25,13 +25,15 @@ internal class SearchResults(
     val personMatches: List<Pair<com.subhashh.lumen.ai.Person, MediaItem>>,
     val unnamedSubject: Pair<com.subhashh.lumen.ai.Person, MediaItem>?,
     val searchAlbums: List<MediaCollection>,
+    /** Places the search names, as cards. */
+    val searchPlaces: List<MediaCollection>,
     val searchSuggestions: List<String>,
     val rememberSearch: (String) -> Unit,
     val smartSuggestions: List<Pair<String, MediaItem>>,
 )
 
 /**
- * Search, as [MainScaffold] shows it: matches by name, folder and date from an index of the library,
+ * Search, as [MainScaffold] shows it: matches by name, folder, date and place from an index of the library,
  * by caption and by text read in photos, people of that name, and Smart Search's by what is in the
  * photos; put together into the sections of results, with the albums, people and suggestions that
  * go with them.
@@ -42,11 +44,12 @@ internal fun MainState.searchResults(
     folders: List<MediaCollection>,
     people: List<Pair<com.subhashh.lumen.ai.Person, MediaItem>>,
     allPeople: List<Pair<com.subhashh.lumen.ai.Person, MediaItem>>,
+    places: List<com.subhashh.lumen.data.Place>,
 ): SearchResults {
     // Search: an index rebuilt off the main thread whenever the library changes, queried on
     // every keystroke (a few ms). The previous results stay up while the next ones compute.
-    val searchIndex by produceState<SearchIndex?>(null, library) {
-        value = library?.let { withContext(Dispatchers.Default) { SearchIndex.build(it) } }
+    val searchIndex by produceState<SearchIndex?>(null, library, places) {
+        value = library?.let { withContext(Dispatchers.Default) { SearchIndex.build(it, com.subhashh.lumen.data.Places.words(places)) } }
     }
     val keywordResults by produceState<List<MediaItem>?>(null, searchIndex, searchQuery) {
         val index = searchIndex ?: return@produceState
@@ -162,12 +165,16 @@ internal fun MainState.searchResults(
             terms.all { term -> words.any { SearchIndex.matchScore(term, it) > 0 } }
         }
     }
-    val searchSuggestions = remember(library, folders) {
+    val searchPlaces = remember(places, searchQuery) {
+        if (queryPhrases != null) emptyList()
+        else com.subhashh.lumen.data.Places.matching(places, searchQuery).map { MediaCollection(it.key, it.city.name, it.cover, it.count) }
+    }
+    val searchSuggestions = remember(library, folders, places) {
         val years = library.orEmpty().asReversed().asSequence()
             .map { java.util.Calendar.getInstance().apply { timeInMillis = it.takenAt }.get(java.util.Calendar.YEAR).toString() }
             .distinct().take(2).toList()
         // Words the search index knows (in English for now), so they stay untranslated.
-        listOf("Videos", "Screenshots", "Favorites") + years + folders.take(3).map { it.title }
+        listOf("Videos", "Screenshots", "Favorites") + years + places.take(2).map { it.city.name } + folders.take(3).map { it.title }
     }
     val rememberSearch = { query: String ->
         prefs.addRecentSearch(query)
@@ -186,5 +193,5 @@ internal fun MainState.searchResults(
                 .take(8)
         }
     }
-    return SearchResults(searchSections, smartPending, personMatches, unnamedSubject, searchAlbums, searchSuggestions, rememberSearch, smartSuggestions)
+    return SearchResults(searchSections, smartPending, personMatches, unnamedSubject, searchAlbums, searchPlaces, searchSuggestions, rememberSearch, smartSuggestions)
 }

@@ -317,12 +317,13 @@ private fun MainState.Scaffold(
         if (stacking && sort == LibrarySort.Date) com.subhashh.lumen.data.StackedItems.of(libraryItems, stackGroups, stackTops, stackApart)
         else com.subhashh.lumen.data.StackedItems.none(libraryItems)
     }
-    val search = searchResults(library, folders, people, allPeople)
+    val search = searchResults(library, folders, people, allPeople, places)
     val searchSections = search.searchSections
     val smartPending = search.smartPending
     val personMatches = search.personMatches
     val unnamedSubject = search.unnamedSubject
     val searchAlbums = search.searchAlbums
+    val searchPlaces = search.searchPlaces
     val searchSuggestions = search.searchSuggestions
     val rememberSearch = search.rememberSearch
     val smartSuggestions = search.smartSuggestions
@@ -829,7 +830,7 @@ private fun MainState.Scaffold(
                     }
                 },
             ) {
-            if (!alone) MainPages(this@Scaffold, pick, library, allItems, excluded, hidden, hiddenAll, hiddenFolderList, utilities, folders, stacked, librarySections, openItems, collectionSections, months, years, selectedItems, searchSections, searchAlbums, personMatches, unnamedSubject, smartPending, smartSuggestions, searchSuggestions, chronological, scrollLabel, statusTop, navBottom, gridPadding, heroHeight, libraryGrid, collectionGrid, hiddenGrid, searchGrid, monthsList, yearsList, zoomBarScroll, transition, coverTransition, activity, exportLauncher, favoritesLauncher, importLauncher, itemsOf, personOf, heroWithLabel, setPicked, onGridColumns, onAlbumColumns, rememberSearch, toast, needsAllFiles, openHidden, openViewer, collectionsPage, peoplePage, people, previousNav, navTrail, coverOpen && !searching && settingsPage == null, backGesture, documentsPage, collectionPages.placesPage, collectionPages.globePage)
+            if (!alone) MainPages(this@Scaffold, pick, library, allItems, excluded, hidden, hiddenAll, hiddenFolderList, utilities, folders, stacked, librarySections, openItems, collectionSections, months, years, selectedItems, searchSections, searchAlbums, searchPlaces, personMatches, unnamedSubject, smartPending, smartSuggestions, searchSuggestions, chronological, scrollLabel, statusTop, navBottom, gridPadding, heroHeight, libraryGrid, collectionGrid, hiddenGrid, searchGrid, monthsList, yearsList, zoomBarScroll, transition, coverTransition, activity, exportLauncher, favoritesLauncher, importLauncher, itemsOf, personOf, heroWithLabel, setPicked, onGridColumns, onAlbumColumns, rememberSearch, toast, needsAllFiles, openHidden, openViewer, collectionsPage, peoplePage, people, previousNav, navTrail, coverOpen && !searching && settingsPage == null, backGesture, documentsPage, collectionPages.placesPage, collectionPages.globePage)
             }
             if (!coverTransition.overViewer) CoverTransitionOverlay(coverTransition)
         }
@@ -944,7 +945,7 @@ private fun MainState.Scaffold(
 
         MainSelectionBars(this@Scaffold, backdrop, navBottom, viewerOpen, selecting, selectionScope, selectableKey, selectableItems, selectedItems, folders, hidden, selectionLauncher, personOf, toast, endSelection, updateAlbums, openViewer, rotate, excludeFolders, excludeFromHidden, hide, hideFolders, unhide, shareHidden, deleteHidden, confirmDelete)
 
-        MainViewer(this@Scaffold, library, libraryItems, stacked, trash, allPeople, searchSections, searchAlbums, personMatches, unnamedSubject, smartPending, librarySections, collectionSections, libraryGrid, searchGrid, collectionGrid, transition, coverTransition, reduceMotion, itemsOf, personOf, heroWithLabel, heroRect, toast, updateAlbums, rotate, excludeFolders, hide, hideFolders, unhide, shareHidden, deleteHidden, confirmDelete, onLeave.takeIf { opened != null })
+        MainViewer(this@Scaffold, library, libraryItems, stacked, trash, allPeople, searchSections, searchAlbums, searchPlaces, personMatches, unnamedSubject, smartPending, librarySections, collectionSections, libraryGrid, searchGrid, collectionGrid, transition, coverTransition, reduceMotion, itemsOf, personOf, heroWithLabel, heroRect, toast, updateAlbums, rotate, excludeFolders, hide, hideFolders, unhide, shareHidden, deleteHidden, confirmDelete, onLeave.takeIf { opened != null })
 
         MainDialogs(this@Scaffold, pick, library, folders, allPeople, coverTransition, viewerOpen, selecting, activity, toast, endSelection, finish, withWriteAccess, toAlbum, updateAlbums, regroup, resetLock, runEncryption, showHidden)
 
