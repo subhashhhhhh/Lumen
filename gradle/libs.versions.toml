@@ -34,9 +34,9 @@ print = "1.1.0"
 # release is checked to be telemetry-free (unzip the AAR: no ai/onnxruntime/telemetry classes).
 onnxruntime = "1.28.0"
 litertlm = "0.18.1"
-litert = "2.5.0"
-# LiteRT 2.5.0 uses QAIRT 2.53, which includes the Hexagon v85 runtime for SM8975.
-qnnRuntime = "2.53.0"
+litert = "2.3.0"
+# Lumen Lab only: the Qualcomm NPU through LiteRT; QAIRT 2.50 is the version LiteRT 2.3.0 is built against.
+qnnRuntime = "2.50.0"
 work = "2.12.0"
 # Maps (Details → Location): MapLibre Native, open source, no telemetry, no Google services.
 # The OpenGL build: the default one requires Vulkan, which would hide Lumen from some phones in Play.

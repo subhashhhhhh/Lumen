@@ -11,16 +11,32 @@ compiler=$1
 qairt_lib_dir=$2
 input_dir=$3
 asset_dir=$4
-test -f "$compiler"
-test -f "$qairt_lib_dir/libQnnHtp.so"
+if [ ! -f "$compiler" ]; then
+    echo "Compiler not found: $compiler" >&2
+    exit 1
+fi
+if [ ! -f "$qairt_lib_dir/libQnnHtp.so" ]; then
+    echo "libQnnHtp.so not found in $qairt_lib_dir" >&2
+    exit 1
+fi
+if [ ! -d "$input_dir" ]; then
+    echo "Input directory not found: $input_dir" >&2
+    exit 1
+fi
+for command in python3 curl sha256sum; do
+    if ! command -v "$command" >/dev/null; then
+        echo "Required command not found: $command" >&2
+        exit 1
+    fi
+done
 (cd -- "$input_dir" && sha256sum -c "$tool_dir/inputs.sha256")
 
 work_dir=$(mktemp -d)
 trap 'rm -rf -- "$work_dir"' EXIT
 mkdir -p -- "$work_dir/lumen-npu/SM8975" "$work_dir/lumen-npu/reference"
-export LD_LIBRARY_PATH="$qairt_lib_dir${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
 for model in adaface_ir101 ocr_det siglip_visual; do
-    python3 "$compiler" "$input_dir/$model.tflite" 103 "$work_dir/compiler-output"
+    LD_LIBRARY_PATH="$qairt_lib_dir${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}" \
+        python3 "$compiler" "$input_dir/$model.tflite" 103 "$work_dir/compiler-output"
     mv -- "$work_dir/compiler-output/${model}_Qualcomm_103_apply_plugin.tflite" "$work_dir/lumen-npu/SM8975/$model.tflite"
 done
 

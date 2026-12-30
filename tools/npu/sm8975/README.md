@@ -21,7 +21,7 @@ The script checks `inputs.sha256` and verifies the downloaded CPU reference outp
 
 ## Build and test the APK
 
-Prepare the pinned Lumen AI checkout once, from the Lumen checkout root.
+Prepare the pinned Lumen AI checkout once, from the Lumen checkout root. If you already have a sibling `../lumen-ai` checkout, use an isolated Lumen checkout for this build to avoid competing Gradle substitutions.
 
 ```sh
 git clone https://github.com/subhashhhhhh/lumen-ai.git build/lumen-ai-sm8975
@@ -30,7 +30,7 @@ git -C build/lumen-ai-sm8975 apply ../../tools/npu/sm8975/lumen-ai.patch
 ./gradlew -I tools/npu/sm8975/assemble.init.gradle :app:assembleDebug :app:assembleDebugAndroidTest
 ```
 
-On Windows, use `./gradlew.bat` for the Gradle command. The app APK is at `app/build/outputs/apk/debug/app-debug.apk`. Install both APKs on an SM8975 phone and install Lumen's text recognition pack for the OCR CPU reference. Then run the three NPU comparisons.
+The init script uses LiteRT 2.5.0 and QAIRT 2.53 only for the app debug variant. It checks the five bundle files against the manifest and rejects unlisted assets. On Windows, use `./gradlew.bat` for the Gradle command. The app APK is at `app/build/outputs/apk/debug/app-debug.apk`. Install both APKs on an SM8975 phone and install Lumen's text recognition pack for the OCR CPU reference. Then run the three NPU comparisons. This suite is part of the opt-in debug build and skips other chips.
 
 ```sh
 adb install -r app/build/outputs/apk/debug/app-debug.apk

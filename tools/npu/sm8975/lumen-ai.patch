@@ -1,70 +1,167 @@
+diff --git a/ai/src/main/java/com/subhashh/lumen/ai/GpuCheck.kt b/ai/src/main/java/com/subhashh/lumen/ai/GpuCheck.kt
+index 178453b..d972797 100644
+--- a/ai/src/main/java/com/subhashh/lumen/ai/GpuCheck.kt
++++ b/ai/src/main/java/com/subhashh/lumen/ai/GpuCheck.kt
+@@ -58,6 +58,11 @@ object GpuCheck {
+     private fun file(context: Context, target: Target) =
+         File(context.noBackupFilesDir, if (target.npu != null) "npu-check-${target.id}.txt" else "gpu-check-${target.id}.txt")
+ 
++    /** Discard the cached result for this target so the next check runs again. */
++    fun clearResult(context: Context, target: Target) {
++        file(context, target).delete()
++    }
++
+     /**
+      * Results only hold for the system build and the app version they were taken on: drivers change
+      * with system updates, and an app update can fix what failed (a check that failed is tried again).
 diff --git a/ai/src/main/java/com/subhashh/lumen/ai/ModelCatalog.kt b/ai/src/main/java/com/subhashh/lumen/ai/ModelCatalog.kt
-index 016f3a2..1c80efa 100644
+index 016f3a2..699f838 100644
 --- a/ai/src/main/java/com/subhashh/lumen/ai/ModelCatalog.kt
 +++ b/ai/src/main/java/com/subhashh/lumen/ai/ModelCatalog.kt
-@@ -225,3 +225,9 @@ object NpuModels {
+@@ -207,6 +207,11 @@ object NpuModels {
+         "SM8845" to mapOf("siglip_visual" to (187_353_832L to "24eb73dde01f59fed2c6394d90668d45f6e30f1480f841a0cd86aec9a313b0ac"), "ocr_det" to (6_553_984L to "653441793cc5395d1c36c16ad25cc8ff9d6a5a124b39712ffd06e9d5d191478d"), "adaface_ir101" to (132_505_536L to "84dc85620c06dece9b8b50a4deb31a7ab274e0b60f169ba9ded4d87bf9a8001f")),
+         "SM8845P" to mapOf("siglip_visual" to (187_353_832L to "fdedae390cf770e017c8eee697d20b767b116c840c3548af293bb418fd4d192a"), "ocr_det" to (6_553_984L to "220e03196636a64bb54593ef975b617fae4c7f2532581264ac0705ede7b4923d"), "adaface_ir101" to (132_505_536L to "e556f1a28ede0b3d80ec87f9abd4e98a45c7b8ff2e0ae5a32bb7a037b260d5ca")),
+         "SM8850" to mapOf("siglip_visual" to (187_411_176L to "95ab3ef08bb9c8a098c045e70e01471dba13f08af27c244f5c4a454424ad387e"), "ocr_det" to (6_668_672L to "0e5430ca14cbca80749db1cc943974d42f0a1a61babd6bc795eac6cb8d34508f"), "adaface_ir101" to (132_739_008L to "617c8e5a78cf3b2e34d01e5b17bcd736f418abcbcce79aa697d8d40781dc92a9")),
++        "SM8975" to mapOf(
++            "siglip_visual" to (187_151_920L to "9c38a18e003e1103a0e6ada6d44e597ada7e2f5752706a436518a496d9e06d57"),
++            "ocr_det" to (6_661_552L to "d922108ef963b5299fa78fdd1b28616343bfc6711a2e72042fcdceec905f1541"),
++            "adaface_ir101" to (193_324_528L to "bf95b67a80e65a24e9b750c1568c27c675dcd461c31a08d879a7cf68a1b1e889"),
++        ),
+     )
+ 
+     val chips: Set<String> get() = table.keys
+@@ -225,6 +230,9 @@ object NpuModels {
      private fun file(chip: String, name: String): ModelFile? =
--        table[chip]?.get(name)?.let { (bytes, sha) -> ModelFile("$chip/$name.tflite", bytes, sha) }
-+        (if (chip == "SM8975") sm8975 else table[chip])?.get(name)?.let { (bytes, sha) -> ModelFile("$chip/$name.tflite", bytes, sha) }
+         table[chip]?.get(name)?.let { (bytes, sha) -> ModelFile("$chip/$name.tflite", bytes, sha) }
+ 
++    internal val sm8975AssetFiles: Set<String> =
++        table.getValue("SM8975").keys.map { "SM8975/$it.tflite" }.toSet() + Reference.name + FacesReference.name
 +
-+    private val sm8975 = mapOf(
-+        "siglip_visual" to (187_151_920L to "9c38a18e003e1103a0e6ada6d44e597ada7e2f5752706a436518a496d9e06d57"),
-+        "ocr_det" to (6_661_552L to "d922108ef963b5299fa78fdd1b28616343bfc6711a2e72042fcdceec905f1541"),
-+        "adaface_ir101" to (193_324_528L to "bf95b67a80e65a24e9b750c1568c27c675dcd461c31a08d879a7cf68a1b1e889"),
-+    )
+     fun url(file: ModelFile) = "https://huggingface.co/$Repo/resolve/$Commit/${file.name}"
+ }
  
 diff --git a/ai/src/main/java/com/subhashh/lumen/ai/ModelDownloader.kt b/ai/src/main/java/com/subhashh/lumen/ai/ModelDownloader.kt
-index b02d595..1beef6a 100644
+index b02d595..8c59c6d 100644
 --- a/ai/src/main/java/com/subhashh/lumen/ai/ModelDownloader.kt
 +++ b/ai/src/main/java/com/subhashh/lumen/ai/ModelDownloader.kt
-@@ -2,2 +2,3 @@ package com.subhashh.lumen.ai
+@@ -1,5 +1,7 @@
+ package com.subhashh.lumen.ai
  
 +import android.content.res.AssetManager
++import kotlinx.coroutines.CancellationException
  import kotlinx.coroutines.Dispatchers
-@@ -6,2 +7,3 @@ import kotlinx.coroutines.withContext
- import java.io.File
-+import java.io.FileNotFoundException
- import java.io.FileOutputStream
-@@ -27,2 +29,3 @@ class ModelDownloader(
+ import kotlinx.coroutines.ensureActive
+ import kotlinx.coroutines.withContext
+@@ -25,6 +27,7 @@ class ModelDownloader(
+     private val url: (ModelFile) -> String,
+     private val dir: File,
      private val token: String?,
 +    private val assets: AssetManager? = null,
      private val publish: (File, File) -> Boolean = { from, to -> from.renameTo(to) },
-@@ -40,3 +43,18 @@ class ModelDownloader(
+ ) {
+ 
+@@ -38,7 +41,11 @@ class ModelDownloader(
+                 val part = File(dir, file.name + ".part")
+                 part.parentFile?.mkdirs()
                  val base = finished
 -                fetch(url(file), part, file.bytes) { got -> onProgress(base + got, total) }
-+                val bundled = try {
-+                    assets?.open("lumen-npu/${file.name}")
-+                } catch (_: FileNotFoundException) {
-+                    null
-+                }
-+                if (bundled == null) {
-+                    fetch(url(file), part, file.bytes) { got -> onProgress(base + got, total) }
++                if (assets != null && file.name in NpuModels.sm8975AssetFiles) {
++                    copyAsset(assets, file.name, part) { got -> onProgress(base + got, total) }
 +                } else {
-+                    try {
-+                        bundled.use { input -> part.outputStream().use { output -> input.copyTo(output) } }
-+                    } catch (_: IOException) {
-+                        part.delete()
-+                        throw DownloadException("Couldn't copy ${file.name} from the APK", retry = false)
-+                    }
-+                    coroutineContext.ensureActive()
++                    fetch(url(file), part, file.bytes) { got -> onProgress(base + got, total) }
 +                }
                  if (sha256(part) != file.sha256) {
+                     part.delete()
+                     throw DownloadException("${file.name} didn't match its checksum", retry = true, checksum = true)
+@@ -50,6 +57,36 @@ class ModelDownloader(
+         }
+     }
+ 
++    private suspend fun copyAsset(assets: AssetManager, name: String, part: File, onBytes: (Long) -> Unit) {
++        try {
++            assets.open("lumen-npu/$name", AssetManager.ACCESS_STREAMING).use { input ->
++                part.outputStream().use { output ->
++                    val buffer = ByteArray(1 shl 18)
++                    var copied = 0L
++                    var lastReport = 0L
++                    while (true) {
++                        coroutineContext.ensureActive()
++                        val size = input.read(buffer)
++                        if (size < 0) break
++                        output.write(buffer, 0, size)
++                        copied += size
++                        if (copied - lastReport >= ReportEvery) {
++                            onBytes(copied)
++                            lastReport = copied
++                        }
++                    }
++                }
++            }
++            coroutineContext.ensureActive()
++        } catch (e: CancellationException) {
++            part.delete()
++            throw e
++        } catch (_: IOException) {
++            part.delete()
++            throw DownloadException("Couldn't copy $name from the APK", retry = false)
++        }
++    }
++
+     private suspend fun fetch(url: String, part: File, expected: Long, onBytes: (Long) -> Unit) {
+         var have = part.length().takeIf { it <= expected } ?: run { part.delete(); 0L }
+         if (have == expected) return
 diff --git a/ai/src/main/java/com/subhashh/lumen/ai/ModelDownloads.kt b/ai/src/main/java/com/subhashh/lumen/ai/ModelDownloads.kt
-index 6bccc3e..5b3cde6 100644
+index 6bccc3e..ed348dd 100644
 --- a/ai/src/main/java/com/subhashh/lumen/ai/ModelDownloads.kt
 +++ b/ai/src/main/java/com/subhashh/lumen/ai/ModelDownloads.kt
-@@ -345,3 +345,3 @@ object ModelDownloads {
+@@ -343,7 +343,8 @@ object ModelDownloads {
+                 }
+             }
              try {
 -                ModelDownloader(part.files, { file -> mirrored(part.url(file), mirror) }, part.dir, token) { source, dest ->
-+                ModelDownloader(part.files, { file -> mirrored(part.url(file), mirror) }, part.dir, token, context.assets) { source, dest ->
++                val assets = context.assets.takeIf { Npu.chip(context) == "SM8975" }
++                ModelDownloader(part.files, { file -> mirrored(part.url(file), mirror) }, part.dir, token, assets) { source, dest ->
                      withPackLock(pack) {
+                         if (generations.getValue(pack) != generation) throw CancellationException("Pack removed")
+                         source.renameTo(dest)
 diff --git a/ai/src/main/java/com/subhashh/lumen/ai/Npu.kt b/ai/src/main/java/com/subhashh/lumen/ai/Npu.kt
-index 3c2aaa6..acabb14 100644
+index 3c2aaa6..4e81d5f 100644
 --- a/ai/src/main/java/com/subhashh/lumen/ai/Npu.kt
 +++ b/ai/src/main/java/com/subhashh/lumen/ai/Npu.kt
-@@ -21,3 +21,4 @@ object Npu {
+@@ -6,6 +6,7 @@ import com.google.ai.edge.litert.BuiltinNpuAcceleratorProvider
+ import com.google.ai.edge.litert.CompiledModel
+ import com.google.ai.edge.litert.Environment
+ import java.io.File
++import java.io.IOException
+ 
+ /**
+  * Qualcomm's NPU (Hexagon), through LiteRT. Models are compiled ahead of time for each chip
+@@ -15,14 +16,28 @@ import java.io.File
+  */
+ @LumenAiEngine
+ object Npu {
++    @Volatile private var sm8975BundlePresent: Boolean? = null
++
+     /** This phone's chip ("SM7450") when there are models for it and the runtime is in the app. */
+     fun chip(context: Context): String? {
+         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) return null
          if (!Build.SOC_MANUFACTURER.equals("QTI", true) && !Build.SOC_MANUFACTURER.equals("Qualcomm", true)) return null
--        val chip = socModel(Build.SOC_MODEL).takeIf { it in NpuModels.chips } ?: return null
-+        val chip = socModel(Build.SOC_MODEL).takeIf { NpuModels.siglip(it) != null } ?: return null
-+        if (chip == "SM8975" && context.assets.list("lumen-npu/SM8975").isNullOrEmpty()) return null
+         val chip = socModel(Build.SOC_MODEL).takeIf { it in NpuModels.chips } ?: return null
++        if (chip == "SM8975" && !hasSm8975Bundle(context)) return null
          return chip.takeIf { File(context.applicationInfo.nativeLibraryDir, DispatchLibrary).isFile }
+     }
+ 
++    private fun hasSm8975Bundle(context: Context): Boolean = sm8975BundlePresent ?: synchronized(this) {
++        sm8975BundlePresent ?: (try {
++            NpuModels.sm8975AssetFiles.groupBy { it.substringBefore('/') }.all { (dir, paths) ->
++                val files = context.assets.list("lumen-npu/$dir").orEmpty().toSet()
++                paths.all { it.substringAfter('/') in files }
++            }
++        } catch (_: IOException) {
++            false
++        }).also { sm8975BundlePresent = it }
++    }
++
+     /**
+      * The chip's model number as [NpuModels] has it: "SM7750-AB" (a bin of the same chip, as some phones
+      * report it) is "SM7750". Letter suffixes without a dash are different chips ("SM8350P") and stay.

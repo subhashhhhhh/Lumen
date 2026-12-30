@@ -20,7 +20,7 @@ def pin_assets(assets: Path) -> None:
             size = file.stat().st_size
             if size <= 0:
                 raise ValueError(f"Empty compiled model {file}")
-            prefix = f'+        "{file.stem}" to ('
+            prefix = f'+            "{file.stem}" to ('
             pattern = rf'^{re.escape(prefix)}[0-9_]+L to "[a-f0-9]{{64}}"\),$'
             replacement = f'{prefix}{size:_}L to "{digest}"),'
             patch, count = re.subn(pattern, replacement, patch, flags=re.MULTILINE)

@@ -345,8 +345,6 @@ dependencies {
     implementation(libs.lumen.ai)
     // The editor's Sky mask runs on LiteRT itself (already in the APK through Lumen AI).
     implementation(libs.litert) { exclude(group = "com.google.android.play") }
-    // Keep the GPU accelerator that Lumen AI loads on the same LiteRT version as the core.
-    implementation(libs.litert.gpu) { exclude(group = "com.google.android.play") }
     // The Lab drives LiteRT directly for its head-to-heads.
     if (hasLab) {
         debugImplementation(libs.litert) { exclude(group = "com.google.android.play") }

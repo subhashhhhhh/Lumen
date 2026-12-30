@@ -1,5 +1,6 @@
 package com.subhashh.lumen
 
+import android.os.Build
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.subhashh.lumen.ai.GpuCheck
@@ -11,6 +12,8 @@ import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
+import org.junit.Assume.assumeTrue
+import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
 import java.io.File
@@ -20,12 +23,19 @@ import java.nio.file.Files
 @RunWith(AndroidJUnit4::class)
 class Sm8975DeviceTest {
     private val context = InstrumentationRegistry.getInstrumentation().targetContext
-    private val scratch = Files.createTempDirectory(context.cacheDir.toPath(), "sm8975-test-").toFile()
+    private lateinit var scratch: File
+
+    @Before
+    fun requireSm8975() {
+        assumeTrue(Build.VERSION.SDK_INT >= Build.VERSION_CODES.S)
+        assumeTrue(Build.SOC_MODEL.trim().substringBefore('-').equals("SM8975", ignoreCase = true))
+        assertEquals("The SM8975 debug bundle and runtime must be installed", "SM8975", Npu.chip(context))
+        scratch = Files.createTempDirectory(context.cacheDir.toPath(), "sm8975-test-").toFile()
+    }
 
     @After
     fun clearTestFiles() {
-        File(context.noBackupFilesDir, "npu-check-${scratch.name}.txt").delete()
-        scratch.deleteRecursively()
+        if (::scratch.isInitialized) scratch.deleteRecursively()
     }
 
     @Test
@@ -53,12 +63,15 @@ class Sm8975DeviceTest {
     }
 
     private fun verify(target: GpuCheck.Target) {
-        val accepted = runBlocking { GpuCheck.useGpu(context, target) }
-        assertTrue(GpuCheck.npuFailure(context, target.id).orEmpty(), accepted)
+        try {
+            val accepted = runBlocking { GpuCheck.useGpu(context, target) }
+            assertTrue(GpuCheck.npuFailure(context, target.id).orEmpty(), accepted)
+        } finally {
+            GpuCheck.clearResult(context, target)
+        }
     }
 
     private fun asset(name: String): File {
-        assertEquals("SM8975", Npu.chip(context))
         return File(scratch, name.substringAfterLast('/')).also { file ->
             context.assets.open("lumen-npu/$name").use { input ->
                 file.outputStream().use { output -> input.copyTo(output) }
