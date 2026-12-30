@@ -48,8 +48,15 @@ internal fun MainState.searchResults(
 ): SearchResults {
     // Search: an index rebuilt off the main thread whenever the library changes, queried on
     // every keystroke (a few ms). The previous results stay up while the next ones compute.
-    val searchIndex by produceState<SearchIndex?>(null, library, places) {
-        value = library?.let { withContext(Dispatchers.Default) { SearchIndex.build(it, com.subhashh.lumen.data.Places.words(places)) } }
+    val plainIndex by produceState<SearchIndex?>(null, library) {
+        value = library?.let { withContext(Dispatchers.Default) { SearchIndex.build(it) } }
+    }
+    // Where photos were taken goes on top. Not part of the build: places change several times as
+    // Lumen starts, and each change would begin the whole index again before it was ever ready.
+    // (The words, not the places: a new cover changes nothing here.)
+    val placeWords = remember(places) { com.subhashh.lumen.data.Places.words(places) }
+    val searchIndex by produceState<SearchIndex?>(null, plainIndex, placeWords) {
+        value = plainIndex?.let { withContext(Dispatchers.Default) { it.withPlaces(placeWords) } }
     }
     val keywordResults by produceState<List<MediaItem>?>(null, searchIndex, searchQuery) {
         val index = searchIndex ?: return@produceState

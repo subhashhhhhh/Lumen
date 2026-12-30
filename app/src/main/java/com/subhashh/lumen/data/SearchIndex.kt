@@ -66,12 +66,23 @@ class SearchIndex private constructor(
             .map { items[it.key] }
     }
 
+    /**
+     * This index with where items were taken, as words by item id. Quick, and apart from [build]:
+     * places come in later than the library and change on their own, and the rest needn't be read again.
+     */
+    fun withPlaces(places: Map<Long, Collection<String>>): SearchIndex {
+        val byPlace = HashMap<String, ArrayList<Int>>()
+        if (places.isNotEmpty()) items.forEachIndexed { index, item ->
+            places[item.id]?.forEach { word -> byPlace.getOrPut(word) { ArrayList() } += index }
+        }
+        val placeWords = byPlace.keys.toTypedArray()
+        return SearchIndex(items, words, postings, placeWords, Array(placeWords.size) { byPlace.getValue(placeWords[it]).toIntArray() })
+    }
+
     companion object {
 
-        /** [places]: words for where an item was taken, by its id. */
-        fun build(items: List<MediaItem>, places: Map<Long, Collection<String>> = emptyMap()): SearchIndex {
+        fun build(items: List<MediaItem>): SearchIndex {
             val byWord = HashMap<String, ArrayList<Int>>()
-            val byPlace = HashMap<String, ArrayList<Int>>()
             val calendar = Calendar.getInstance()
             items.forEachIndexed { index, item ->
                 val itemWords = HashSet<String>()
@@ -90,14 +101,9 @@ class SearchIndex private constructor(
                 for (word in itemWords) {
                     if (word.isNotEmpty()) byWord.getOrPut(word) { ArrayList() } += index
                 }
-                for (word in places[item.id].orEmpty()) byPlace.getOrPut(word) { ArrayList() } += index
             }
             val words = byWord.keys.toTypedArray()
-            val placeWords = byPlace.keys.toTypedArray()
-            return SearchIndex(
-                items, words, Array(words.size) { byWord.getValue(words[it]).toIntArray() },
-                placeWords, Array(placeWords.size) { byPlace.getValue(placeWords[it]).toIntArray() },
-            )
+            return SearchIndex(items, words, Array(words.size) { byWord.getValue(words[it]).toIntArray() }, emptyArray(), emptyArray())
         }
 
         /**

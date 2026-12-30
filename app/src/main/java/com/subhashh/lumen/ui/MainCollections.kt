@@ -21,6 +21,7 @@ import com.subhashh.lumen.ui.people.PeopleScreen
 import com.subhashh.lumen.ui.transition.CoverTransition
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.produceState
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.launch
@@ -126,6 +127,8 @@ internal fun MainState.collectionPages(
         if (ids.isEmpty() || com.subhashh.lumen.ai.ModelDownloads.installed(context) == null) return@produceState
         val found = LinkedHashMap<String, List<Pair<Long, Float>>>()
         for ((_, query) in com.subhashh.lumen.ui.collections.DocumentKinds) {
+            // Smart Search answers one at a time: not ahead of what the user is searching for.
+            androidx.compose.runtime.snapshotFlow { searching }.first { !it }
             val matches = com.subhashh.lumen.ai.SmartSearch.search(context, query)?.hits.orEmpty().filter { it.mediaId in ids }
             if (matches.isEmpty()) continue
             found[query] = matches.map { it.mediaId to it.score }
