@@ -415,7 +415,7 @@ private fun MainState.Scaffold(
             scope.launch {
                 globe.flight.prepare(if (globeFromPlaces) GlobeFlight.InPlaces else GlobeFlight.InCollections)
                 openCollection = key
-                globe.flight.open()
+                globe.flight.openPrepared()
             }
             return@open
         }

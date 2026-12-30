@@ -76,6 +76,15 @@ class GlobeFlight {
         flying = true
     }
 
+    /**
+     * After [prepare] and opening the page: grows once the page has been built and drawn (the globe
+     * still over the small one). Started at once, that took the first tenth of a second out of it.
+     */
+    suspend fun openPrepared() {
+        repeat(3) { withFrameNanos { } }
+        open()
+    }
+
     /** Grows to the full screen (from wherever it is). */
     suspend fun open() {
         closing = false
