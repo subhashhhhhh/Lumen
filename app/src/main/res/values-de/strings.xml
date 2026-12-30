@@ -59,11 +59,11 @@
     <string name="main_albums">Alben</string>
     <string name="main_merge_with_name">Mit %1$s zusammenführen?</string>
     <string name="main_hidden_set_up">Einrichten</string>
-    <string name="main_album_empty">Empty</string>
-    <string name="main_pinned">Pinned</string>
+    <string name="main_album_empty">Leer</string>
+    <string name="main_pinned">Angeheftet</string>
     <plurals name="main_hero_photos">
-        <item quantity="one">%1$,d Photo</item>
-        <item quantity="other">%1$,d Photos</item>
+        <item quantity="one">%1$,d Foto</item>
+        <item quantity="other">%1$,d Fotos</item>
     </plurals>
     <plurals name="main_hero_videos">
         <item quantity="one">%1$,d Video</item>
@@ -76,8 +76,8 @@
     <string name="main_zoom_years">Jahre</string>
     <string name="main_zoom_months">Monate</string>
     <string name="main_zoom_all">Alle</string>
-    <string name="main_pick_choose_videos">Choose Videos</string>
-    <string name="main_pick_choose_a_video">Choose a Video</string>
+    <string name="main_pick_choose_videos">Videos auswählen</string>
+    <string name="main_pick_choose_a_video">Video auswählen</string>
     <string name="common_not_now">Nicht jetzt</string>
     <string name="common_download">Herunterladen</string>
     <string name="common_install">Installieren</string>
@@ -107,8 +107,8 @@
     <string name="main_pick_choose_a_photo">Wähle ein Foto aus</string>
     <string name="main_favorites_import_bad_file">Das ist keine Favoritendatei von „Fossify“ oder „Aves“.</string>
     <plurals name="main_favorites_import_none">
-        <item quantity="one">Keines seiner %1$d Favoriten ist auf diesem Handy gespeichert</item>
-        <item quantity="other">Keines seiner %1$d Favoriten ist auf diesem Handy gespeichert</item>
+        <item quantity="one">Keiner der %1$d Favoriten ist auf diesem Handy gespeichert</item>
+        <item quantity="other">Keiner der %1$d Favoriten ist auf diesem Handy gespeichert</item>
     </plurals>
     <plurals name="main_favorites_import_already">
         <item quantity="one">Alle %1$d sind bereits Favoriten</item>
@@ -147,8 +147,8 @@
         <item quantity="other">%1$d Personen zusammenführen?</item>
     </plurals>
     <plurals name="main_unhide_folders_message">
-        <item quantity="one">Diese sind als ganze Ordner ausgeblendet, sodass alle %1$d Elemente darin wieder in der Lumen-Bibliothek und in anderen Galerie-Apps angezeigt werden.</item>
-        <item quantity="other">Diese sind als ganze Ordner ausgeblendet, sodass alle %1$d Elemente darin wieder in der Lumen-Bibliothek und in anderen Galerie-Apps angezeigt werden.</item>
+        <item quantity="one">Die Ordner wurden vollständig ausgeblendet. Beim Einblenden wird %1$d Element wieder in der Lumen-Bibliothek und in anderen Galerie-Apps angezeigt.</item>
+        <item quantity="other">Die Ordner wurden vollständig ausgeblendet. Beim Einblenden werden alle %1$d enthaltenen Elemente wieder in der Lumen-Bibliothek und in anderen Galerie-Apps angezeigt.</item>
     </plurals>
     <string name="main_pick_add_count">%1$d hinzufügen</string>
     <string name="main_copy_to_album_ellipsis">In Album kopieren…</string>
@@ -214,4 +214,112 @@
     <string name="settings_grid_footer">Die Überschriften werden angezeigt, wenn die Fotos nach Datum sortiert sind.</string>
     <string name="data_sort_date">Datum</string>
     <string name="data_sort_a_z">A bis Z</string>
+    <string name="main_delete_forever_title_case">Endgültig löschen</string>
+    <plurals name="main_trash_message">
+        <item quantity="one">Es bleibt 30 Tage lang im Ordner „Zuletzt gelöscht“</item>
+        <item quantity="other">Sie verbleiben 30 Tage lang im Ordner „Zuletzt gelöscht“.</item>
+    </plurals>
+    <string name="viewer_open_with">Öffnen mit…</string>
+    <string name="backup_recovery_message">Sollten Sie das Passwort vergessen, können Sie Ihre Backups mit diesem Schlüssel öffnen. Bewahren Sie ihn an einem sicheren Ort auf, jedoch nicht im Backup-Ordner: Lumen speichert ihn nicht, und ohne das Passwort oder diesen Schlüssel kann niemand die Backups öffnen.</string>
+    <string name="settings_permissions_footer">Lumen funktioniert auch ohne diese; sie schalten die genannten Funktionen frei. Jede davon öffnet die Android-Einstellungen.</string>
+    <string name="backup_encrypt_message">Wählen Sie ein Passwort mit mindestens 8 Zeichen. Nur damit oder mit dem Wiederherstellungsschlüssel lassen sich Ihre Sicherungen öffnen. Ohne eines davon kann jeder, der den Sicherungsordner öffnen kann, dessen Inhalt einsehen.</string>
+    <string name="backup_recovery_file_in_backup">Das ist dein Backup-Ordner: Jeder, der ihn hat, könnte deine Backups öffnen. Speichere den Schlüssel an einem anderen Ort.</string>
+    <string name="backup_recovery_file">Lumen-Backup-Wiederherstellungsschlüssel\n\n\n\n%1$s\n\n\n\nMit diesem Schlüssel können Sie Ihre Lumen-Backups öffnen, falls Sie das Passwort vergessen haben. Bewahren Sie ihn an einem sicheren und vertraulichen Ort auf: Jeder, der diesen Schlüssel und Ihren Backup-Ordner besitzt, kann die Backups öffnen.</string>
+    <string name="main_vault_wrong_lock">Dieser Tresor wurde mit einem anderen Lumen-Schloss ausgestattet; gib dieses ein, um ihn zu öffnen</string>
+    <string name="main_reset_cover">Cover zurücksetzen</string>
+    <string name="main_move_to_album_ellipsis">In Album verschieben…</string>
+    <string name="main_import_settings_title">Einstellungen importieren?</string>
+    <string name="main_import_settings_message">Ihre aktuellen Einstellungen, die Anordnung der Alben und die Ausschlüsse werden durch die aus der Sicherungskopie ersetzt. Die darin enthaltenen Favoriten werden Ihren Favoriten hinzugefügt.</string>
+    <string name="main_import">Importieren</string>
+    <string name="main_album_empty_hint">Dieses Album ist leer.\nFüge Fotos hinzu, indem du auf ⋯ klickst → „In Album verschieben“ oder „In Album kopieren“.</string>
+    <string name="main_empty_trash">Leer</string>
+    <string name="main_empty_trash_title">„Zuletzt gelöscht“ leeren?</string>
+    <string name="main_empty_trash_message_one">Dieses Element wird endgültig gelöscht.</string>
+    <plurals name="main_empty_trash_message">
+        <item quantity="one">%1$d Element wird endgültig gelöscht.</item>
+        <item quantity="other">Alle %1$d Elemente werden endgültig gelöscht.</item>
+    </plurals>
+    <plurals name="main_delete_forever_message">
+        <item quantity="one">%1$d Element wird endgültig gelöscht.</item>
+        <item quantity="other">%1$d Elemente werden endgültig gelöscht.</item>
+    </plurals>
+    <string name="main_renamed_to">Umbenannt in %1$s</string>
+    <string name="main_rename_failed">Umbenehmen nicht möglich: Dieser Name ist möglicherweise bereits vergeben.</string>
+    <string name="main_new_album">Neues Album</string>
+    <string name="main_rename_album">Album umbenennen</string>
+    <string name="main_album_exists">Es gibt bereits ein Album mit dem Namen „%1$s“</string>
+    <string name="main_album_exists_there">Dort gibt es bereits ein Album mit dem Namen „%1$s“</string>
+    <string name="main_rename_album_needs_access">„%1$s“ konnte nicht umbenannt werden: Für diesen Ordner ist die Zugriffsberechtigung „Alle Dateien“ erforderlich (Einstellungen → Berechtigungen)</string>
+    <string name="main_rename_album_partial">Umbenannt: %1$d von %2$d; %3$d konnte nicht verschoben werden</string>
+    <plurals name="main_saving_copies">
+        <item quantity="one">%1$d Kopien werden gespeichert…</item>
+        <item quantity="other">%1$d Kopien werden gespeichert…</item>
+    </plurals>
+    <string name="main_saved_n_of">%1$d von %2$d gespeichert</string>
+    <string name="main_saved_copy_in">Eine Kopie in %1$s gespeichert</string>
+    <plurals name="main_saved_copies_in">
+        <item quantity="one">%1$d Exemplare in %2$s gespeichert</item>
+        <item quantity="other">%1$d Exemplare in %2$s gespeichert</item>
+    </plurals>
+    <plurals name="main_saved_copies">
+        <item quantity="one">%1$d Exemplare gespeichert</item>
+        <item quantity="other">%1$d Exemplare gespeichert</item>
+    </plurals>
+    <string name="main_date_changed">Datum geändert</string>
+    <string name="main_dates_changed_needs_access">%1$d von %2$d geändert: Für Videos und GIFs ist Zugriff auf „Alle Dateien“ erforderlich (Einstellungen → Berechtigungen)</string>
+    <string name="main_dates_changed_heic">Geändert: %1$d von %2$d: HEIC- und AVIF-Fotos können kein neues Datum speichern</string>
+    <string name="main_file_already_in">Bereits in %1$s</string>
+    <plurals name="main_file_moved">
+        <item quantity="one">%1$d Element wurde nach %2$s verschoben</item>
+        <item quantity="other">%1$d Elemente wurden nach %2$s verschoben</item>
+    </plurals>
+    <string name="main_metadata_removed">%1$s wurde entfernt</string>
+    <string name="main_metadata_failed">%1$s konnte nicht geändert werden</string>
+    <string name="main_excluded_name">„%1$s“ wurde ausgeschlossen. Unter „Einstellungen“ → „Ausgeschlossene Ordner“ rückgängig machen</string>
+    <plurals name="main_excluded_folders">
+        <item quantity="one">%1$d Ordner wurde ausgeschlossen. Unter „Einstellungen“ → „Ausgeschlossene Ordner“ rückgängig machen</item>
+        <item quantity="other">%1$d Ordner wurden ausgeschlossen. Unter „Einstellungen“ → „Ausgeschlossene Ordner“ rückgängig machen</item>
+    </plurals>
+    <string name="main_rotate_failed">%1$d von %2$d konnten nicht gedreht werden</string>
+    <string name="main_merge_with_ellipsis">Mit … zusammenführen</string>
+    <string name="main_select_people">Personen auswählen</string>
+    <plurals name="main_n_selected">
+        <item quantity="one">%1$d ausgewählt</item>
+        <item quantity="other">%1$d ausgewählt</item>
+    </plurals>
+    <string name="main_this_person">diese Person</string>
+    <string name="main_the_person_you_chose">die Person, die du ausgewählt hast</string>
+    <string name="main_exclude_folder">Ordner ausschließen</string>
+    <string name="main_exclude_folders">Ordner ausschließen</string>
+    <string name="main_hide_folder">Ordner ausblenden</string>
+    <string name="main_rename_album_ellipsis">Album umbenennen…</string>
+    <string name="main_unpin">Entpinnen</string>
+    <string name="main_pin_to_top">An den Anfang anpinnen</string>
+    <string name="main_not_person">Nicht %1$s</string>
+    <string name="backup_title">Sicherung</string>
+    <string name="backup_footer">Sichert in einem Ordner Ihrer Wahl: auf diesem Smartphone, einer SD-Karte oder einem USB-Stick oder in einer beliebigen App, die Ordner unterstützt, wie beispielsweise Google Drive, OneDrive, Nextcloud oder eine NAS-App. Bei der ersten Sicherung wird alles kopiert; bei späteren Sicherungen nur die Änderungen.</string>
+    <string name="backup_set_up">Sicherung einrichten</string>
+    <string name="backup_folder">Sicherungsordner</string>
+    <string name="backup_notification_title">Sichern</string>
+    <string name="backup_notification_paused">Sicherung angehalten</string>
+    <string name="backup_notification_progress">%1$s von %2$s</string>
+    <string name="backup_notification_done">Sicherung</string>
+    <string name="backup_notification_restoring">Wiederherstellen</string>
+    <string name="backup_notification_restore_paused">Wiederherstellung angehalten</string>
+    <string name="backup_restore_stopped">Die Wiederherstellung wurde abgebrochen. Die Daten von Lumen wurden nicht überschrieben; bereits wiederhergestellte Fotos bleiben erhalten.</string>
+    <string name="backup_restore_failed">Wiederherstellung fehlgeschlagen: %1$s</string>
+    <string name="backup_restore_ready">Wiederherstellung bereit. Öffnen Sie Lumen, um den Vorgang abzuschließen.</string>
+    <string name="backup_config_unreadable">Hier befindet sich eine Lumen-Sicherung, aber die Einstellungsdatei kann nicht gelesen werden.</string>
+    <string name="backup_already_here">Hier gibt es bereits eine Lumen-Sicherung.</string>
+    <string name="main_deleted">Gelöscht</string>
+    <string name="main_delete_failed">%1$d von %2$d konnten nicht gelöscht werden</string>
+    <string name="main_metadata_changed">Geändert: %1$s</string>
+    <string name="main_app_lock_on">„App-Sperre“ ist aktiviert</string>
+    <string name="backup_disconnect">Stop</string>
+    <string name="backup_item_settings">Einstellungen und Favoriten</string>
+    <string name="backup_item_captions">Bildunterschriften</string>
+    <string name="common_unhide">Wieder einblenden</string>
+    <string name="common_unfavorite">Aus Favoriten entfernen</string>
+    <string name="common_continue">Fortfahren</string>
+    <string name="common_next">Weiter</string>
 </resources>
