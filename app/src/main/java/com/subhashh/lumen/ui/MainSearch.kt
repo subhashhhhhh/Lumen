@@ -91,7 +91,9 @@ internal fun MainState.searchResults(
     // Paired with the query it answers, so the screen can tell when it's still working.
     // Several people named ("hamilton and rosberg"): only items with all of them.
     val peopleGroup = remember(people, searchQuery) { com.subhashh.lumen.ai.QueryParts.people(searchQuery, people.map { it.first }) }
-    val smart by produceState<Pair<String, com.subhashh.lumen.ai.SmartResult?>?>(null, searchQuery, peopleGroup) {
+    // "Flowers in Agra": what it looks like is Smart Search's to find, where it was taken is known.
+    val somewhere = remember(places, searchQuery) { com.subhashh.lumen.data.Places.somewhere(places, searchQuery) }
+    val smart by produceState<Pair<String, com.subhashh.lumen.ai.SmartResult?>?>(null, searchQuery, peopleGroup, somewhere) {
         if (searchQuery.isBlank()) {
             value = null
             return@produceState
@@ -102,7 +104,12 @@ internal fun MainState.searchResults(
             return@produceState
         }
         delay(250)
-        value = searchQuery to SmartSearch.search(context, searchQuery.trim())
+        // What matches and was taken there first, then the matches for all that was typed: it may
+        // have meant something else.
+        val there = somewhere?.let { s -> SmartSearch.search(context, s.rest)?.hits?.filter { it.mediaId in s.mediaIds } }.orEmpty()
+        val all = SmartSearch.search(context, searchQuery.trim())
+        val first = there.mapTo(HashSet()) { it.mediaId }
+        value = searchQuery to all?.copy(hits = there + all.hits.filterNot { it.mediaId in first })
     }
     val smartHits = smart?.second?.hits
     val smartPending = searchQuery.isNotBlank() && smart?.first != searchQuery &&

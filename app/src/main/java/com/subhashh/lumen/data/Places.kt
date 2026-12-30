@@ -86,6 +86,48 @@ object Places {
         }
     }
 
+    /** A search for something somewhere ("flowers in Agra"): the [rest] of it, and the photos taken there. */
+    data class Somewhere(val rest: String, val mediaIds: Set<Long>)
+
+    /**
+     * [query] split into a place and what's looked for there; null when it names none of [places], or
+     * nothing besides one that needs looking for in the pictures ("Agra", "Agra 2022", "videos in Agra").
+     * The place has to be written out: half a word is still being typed, and "new" isn't New York.
+     */
+    fun somewhere(places: List<Place>, query: String): Somewhere? = somewhereIn(places.map { it.city to it.mediaIds }, query)
+
+    internal fun somewhereIn(places: List<Pair<PlaceLookup.City, Set<Long>>>, query: String): Somewhere? {
+        // Each word, with which of the query's own (as typed, "cat's") it came from.
+        val typed = query.trim().split(Regex("\\s+"))
+        val words = typed.flatMapIndexed { at, word -> SearchIndex.terms(word).map { it to at } }
+        var start = 0
+        var length = 0
+        val there = HashSet<Long>()
+        for ((city, ids) in places) for (name in city.names) for (at in words.indices) {
+            val n = name.indices.takeWhile { at + it < words.size && words[at + it].first == name[it] }.size
+            // All of it, or its first words ("New York" for New York City).
+            if (n < name.size && n < 2) continue
+            if (n < length) continue
+            if (n > length || at != start) {
+                // The longest name wins, and the last of equals: "a paris poster in agra".
+                if (n == length && at < start) continue
+                there.clear()
+                start = at
+                length = n
+            }
+            there += ids
+        }
+        if (length == 0) return null
+        val from = words[start].second
+        val to = words[start + length - 1].second
+        var before = typed.take(from)
+        if (before.lastOrNull()?.lowercase() == "the") before = before.dropLast(1)
+        if (before.lastOrNull()?.lowercase() in SearchIndex.PlaceJoiners) before = before.dropLast(1)
+        val rest = (before + typed.drop(to + 1)).joinToString(" ").trim(' ', ',')
+        if (SearchIndex.terms(rest).all(SearchIndex::isDateOrKind)) return null
+        return Somewhere(rest, there)
+    }
+
     /** What to find each photo by, for [SearchIndex.withPlaces]. */
     fun words(places: List<Place>): Map<Long, Collection<String>> = buildMap {
         for (place in places) {

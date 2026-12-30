@@ -135,6 +135,10 @@ class SearchIndex private constructor(
             else -> 0
         }
 
+        /** A word that says when something was taken or what kind of file it is, which the index knows for certain. */
+        internal fun isDateOrKind(word: String): Boolean =
+            word.all(Char::isDigit) || word in Months || word in VideoWords || word in PhotoWords || word in ScreenshotWords || word in FavoriteWords || word == "gif" || word == "raw"
+
         /** [matchScore] for a word of a place's name: 4 exact, 3 its first three letters or more, 1 one typo in five or more. */
         internal fun placeScore(q: String, w: String): Int = when {
             w == q -> 4
@@ -171,7 +175,7 @@ class SearchIndex private constructor(
             "january", "february", "march", "april", "may", "june",
             "july", "august", "september", "october", "november", "december",
         )
-        private val PlaceJoiners = setOf("in", "at", "from", "near", "around")
+        internal val PlaceJoiners = setOf("in", "at", "from", "near", "around")
         private val VideoWords = listOf("video", "videos")
         private val PhotoWords = listOf("photo", "photos", "image", "images", "picture", "pictures")
         private val ScreenshotWords = listOf("screenshot", "screenshots")

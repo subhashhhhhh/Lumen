@@ -36,11 +36,15 @@ object PlaceLookup {
         /** "Quebec, Canada". */
         val area: String get() = listOf(region, country).filter { it.isNotBlank() && it != name }.distinct().joinToString(", ")
 
-        /** What it can be searched by: its name, region and country (in the phone's language and in English), with and without accents. */
-        val words: Set<String> by lazy {
-            val names = listOf(name, region, country, Locale("", countryCode).getDisplayCountry(Locale.ENGLISH), ShortCountries[countryCode].orEmpty())
-            names.flatMapTo(LinkedHashSet()) { SearchIndex.terms(it) + SearchIndex.terms(Accents.replace(Normalizer.normalize(it, Normalizer.Form.NFD), "")) }
+        /** Its name, region and country (in the phone's language and in English), with and without accents, each as its words. */
+        val names: Set<List<String>> by lazy {
+            listOf(name, region, country, Locale("", countryCode).getDisplayCountry(Locale.ENGLISH), ShortCountries[countryCode].orEmpty())
+                .flatMapTo(LinkedHashSet()) { listOf(SearchIndex.terms(it), SearchIndex.terms(Accents.replace(Normalizer.normalize(it, Normalizer.Form.NFD), ""))) }
+                .filterTo(LinkedHashSet()) { it.isNotEmpty() }
         }
+
+        /** What it can be searched by. */
+        val words: Set<String> by lazy { names.flatMapTo(LinkedHashSet()) { it } }
     }
 
     private val Accents = Regex("\\p{Mn}+")
