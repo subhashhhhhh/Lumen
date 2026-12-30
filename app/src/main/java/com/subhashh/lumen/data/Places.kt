@@ -76,6 +76,24 @@ object Places {
             }
             .sortedWith(compareByDescending<Place> { it.count }.thenByDescending { it.cover.takenAt })
 
+    /** Those whose city, region or country [query] names, every word of it; in [places]' order. */
+    fun matching(places: List<Place>, query: String): List<Place> {
+        val terms = SearchIndex.terms(query)
+        if (terms.isEmpty()) return emptyList()
+        return places.filter { place ->
+            val words = place.city.words
+            terms.all { term -> words.any { SearchIndex.placeScore(term, it) > 0 } }
+        }
+    }
+
+    /** What to find each photo by, for [SearchIndex.build]. */
+    fun words(places: List<Place>): Map<Long, Collection<String>> = buildMap {
+        for (place in places) {
+            val words = place.city.words
+            for (id in place.mediaIds) put(id, words)
+        }
+    }
+
     private const val BatchSize = 120
     /** At once: more wouldn't be faster, and the grid's own reading goes on meanwhile. */
     private const val Readers = 3

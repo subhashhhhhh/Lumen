@@ -170,4 +170,28 @@ class SearchIndexSearchTest {
     fun repeatingAWordDoesNotChangeTheOrder() {
         assertEquals(index.search("camera").ids, index.search("camera camera").ids)
     }
+
+    private val inAgra = PlaceLookup.City("Agra", "Uttar Pradesh", "IN", GeoPoint(27.18, 78.02)).words
+    private val inPatiala = PlaceLookup.City("Patiala", "Punjab", "IN", GeoPoint(30.33, 76.4)).words
+    private val placed by lazy { SearchIndex.build(all, mapOf(cameraPhoto.id to inAgra, favoriteVideo.id to inAgra, gif.id to inPatiala)) }
+
+    @Test
+    fun findsPhotosByWhereTheyWereTaken() {
+        assertEquals(listOf(cameraPhoto, favoriteVideo), placed.search("agra"))
+        assertEquals(listOf(gif), placed.search("Punjab"))
+        assertEquals(listOf(cameraPhoto, favoriteVideo, gif), placed.search("india"))
+    }
+
+    @Test
+    fun placesGoWithDatesAndKinds() {
+        assertEquals(listOf(cameraPhoto), placed.search("agra 2024"))
+        assertEquals(listOf(favoriteVideo), placed.search("videos in agra"))
+        assertEquals(emptyList<MediaItem>(), placed.search("patiala 2024"))
+    }
+
+    @Test
+    fun lettersInsideAPlaceNameFindNothing() {
+        assertEquals(emptyList<MediaItem>(), placed.search("dia"))
+        assertEquals(emptyList<MediaItem>(), placed.search("jab"))
+    }
 }

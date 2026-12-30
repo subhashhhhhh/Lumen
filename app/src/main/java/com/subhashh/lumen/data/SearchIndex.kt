@@ -15,16 +15,25 @@ import kotlin.math.min
  * Every query word must match some word of an item: exactly, as a prefix ("whats" → whatsapp),
  * inside a longer word ("app" → whatsapp), or with one typo ("screnshot"). Results rank by how
  * well the words matched, then newest first.
+ *
+ * Words for where a photo was taken match more strictly ([placeScore]): one country can be most of
+ * a library, and a few letters found inside its name would bring all of it up.
  */
 class SearchIndex private constructor(
     private val items: List<MediaItem>,
     private val words: Array<String>,
     /** For each word, the indexes of the items that have it, ascending. */
     private val postings: Array<IntArray>,
+    /** The same for places: city, region and country. */
+    private val placeWords: Array<String>,
+    private val placePostings: Array<IntArray>,
 ) {
 
     fun search(query: String): List<MediaItem> {
-        val terms = terms(query)
+        val typed = terms(query)
+        // "Videos in Agra": the "in" isn't looked for, when there's a place for it to go with.
+        val terms = typed.filterNot { it in PlaceJoiners }
+            .takeIf { rest -> rest.size < typed.size && rest.any { t -> placeWords.any { placeScore(t, it) >= 3 } } } ?: typed
         if (terms.isEmpty()) return emptyList()
         var scores: HashMap<Int, Int>? = null
         for (term in terms) {
@@ -34,6 +43,13 @@ class SearchIndex private constructor(
                 val score = matchScore(term, words[w])
                 if (score == 0) continue
                 for (item in postings[w]) {
+                    if ((best[item] ?: 0) < score) best[item] = score
+                }
+            }
+            for (w in placeWords.indices) {
+                val score = placeScore(term, placeWords[w])
+                if (score == 0) continue
+                for (item in placePostings[w]) {
                     if ((best[item] ?: 0) < score) best[item] = score
                 }
             }
@@ -52,8 +68,10 @@ class SearchIndex private constructor(
 
     companion object {
 
-        fun build(items: List<MediaItem>): SearchIndex {
+        /** [places]: words for where an item was taken, by its id. */
+        fun build(items: List<MediaItem>, places: Map<Long, Collection<String>> = emptyMap()): SearchIndex {
             val byWord = HashMap<String, ArrayList<Int>>()
+            val byPlace = HashMap<String, ArrayList<Int>>()
             val calendar = Calendar.getInstance()
             items.forEachIndexed { index, item ->
                 val itemWords = HashSet<String>()
@@ -72,9 +90,14 @@ class SearchIndex private constructor(
                 for (word in itemWords) {
                     if (word.isNotEmpty()) byWord.getOrPut(word) { ArrayList() } += index
                 }
+                for (word in places[item.id].orEmpty()) byPlace.getOrPut(word) { ArrayList() } += index
             }
             val words = byWord.keys.toTypedArray()
-            return SearchIndex(items, words, Array(words.size) { byWord.getValue(words[it]).toIntArray() })
+            val placeWords = byPlace.keys.toTypedArray()
+            return SearchIndex(
+                items, words, Array(words.size) { byWord.getValue(words[it]).toIntArray() },
+                placeWords, Array(placeWords.size) { byPlace.getValue(placeWords[it]).toIntArray() },
+            )
         }
 
         /**
@@ -106,6 +129,14 @@ class SearchIndex private constructor(
             else -> 0
         }
 
+        /** [matchScore] for a word of a place's name: 4 exact, 3 its first three letters or more, 1 one typo in five or more. */
+        internal fun placeScore(q: String, w: String): Int = when {
+            w == q -> 4
+            q.length >= 3 && w.startsWith(q) -> 3
+            q.length >= 5 && !q.all(Char::isDigit) && abs(w.length - q.length) <= 1 && typos(q, w) <= 1 -> 1
+            else -> 0
+        }
+
         /** Edits between [a] and [b], counting a swap of two neighbours as one; stops counting past 2. */
         private fun typos(a: String, b: String): Int {
             if (abs(a.length - b.length) > 1) return 2
@@ -134,6 +165,7 @@ class SearchIndex private constructor(
             "january", "february", "march", "april", "may", "june",
             "july", "august", "september", "october", "november", "december",
         )
+        private val PlaceJoiners = setOf("in", "at", "from", "near", "around")
         private val VideoWords = listOf("video", "videos")
         private val PhotoWords = listOf("photo", "photos", "image", "images", "picture", "pictures")
         private val ScreenshotWords = listOf("screenshot", "screenshots")

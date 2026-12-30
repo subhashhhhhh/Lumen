@@ -6,6 +6,7 @@ import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
+import java.text.Normalizer
 import java.util.Locale
 import kotlin.math.cos
 import kotlin.math.roundToInt
@@ -34,7 +35,17 @@ object PlaceLookup {
         val country: String get() = Locale("", countryCode).displayCountry
         /** "Quebec, Canada". */
         val area: String get() = listOf(region, country).filter { it.isNotBlank() && it != name }.distinct().joinToString(", ")
+
+        /** What it can be searched by: its name, region and country (in the phone's language and in English), with and without accents. */
+        val words: Set<String> by lazy {
+            val names = listOf(name, region, country, Locale("", countryCode).getDisplayCountry(Locale.ENGLISH), ShortCountries[countryCode].orEmpty())
+            names.flatMapTo(LinkedHashSet()) { SearchIndex.terms(it) + SearchIndex.terms(Accents.replace(Normalizer.normalize(it, Normalizer.Form.NFD), "")) }
+        }
     }
+
+    private val Accents = Regex("\\p{Mn}+")
+    /** What people type instead of the country's name. */
+    private val ShortCountries = mapOf("US" to "USA", "GB" to "UK", "AE" to "UAE")
 
     private val mutex = Mutex()
     private var table: Table? = null

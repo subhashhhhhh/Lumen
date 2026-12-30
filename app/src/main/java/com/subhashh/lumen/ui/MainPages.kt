@@ -106,6 +106,7 @@ internal fun BoxScope.MainPages(
     selectedItems: List<MediaItem>,
     searchSections: List<SearchSection>?,
     searchAlbums: List<MediaCollection>,
+    searchPlaces: List<MediaCollection>,
     personMatches: List<Pair<com.subhashh.lumen.ai.Person, MediaItem>>,
     unnamedSubject: Pair<com.subhashh.lumen.ai.Person, MediaItem>?,
     smartPending: Boolean,
@@ -172,6 +173,7 @@ internal fun BoxScope.MainPages(
                     onToggleSection = { id -> searchExpanded = if (id in searchExpanded) searchExpanded - id else searchExpanded + id },
                     activeSection = searchSection,
                     albums = searchAlbums,
+                    places = searchPlaces,
                     people = personMatches,
                     unnamed = unnamedSubject,
                     onOpenPerson = { key ->
@@ -211,6 +213,9 @@ internal fun BoxScope.MainPages(
                         openViewer(CollectionKeys.Search, index)
                     },
                     onOpenAlbum = { key ->
+                        if (CollectionKeys.isPlace(key)) rememberSearch(searchQuery)
+                        // Back leads to Collections, not to the Places page.
+                        personFromPeople = false
                         searching = false
                         settingsPage = null
                         tab = LumenTab.Collections
