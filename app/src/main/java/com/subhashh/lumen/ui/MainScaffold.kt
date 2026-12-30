@@ -24,6 +24,7 @@ import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.MaterialTheme
+import com.subhashh.lumen.ui.places.GlobeFlight
 import com.subhashh.lumen.ui.components.PageBack
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -409,6 +410,15 @@ private fun MainState.Scaffold(
     /** Opens [key], growing its cover out of its card when it has one on screen. */
     val openCollectionFromCard: (key: String) -> Unit = open@{ key ->
         if (coverTransition.flying || coverOpening) return@open
+        if (key == CollectionKeys.Globe && !reduceMotion) {
+            // The small globe itself grows into the full screen.
+            scope.launch {
+                globe.flight.prepare(if (globeFromPlaces) GlobeFlight.InPlaces else GlobeFlight.InCollections)
+                openCollection = key
+                globe.flight.open()
+            }
+            return@open
+        }
         val cover = heroWithLabel(key) ?: run {
             openCollection = key
             return@open
@@ -431,6 +441,17 @@ private fun MainState.Scaffold(
     /** Leaves the open album or person for [target], shrinking its cover back into its card. */
     val closeCollection: (target: String?) -> Unit = close@{ target ->
         if (coverTransition.flying || coverOpening) return@close
+        if (openCollection == CollectionKeys.Globe && !reduceMotion) {
+            scope.launch {
+                globe.hold()
+                globe.flight.close(if (target == CollectionKeys.Places) GlobeFlight.InPlaces else GlobeFlight.InCollections)
+                if (openCollection == CollectionKeys.Globe) openCollection = target
+                globe.whole()
+                globe.flight.finish()
+            }
+            return@close
+        }
+        if (openCollection == CollectionKeys.Globe) globe.whole()
         val back = viewerReturn
         if (back != null && openCollection == back.person) {
             // Opened from the viewer's details sheet: back into its face there, the viewer as it was.
@@ -565,13 +586,24 @@ private fun MainState.Scaffold(
     PageBack(
         enabled = inCollection && !viewerOpen,
         // Nor while a cover is still flying: Back then waits for it, as it always did.
-        gesture = pageBack.takeIf { !merging && !fromViewer && !coverOpening && !coverTransition.flying },
+        gesture = pageBack.takeIf { !merging && !fromViewer && !globeOpen && !coverOpening && !coverTransition.flying },
         // A plain back press sends an album's or person's cover flying home, as tapping Back did.
         animatePress = !coverOpen,
     ) { animated ->
         val target = if (merging) CollectionKeys.person(mergeFrom!!).also { mergeFrom = null } else collectionParent(openCollection)
         // Already animated away under the thumb: just be on the page beneath.
         if (animated) openCollection = target else closeCollection(target)
+    }
+    // Material: the globe follows the thumb back towards the small one, instead of the page sliding off.
+    androidx.activity.compose.PredictiveBackHandler(enabled = material && globeOpen && !viewerOpen && !reduceMotion) { events ->
+        val home = collectionParent(openCollection)
+        try {
+            events.collect { globe.flight.pull(if (home == CollectionKeys.Places) GlobeFlight.InPlaces else GlobeFlight.InCollections, it.progress) }
+            closeCollection(home)
+        } catch (given: kotlin.coroutines.cancellation.CancellationException) {
+            scope.launch { globe.flight.open() }
+            throw given
+        }
     }
     PageBack(enabled = inSettings && !viewerOpen, gesture = pageBack) { popSettings() }
 
@@ -761,7 +793,8 @@ private fun MainState.Scaffold(
                 searching -> "search"
                 settingsPage != null -> settingsPage
                 tab == LumenTab.Library -> "library"
-                coverKey != null -> null
+                // The globe arrives, and goes, by growing out of the small one.
+                coverKey != null || openCollection == CollectionKeys.Globe -> null
                 else -> openCollection ?: "collections"
             }
             val arrival = remember { androidx.compose.animation.core.Animatable(1f) }
@@ -813,10 +846,10 @@ private fun MainState.Scaffold(
         // opening until one flies back home, where it fades in again.
         // Settings is a pushed page, like iOS: no tab bar under it.
         // Material's search is a screen of its own, the field at the bottom where the bar was.
-        val tabBarHidden = alone || viewerOpen || transition.opening || selecting || inSettings || (material && searching) || globeOpen
+        val tabBarHidden = alone || viewerOpen || transition.opening || selecting || inSettings || (material && searching) || (globeOpen && !globe.flight.closing)
         val tabBarAlpha by animateFloatAsState(
             targetValue = if (tabBarHidden) 0f else 1f,
-            animationSpec = if (tabBarHidden) snap() else tween(durationMillis = 220),
+            animationSpec = if (globeOpen) tween(durationMillis = 180) else if (tabBarHidden) snap() else tween(durationMillis = 220),
             label = "tabBarAlpha",
         )
         // Wide windows: the bar stands on the right edge, low, where a thumb rests.

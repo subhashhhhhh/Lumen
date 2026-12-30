@@ -231,9 +231,11 @@ internal fun BoxScope.MainTopControls(
         // While an album's or person's cover flies, Collections' buttons go with the page under it.
         val coverFromPeople = CollectionKeys.overview(openCollection, personFromPeople, placeOverview) != null
         val coverOverCollections = coverTransition.flying && !coverFromPeople && !coverTransition.overViewer
-        if (tab == LumenTab.Collections && (openCollection == null || coverOverCollections) && settingsPage == null && !searching && !viewerOpen && !selecting && pick == null) {
+        // The same while the small globe grows into the full screen, or goes back.
+        val globeOverCollections = openCollection == CollectionKeys.Globe && globe.flight.flying && !globeFromPlaces
+        if (tab == LumenTab.Collections && (openCollection == null || coverOverCollections || globeOverCollections) && settingsPage == null && !searching && !viewerOpen && !selecting && pick == null) {
             val leaving = Modifier.graphicsLayer {
-                val c = if (openCollection == null) 0f else coverTransition.chrome()
+                val c = if (openCollection == null) 0f else if (globeOverCollections) globe.flight.chrome() else coverTransition.chrome()
                 alpha = 1f - c
                 scaleX = 1f - 0.3f * c
                 scaleY = 1f - 0.3f * c
@@ -436,7 +438,7 @@ internal fun BoxScope.MainTopControls(
                     .statusBarsPadding()
                     .padding(horizontal = 8.dp, vertical = 4.dp)
                     .graphicsLayer {
-                        val c = if (coverOverCollections || coverTransition.overViewer) coverTransition.chrome() else 1f
+                        val c = if (globeOverCollections) globe.flight.chrome() else if (coverOverCollections || coverTransition.overViewer) coverTransition.chrome() else 1f
                         alpha = c
                     },
             )
@@ -467,7 +469,7 @@ internal fun BoxScope.MainTopControls(
                     .padding(horizontal = 16.dp, vertical = 8.dp)
                     // Collections has no Back: it comes and goes with an album's or person's flight.
                     .graphicsLayer {
-                        val c = if (coverOverCollections || coverTransition.overViewer) coverTransition.chrome() else 1f
+                        val c = if (globeOverCollections) globe.flight.chrome() else if (coverOverCollections || coverTransition.overViewer) coverTransition.chrome() else 1f
                         alpha = c
                         scaleX = 0.7f + 0.3f * c
                         scaleY = 0.7f + 0.3f * c
