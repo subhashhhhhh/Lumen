@@ -38,8 +38,8 @@
     <string name="main_add_name">Név hozzáadása</string>
     <string name="main_search_looking_inside">Keresés a fotókban…</string>
     <plurals name="main_search_results">
-        <item quantity="one">Eredmény</item>
-        <item quantity="other">Eredmények</item>
+        <item quantity="one">%1$,d eredmény</item>
+        <item quantity="other">%1$,d eredmény</item>
     </plurals>
     <string name="main_search_show_less">Kevesebb mutatása</string>
     <string name="main_search_see_all">Összes megtekintése</string>

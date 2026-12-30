@@ -155,6 +155,7 @@
     <plurals name="main_favorites_import_already">
         <item quantity="one">Tutte le %1$d sono già nei preferiti</item>
         <item quantity="many">Tutte le %1$d sono già nei preferiti</item>
+        <item quantity="other">Tutte le %1$d sono già nei preferiti</item>
     </plurals>
     <string name="main_reset_lock_title">Reimposta codice delle foto nascoste?</string>
     <plurals name="main_favorites_import_none">

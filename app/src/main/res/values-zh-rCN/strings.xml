@@ -1051,11 +1051,11 @@
     <string name="backup_restore_hidden_locked">“加密隐藏”内容未能恢复（共 %1$d 个文件）：请先解除“隐藏”状态，然后再重新执行恢复操作，以便 Lumen 能够验证这些文件是否能通过其密码正常打开。</string>
     <plurals name="backup_restore_hidden_other_key">
         <item quantity="one">%d Encrypted Hidden file was left out: it belongs to a different vault and wouldn\'t open here.</item>
-        <item quantity="other">加密的隐藏文件未被包含在内：它们属于另一个保管库，无法在此处打开。</item>
+        <item quantity="other">%d 个加密的隐藏文件未被包含在内：它们属于另一个保管库，无法在此处打开。</item>
     </plurals>
-    <string name="backup_last">上次备份</string>
+    <string name="backup_last">上次备份：%1$s</string>
     <string name="backup_never">尚未备份</string>
-    <string name="backup_failed">备份失败</string>
+    <string name="backup_failed">备份失败：%1$s</string>
     <string name="backup_failed_short">未工作</string>
     <string name="backup_step_preparing">准备中</string>
     <string name="backup_stopped">备份已停止。下一次备份将从上次中断处继续进行。</string>
