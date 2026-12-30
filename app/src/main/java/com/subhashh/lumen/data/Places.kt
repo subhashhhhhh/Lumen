@@ -86,7 +86,7 @@ object Places {
         }
     }
 
-    /** What to find each photo by, for [SearchIndex.build]. */
+    /** What to find each photo by, for [SearchIndex.withPlaces]. */
     fun words(places: List<Place>): Map<Long, Collection<String>> = buildMap {
         for (place in places) {
             val words = place.city.words

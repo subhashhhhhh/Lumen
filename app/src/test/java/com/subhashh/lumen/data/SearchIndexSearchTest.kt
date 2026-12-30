@@ -173,7 +173,7 @@ class SearchIndexSearchTest {
 
     private val inAgra = PlaceLookup.City("Agra", "Uttar Pradesh", "IN", GeoPoint(27.18, 78.02)).words
     private val inPatiala = PlaceLookup.City("Patiala", "Punjab", "IN", GeoPoint(30.33, 76.4)).words
-    private val placed by lazy { SearchIndex.build(all, mapOf(cameraPhoto.id to inAgra, favoriteVideo.id to inAgra, gif.id to inPatiala)) }
+    private val placed by lazy { index.withPlaces(mapOf(cameraPhoto.id to inAgra, favoriteVideo.id to inAgra, gif.id to inPatiala)) }
 
     @Test
     fun findsPhotosByWhereTheyWereTaken() {
@@ -193,5 +193,14 @@ class SearchIndexSearchTest {
     fun lettersInsideAPlaceNameFindNothing() {
         assertEquals(emptyList<MediaItem>(), placed.search("dia"))
         assertEquals(emptyList<MediaItem>(), placed.search("jab"))
+    }
+
+    @Test
+    fun placesLeaveTheRestOfTheIndexAsItWas() {
+        assertEquals(index.search("screenshot"), placed.search("screenshot"))
+        assertEquals(index.search("2023"), placed.search("2023"))
+        // And can be put on again as they change.
+        assertEquals(emptyList<MediaItem>(), placed.withPlaces(emptyMap()).search("agra"))
+        assertEquals(listOf(gif), placed.withPlaces(mapOf(gif.id to inAgra)).search("agra"))
     }
 }
