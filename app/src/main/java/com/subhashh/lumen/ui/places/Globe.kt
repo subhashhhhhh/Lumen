@@ -8,7 +8,6 @@ import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
@@ -23,6 +22,8 @@ import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.layout.onPlaced
+import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.drawText
@@ -97,29 +98,39 @@ internal fun Globe(
     selected: String? = null,
     zoomable: Boolean = false,
     hits: GlobeHits? = null,
+    /** Grows out of the small globe and back into it. */
+    flight: GlobeFlight? = null,
     place: DrawScope.(size: Size) -> Pair<Offset, Float> = { it.center() to it.minDimension / 2f },
 ) {
     val context = LocalContext.current
     val world by produceState(World.ready) { value = World.load(context) }
     val colors = if (LocalDarkTheme.current) DarkGlobe else LightGlobe
-    val covers = rememberCovers(places)
+    val covers = rememberCovers(state, places)
     val material = Lumen.material
     val accent = Lumen.colors.accent
     val onAccent = Lumen.colors.onAccent
     val text = rememberTextMeasurer(cacheSize = 256)
     val drawing = remember { GlobeDrawing() }
     val shown by rememberUpdatedState(places)
-    Canvas(modifier) {
-        val (center, whole) = place(size)
-        val zoom = if (zoomable) state.zoom else 1f
-        val r = whole * zoom
+    val origin = remember { arrayOf(Offset.Zero) }
+    Canvas(modifier.onPlaced { origin[0] = it.positionInRoot() }) {
+        val (middle, whole) = place(size)
+        val full = GlobeSpot(middle, whole * if (zoomable) state.zoom else 1f, pin.toPx(), if (counts) 1f else 0f)
+        val spot = if (flight?.flying != true) full else {
+            // No small globe on screen to land in: it shrinks a little where it is, and fades.
+            val small = flight.spot()?.let { it.copy(center = it.center - origin[0]) } ?: full.copy(radius = full.radius * 0.6f)
+            between(small, full, flight.at)
+        }
+        val center = spot.center
+        val r = spot.radius
+        val zoom = r / whole
         val view = GlobeView(state.latitude, state.longitude)
         drawCircle(colors.sea, r, center)
         world?.let { w ->
             with(drawing) { map(if (r > DetailFrom.toPx()) w.detail else w.map, view, center, r, colors) }
             if (zoomable && zoom > 1.7f) names(w, view, center, r, zoom, colors, text, drawing)
         }
-        val side = pin.toPx()
+        val side = spot.pin
         val pins = globePins(shown, view, r, side * 0.95f)
         val edge = side * 0.75f
         for (p in pins) {
@@ -129,7 +140,7 @@ internal fun Globe(
             val top = if (on) p.places.first { it.key == selected } else p.places.first()
             pin(
                 at, if (on) side * 1.2f else side, covers[top.cover.version], if (on) accent else Color.White, material, drawing,
-                count = if (counts) p.count else null,
+                count = p.count.takeIf { spot.counts > 0f }, countAlpha = spot.counts,
                 badge = if (on || material) accent else Color.White, onBadge = if (on || material) onAccent else Color.Black, text = text,
                 name = if (zoomable && zoom > 2.4f && p.places.size == 1) top.city.name else null, colors = colors,
             )
@@ -330,7 +341,7 @@ private val CitySize = androidx.compose.ui.unit.TextUnit(11f, androidx.compose.u
 /** A photo in a rounded frame, with how many there are at its corner and, up close, the place's name under it. */
 private fun DrawScope.pin(
     at: Offset, side: Float, cover: ImageBitmap?, frame: Color, material: Boolean, drawing: GlobeDrawing,
-    count: Int?, badge: Color, onBadge: Color, text: androidx.compose.ui.text.TextMeasurer, name: String?, colors: GlobeColors,
+    count: Int?, countAlpha: Float, badge: Color, onBadge: Color, text: androidx.compose.ui.text.TextMeasurer, name: String?, colors: GlobeColors,
 ) {
     val canvas = drawContext.canvas.nativeCanvas
     val paint = drawing.pinPaint
@@ -365,11 +376,11 @@ private fun DrawScope.pin(
         val w = maxOf(h, label.size.width + 12.dp.toPx())
         val x = left + side + 7.dp.toPx() - w
         val y = top - 8.dp.toPx()
-        paint.color = badge.toArgb()
-        paint.setShadowLayer(2.dp.toPx(), 0f, 1.dp.toPx(), 0x4D000000)
+        paint.color = badge.copy(alpha = countAlpha).toArgb()
+        paint.setShadowLayer(2.dp.toPx(), 0f, 1.dp.toPx(), Color.Black.copy(alpha = 0.3f * countAlpha).toArgb())
         canvas.drawRoundRect(x, y, x + w, y + h, h / 2f, h / 2f, paint)
         paint.clearShadowLayer()
-        drawText(label, topLeft = Offset(x + (w - label.size.width) / 2f, y + (h - label.size.height) / 2f))
+        drawText(label, alpha = countAlpha, topLeft = Offset(x + (w - label.size.width) / 2f, y + (h - label.size.height) / 2f))
     }
     if (name != null) {
         val shadow = androidx.compose.ui.graphics.Shadow(colors.halo, Offset.Zero, 3f * density)
@@ -382,9 +393,9 @@ private val BadgeSize = androidx.compose.ui.unit.TextUnit(12f, androidx.compose.
 
 /** Each place's cover, small, by the photo's version; they appear as they load. */
 @Composable
-private fun rememberCovers(places: List<Place>): Map<String, ImageBitmap> {
+private fun rememberCovers(state: GlobeState, places: List<Place>): Map<String, ImageBitmap> {
     val context = LocalContext.current
-    val covers = remember { mutableStateMapOf<String, ImageBitmap>() }
+    val covers = state.covers
     val wanted = places.take(MaxCovers).map { it.cover }
     LaunchedEffect(wanted.map { it.version }) {
         val loader = SingletonImageLoader.get(context)

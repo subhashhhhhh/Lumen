@@ -1,8 +1,6 @@
 package com.subhashh.lumen.ui.places
 
 import androidx.activity.compose.BackHandler
-import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.spring
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.gestures.awaitEachGesture
@@ -43,6 +41,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
@@ -121,25 +120,24 @@ internal fun GlobeScreen(
             }
         }
     }
-    // Grows into place as the page opens.
-    val arrive = remember { Animatable(if (still) 1f else 0.72f) }
-    LaunchedEffect(Unit) { arrive.animateTo(1f, spring(dampingRatio = 0.8f, stiffness = 260f)) }
+    val flight = globe.flight
+    val paper = MaterialTheme.colorScheme.background
 
-    Box(modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
+    // The page it opened from shows through until the globe has grown.
+    Box(modifier.fillMaxSize().drawBehind { drawRect(paper, alpha = flight.pageAlpha()) }) {
         Globe(
             globe, places, pin = if (wide) 64.dp else 50.dp, counts = true,
             Modifier
                 .fillMaxSize()
                 .graphicsLayer {
-                    scaleX = arrive.value
-                    scaleY = arrive.value
-                    alpha = ((arrive.value - 0.72f) * 6f).coerceIn(0f, 1f).let { if (still) 1f else it }
+                    if (flight.flying && flight.spot() == null) alpha = flight.at.coerceIn(0f, 1f)
                 }
                 .pointerInput(globe) {
                     var lastTap = 0L
                     var lastAt = Offset.Zero
                     awaitEachGesture {
                         val down = awaitFirstDown()
+                        if (flight.closing) return@awaitEachGesture
                         scope.launch { globe.hold() }
                         val speed = VelocityTracker()
                         speed.addPosition(down.uptimeMillis, down.position)
@@ -184,7 +182,8 @@ internal fun GlobeScreen(
                         }
                     }
                 },
-            selected = chosen,
+            selected = chosen.takeUnless { flight.closing },
+            flight = flight,
             zoomable = true,
             hits = hits,
             place = { size ->
@@ -197,7 +196,17 @@ internal fun GlobeScreen(
 
         val panel = if (wide) Modifier.align(Alignment.CenterEnd).padding(top = statusTop + 8.dp, bottom = navBottom + 16.dp, end = 16.dp).width(PanelWidth).fillMaxHeight()
         else Modifier.align(Alignment.BottomCenter).padding(start = 12.dp, end = 12.dp, bottom = navBottom + 8.dp).fillMaxWidth()
-        Column(panel.sheet()) {
+        val slide = with(LocalDensity.current) { 48.dp.toPx() }
+        // Comes in from the edge it stands at.
+        Column(
+            panel
+                .graphicsLayer {
+                    val away = 1f - flight.chrome()
+                    alpha = 1f - away
+                    if (wide) translationX = slide * away else translationY = slide * away
+                }
+                .sheet(),
+        ) {
             Row(Modifier.fillMaxWidth().padding(start = 18.dp, end = 18.dp, top = 18.dp), verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
                     Text(

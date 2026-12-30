@@ -62,4 +62,21 @@ class GlobeViewTest {
         repeat(20) { state.zoom(3f, Offset.Zero, 300f) }
         assertEquals(GlobeState.MaxZoom, state.zoom, 0f)
     }
+
+    @Test
+    fun theFlightStartsOnTheSmallGlobeAndEndsFullScreen() {
+        val small = GlobeSpot(Offset(200f, 1100f), 180f, 78f, 0f)
+        val full = GlobeSpot(Offset(610f, 1139f), 503f, 137f, 1f)
+        for ((t, spot) in listOf(0f to small, 1f to full)) {
+            val at = between(small, full, t)
+            assertEquals(spot.center.x, at.center.x, 0.01f)
+            assertEquals(spot.center.y, at.center.y, 0.01f)
+            assertEquals(spot.radius, at.radius, 0.01f)
+            assertEquals(spot.pin, at.pin, 0.01f)
+            assertEquals(spot.counts, at.counts, 0.001f)
+        }
+        // A spring's little overshoot stays a globe.
+        assertTrue(between(small, full, -0.03f).radius > 0f)
+        assertEquals(1f, between(small, full, 1.04f).counts, 0f)
+    }
 }

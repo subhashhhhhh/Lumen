@@ -9,6 +9,9 @@ import androidx.compose.ui.input.pointer.util.VelocityTracker
 import androidx.compose.ui.input.pointer.positionChange
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.layout.onPlaced
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.foundation.gestures.drag
@@ -71,9 +74,9 @@ internal fun PlacesRow(places: List<Place>, globe: GlobeState, coverTransition: 
     val material = Lumen.material
     val content: LazyListScope.() -> Unit = {
         item(key = "globe") {
-            if (material) SmallGlobe(globe, places, 30.dp, counts = false, onOpen, Modifier.width(176.dp).height(176.dp))
+            if (material) SmallGlobe(globe, GlobeFlight.InCollections, places, 30.dp, counts = false, onOpen, Modifier.width(176.dp).height(176.dp))
             else Column(Modifier.width(150.dp)) {
-                SmallGlobe(globe, places, 28.dp, counts = false, onOpen, Modifier.fillMaxWidth().height(150.dp))
+                SmallGlobe(globe, GlobeFlight.InCollections, places, 28.dp, counts = false, onOpen, Modifier.fillMaxWidth().height(150.dp))
                 // The name under it opens it too, as an album's does.
                 Column(Modifier.fillMaxWidth().pressable({ onOpen(CollectionKeys.Globe) }, pressedScale = 0.96f)) {
                     CardLabel(stringResource(R.string.places_globe), null)
@@ -122,7 +125,7 @@ internal fun PlacesScreen(
             if (!split) {
                 item(key = "title", span = { GridItemSpan(maxLineSpan) }) { ScreenTitle(stringResource(R.string.collections_places)) }
                 item(key = "globe", span = { GridItemSpan(maxLineSpan) }) {
-                    SmallGlobe(globe, places, 42.dp, counts = true, onOpen, Modifier.fillMaxWidth().height(260.dp).padding(bottom = 4.dp))
+                    SmallGlobe(globe, GlobeFlight.InPlaces, places, 42.dp, counts = true, onOpen, Modifier.fillMaxWidth().height(260.dp).padding(bottom = 4.dp))
                 }
             }
             items(places, key = { it.key }) { place ->
@@ -143,7 +146,7 @@ internal fun PlacesScreen(
         // The title stands beside the Back button; the globe keeps its place while the grid scrolls.
         Box(modifier.fillMaxSize()) {
             Row(Modifier.fillMaxSize().padding(start = 16.dp, end = 16.dp)) {
-                SmallGlobe(globe, places, 52.dp, counts = true, onOpen, Modifier.width(420.dp).fillMaxHeight().padding(top = top, bottom = 28.dp))
+                SmallGlobe(globe, GlobeFlight.InPlaces, places, 52.dp, counts = true, onOpen, Modifier.width(420.dp).fillMaxHeight().padding(top = top, bottom = 28.dp))
                 Spacer(Modifier.width(20.dp))
                 grid(Modifier.weight(1f).fillMaxHeight(), PaddingValues(top = top, bottom = bottom), scaledColumns(2, besides = 440.dp).coerceIn(3, 6))
             }
@@ -159,15 +162,19 @@ internal fun PlacesScreen(
  * stay the page's, or there'd be no scrolling past it.
  */
 @Composable
-private fun SmallGlobe(globe: GlobeState, places: List<Place>, pin: Dp, counts: Boolean, onOpen: (key: String) -> Unit, modifier: Modifier) {
+private fun SmallGlobe(globe: GlobeState, home: String, places: List<Place>, pin: Dp, counts: Boolean, onOpen: (key: String) -> Unit, modifier: Modifier) {
     val scope = rememberCoroutineScope()
     val label = stringResource(R.string.places_globe)
     LaunchedEffect(places) { globe.face(globeCenter(places)) }
     // Room for a photo at the very edge.
     val margin = pin / 4
+    val density = LocalDensity.current
     Globe(
         globe, places, pin, counts,
         modifier
+            .onPlaced { with(density) { globe.flight.register(home, it, margin.toPx(), pin.toPx(), counts) } }
+            // The full screen's globe is drawn over it on the way there and back.
+            .graphicsLayer { alpha = if (globe.flight.hides(home)) 0f else 1f }
             .semantics { contentDescription = label }
             .clickable(interactionSource = null, indication = null, role = Role.Button) { onOpen(CollectionKeys.Globe) }
             .pointerInput(globe) {

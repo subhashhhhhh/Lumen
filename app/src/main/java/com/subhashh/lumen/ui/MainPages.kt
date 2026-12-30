@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.grid.LazyGridState
 import androidx.compose.runtime.Composable
@@ -425,14 +426,18 @@ internal fun BoxScope.MainPages(
                     val key = nav.openCollection
                     val overview = CollectionKeys.overview(key, personFromPeople, placeOverview)
                     val coverPage = !material && CollectionKeys.hasCover(key)
-                    if (key == null || (coverPage && overview == null)) {
-                        collectionsPage(if (key == null) Modifier else Modifier.coverUnderlay(coverTransition))
+                    // And under the globe while it grows out of the small one there, or goes back into it
+                    // (keeping the column a wide window's side bar takes, which the globe covers).
+                    val underGlobe = !material && key == CollectionKeys.Globe && globe.flight.flying
+                    val besideRail = Modifier.padding(end = if (wideWindow) com.subhashh.lumen.ui.components.SideRail else 0.dp)
+                    if (key == null || (coverPage && overview == null) || (underGlobe && !globeFromPlaces)) {
+                        collectionsPage(if (key == null) Modifier else if (underGlobe) besideRail else Modifier.coverUnderlay(coverTransition))
                     }
                     if (key == CollectionKeys.People || (coverPage && overview == CollectionKeys.People)) {
                         peoplePage(if (key == CollectionKeys.People) Modifier else Modifier.coverUnderlay(coverTransition))
                     }
-                    if (key == CollectionKeys.Places || (coverPage && overview == CollectionKeys.Places)) {
-                        placesPage(if (key == CollectionKeys.Places) Modifier else Modifier.coverUnderlay(coverTransition))
+                    if (key == CollectionKeys.Places || (coverPage && overview == CollectionKeys.Places) || (underGlobe && globeFromPlaces)) {
+                        placesPage(if (key == CollectionKeys.Places) Modifier else if (underGlobe) besideRail else Modifier.coverUnderlay(coverTransition))
                     }
                     if (key == CollectionKeys.Globe || (coverPage && overview == CollectionKeys.Globe)) {
                         globePage(if (key == CollectionKeys.Globe) Modifier else Modifier.coverUnderlay(coverTransition))
@@ -545,7 +550,10 @@ internal fun BoxScope.MainPages(
             var settled by remember { mutableStateOf(current) }
             val entry = remember { androidx.compose.animation.core.Animatable(0f) }
             val still = com.subhashh.lumen.ui.theme.LocalMotion.current.reduce
-            val entering = !still && !coverPage && current != settled && settled == previous
+            // The globe has a way in of its own: it grows out of the small one on the page beneath.
+            val globePage = !current.searching && current.settingsPage == null && current.openCollection == CollectionKeys.Globe
+            val globeFlying = globePage && globe.flight.flying
+            val entering = !still && !coverPage && !globePage && current != settled && settled == previous
             val entrySpec = com.subhashh.lumen.ui.components.expressiveSpatialDefault<Float>()
             LaunchedEffect(current) {
                 entry.snapTo(0f)
@@ -553,7 +561,7 @@ internal fun BoxScope.MainPages(
                 settled = current
                 entry.snapTo(0f)
             }
-            val beneath = previous?.takeIf { back.active || coverTransition.flying || keepBeneath || entering }
+            val beneath = previous?.takeIf { back.active || coverTransition.flying || keepBeneath || entering || globeFlying }
             val known = remember { HashSet<String>() }
             LaunchedEffect(current, previous) {
                 // Pages no longer on the way back are forgotten: next time they open fresh.
@@ -573,6 +581,7 @@ internal fun BoxScope.MainPages(
                     Box(
                         Modifier
                             .fillMaxSize()
+                            .padding(end = if (!top && globeFlying && wideWindow) com.subhashh.lumen.ui.components.SideRail else 0.dp)
                             .graphicsLayer {
                                 val pull = back.eased
                                 val out = back.commit
@@ -611,7 +620,7 @@ internal fun BoxScope.MainPages(
                                     scaleY = near
                                     // And drifts in from the other side.
                                     translationX = -side * size.width * 0.05f * (1f - maxOf(out, pull * 0.5f))
-                                } else {
+                                } else if (!globeFlying) {
                                     // Under an album or person: seen only while its cover flies.
                                     alpha = coverTransition.parentAlpha()
                                     val s = coverTransition.parentScale()
@@ -622,6 +631,8 @@ internal fun BoxScope.MainPages(
                             // Opaque, so the page beneath shows only where this one has pulled away;
                             // an album or person arriving on its cover fades in over what's beneath.
                             .drawBehind {
+                                // The globe's page draws its own, fading in behind the globe.
+                                if (top && globeFlying) return@drawBehind
                                 val cover = top && CollectionKeys.hasCover(nav.openCollection)
                                 drawRect(backdropColor, alpha = if (cover && !nav.searching && nav.settingsPage == null) coverTransition.pageAlpha() else 1f)
                             }

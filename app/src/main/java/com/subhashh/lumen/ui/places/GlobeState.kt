@@ -40,6 +40,11 @@ class GlobeState {
     var touched = false
         private set
 
+    /** Between the small globe and the full screen. */
+    val flight = GlobeFlight()
+    /** The places' photos, small, by version: shared, so they're there from a flight's first frame. */
+    internal val covers = androidx.compose.runtime.mutableStateMapOf<String, androidx.compose.ui.graphics.ImageBitmap>()
+
     private val motion = MutatorMutex()
 
     /** Faces [center] until it's been turned by hand. */
@@ -51,6 +56,11 @@ class GlobeState {
 
     /** Stops any movement: a finger has landed on it. */
     suspend fun hold() = motion.mutate { }
+
+    /** Whole again, as the small globe always shows it: the full screen has closed. */
+    fun whole() {
+        zoom = 1f
+    }
 
     /** Moves what's under the finger by [by]; [radius] is the globe's as drawn, in the same pixels. */
     fun turn(by: Offset, radius: Float) {
