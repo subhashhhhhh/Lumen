@@ -106,7 +106,6 @@
         <item quantity="many">%1$d elementów</item>
         <item quantity="other">%1$d items</item>
     </plurals>
-    <string name="main_section_none"></string>
     <string name="main_section_months">Miesiące</string>
     <string name="main_section_days">Dni</string>
     <string name="main_today">Dzisiaj</string>
