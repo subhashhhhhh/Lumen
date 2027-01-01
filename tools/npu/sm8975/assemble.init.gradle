@@ -1,0 +1,89 @@
+gradle.settingsEvaluated { settings ->
+    if (settings.rootProject.name == 'Lumen') {
+        if (new File(settings.rootDir, '../lumen-ai/settings.gradle.kts').exists()) {
+            throw new GradleException('The SM8975 init script conflicts with the sibling ../lumen-ai checkout. Run it from a Lumen checkout without that sibling.')
+        }
+        def ai = new File(settings.rootDir, 'build/lumen-ai-sm8975')
+        if (!new File(ai, 'settings.gradle.kts').isFile()) {
+            throw new GradleException('Prepare the pinned checkout in tools/npu/sm8975/README.md')
+        }
+        settings.includeBuild(ai) {
+            dependencySubstitution {
+                substitute(module('app.lumen-photos:lumen-ai')).using(project(':ai'))
+            }
+        }
+    }
+}
+
+gradle.beforeProject { project ->
+    if (project.rootProject.name == 'Lumen') {
+        project.configurations.configureEach {
+            if (project.path != ':app' || !name.startsWith('debug')) {
+                resolutionStrategy.useGlobalDependencySubstitutionRules.set(false)
+            }
+        }
+    }
+    if (project.rootProject.name == 'Lumen' && project.path == ':app') {
+        project.pluginManager.withPlugin('com.android.application') {
+            ['litert', 'litert-gpu', 'litert-npu-runtime-qualcomm'].each { artifact ->
+                project.dependencies.add('debugImplementation', "com.google.ai.edge.litert:${artifact}:2.5.0") {
+                    exclude(group: 'com.google.android.play')
+                }
+            }
+            project.dependencies.add('debugImplementation', 'com.qualcomm.qti:qnn-runtime:2.53.0')
+
+            def assets = project.rootProject.file('build/sm8975/assets')
+            def checksums = project.rootProject.file('tools/npu/sm8975/assets.sha256')
+            def verifyAssets = project.tasks.register('verifySm8975Assets') {
+                inputs.dir(assets)
+                inputs.file(checksums)
+                doLast {
+                    def required = [
+                        'lumen-npu/SM8975/adaface_ir101.tflite',
+                        'lumen-npu/SM8975/ocr_det.tflite',
+                        'lumen-npu/SM8975/siglip_visual.tflite',
+                        'lumen-npu/reference/adaface_ir101.bin',
+                        'lumen-npu/reference/siglip_visual.bin',
+                    ] as Set
+                    def verified = [] as Set
+                    checksums.eachLine { line, number ->
+                        if (!line.trim()) return
+                        def fields = line.trim().split(/\s+/, 2)
+                        if (fields.length != 2 || !(fields[0] ==~ /[0-9a-f]{64}/) || !required.contains(fields[1])) {
+                            throw new GradleException("Malformed SM8975 checksum in ${checksums.name}:${number}")
+                        }
+                        def (expected, path) = fields
+                        if (!verified.add(path)) {
+                            throw new GradleException('Duplicate SM8975 checksum entry: ' + path)
+                        }
+                        def asset = new File(assets, path)
+                        if (!asset.isFile()) {
+                            throw new GradleException('Missing SM8975 asset: ' + asset)
+                        }
+                        def digest = java.security.MessageDigest.getInstance('SHA-256')
+                        asset.withInputStream { input ->
+                            new java.security.DigestInputStream(input, digest).transferTo(OutputStream.nullOutputStream())
+                        }
+                        if (digest.digest().encodeHex().toString() != expected) {
+                            throw new GradleException('SM8975 asset checksum mismatch: ' + path)
+                        }
+                    }
+                    if (verified != required) {
+                        throw new GradleException('Missing SM8975 checksums: ' + (required - verified).join(', '))
+                    }
+                    def extra = []
+                    assets.eachFileRecurse(groovy.io.FileType.FILES) { file ->
+                        def path = assets.toPath().relativize(file.toPath()).join('/')
+                        if (!verified.contains(path)) extra.add(path)
+                    }
+                    if (extra) {
+                        throw new GradleException('Unlisted SM8975 assets: ' + extra.sort().join(', '))
+                    }
+                }
+            }
+            project.tasks.matching { it.name == 'mergeDebugAssets' }.configureEach { dependsOn(verifyAssets) }
+            project.android.sourceSets.debug.assets.directories.add(assets.path)
+            project.android.sourceSets.androidTest.kotlin.directories.add(project.rootProject.file('tools/npu/sm8975/androidTest').path)
+        }
+    }
+}
