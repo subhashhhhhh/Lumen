@@ -60,6 +60,10 @@
             <action android:name="android.intent.action.PROCESS_TEXT" />
             <data android:mimeType="text/plain" />
         </intent>
+        <!-- Which photo picker the phone has (PickerUi). -->
+        <intent>
+            <action android:name="android.provider.action.PICK_IMAGES" />
+        </intent>
     </queries>
 
     <application
@@ -82,6 +86,19 @@
             <meta-data
                 android:name="android.support.FILE_PROVIDER_PATHS"
                 android:resource="@xml/file_paths" />
+        </provider>
+
+        <!-- Lumen's albums, people and search inside Android's photo picker (its "cloud media app").
+             Only the system may call it. On from Android 13, the first with the class it extends. -->
+        <provider
+            android:name=".data.picker.LumenMediaProvider"
+            android:authorities="${applicationId}.cloudpicker"
+            android:enabled="@bool/photo_picker_provider"
+            android:exported="true"
+            android:permission="com.android.providers.media.permission.MANAGE_CLOUD_MEDIA_PROVIDERS">
+            <intent-filter>
+                <action android:name="android.content.action.CLOUD_MEDIA_PROVIDER" />
+            </intent-filter>
         </provider>
 
         <activity

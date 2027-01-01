@@ -23,6 +23,10 @@ object AppLock {
         private set
 
     private var started = 0
+
+    /** Whether any of Lumen's own screens is showing. */
+    val onScreen: Boolean get() = started > 0
+
     private var backgroundedAt = 0L
 
     fun install(app: Application) {

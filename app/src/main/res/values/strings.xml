@@ -1843,4 +1843,7 @@
     <string name="keys_select_all">Select All</string>
     <string name="keys_more_columns">More Columns</string>
     <string name="keys_fewer_columns">Fewer Columns</string>
+
+    <!-- Android's photo picker, when Lumen is its cloud media app: shown where an account's name would be. -->
+    <string name="picker_account">On this phone</string>
 </resources>

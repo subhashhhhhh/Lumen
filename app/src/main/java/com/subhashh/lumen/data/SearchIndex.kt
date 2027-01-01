@@ -23,7 +23,8 @@ class SearchIndex private constructor(
     private val postings: Array<IntArray>,
 ) {
 
-    fun search(query: String): List<MediaItem> {
+    /** [atLeast]: how well every word must match ([matchScore]); 4 for a finished query, whole words only. */
+    fun search(query: String, atLeast: Int = 1): List<MediaItem> {
         val terms = terms(query)
         if (terms.isEmpty()) return emptyList()
         var scores: HashMap<Int, Int>? = null
@@ -32,7 +33,7 @@ class SearchIndex private constructor(
             val best = HashMap<Int, Int>()
             for (w in words.indices) {
                 val score = matchScore(term, words[w])
-                if (score == 0) continue
+                if (score < atLeast) continue
                 for (item in postings[w]) {
                     if ((best[item] ?: 0) < score) best[item] = score
                 }
